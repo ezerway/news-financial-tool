@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     } catch {}
 
     const type = body?.type || 'all';
-    const days = typeof body?.days === 'number' ? body.days : 2;
+    const days = typeof body?.days === 'number' ? body.days : 1;
 
     if (type === 'temp') {
       const result = cleanTempStorage(0);

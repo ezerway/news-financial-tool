@@ -46,11 +46,11 @@ export interface CleanupResult {
 }
 
 /**
- * Dọn dẹp video và ảnh chụp màn hình của các post Reel đã tạo từ X ngày trước đó (mặc định 2 ngày).
+ * Dọn dẹp video và ảnh chụp màn hình của các post Reel đã tạo từ X ngày trước đó (mặc định 1 ngày).
  * Giữ nguyên bài viết & metadata (caption, status, published_at, URLs) nhưng giải phóng dung lượng đĩa.
  */
-export async function cleanOldReelsStorage(days: number = 2): Promise<CleanupResult> {
-  const safeDays = Math.max(1, Number(days) || 2);
+export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupResult> {
+  const safeDays = Math.max(1, Number(days) || 1);
   const storageDir = getStorageDir();
   const videosDir = path.join(/*turbopackIgnore: true*/ storageDir, 'videos');
   const screenshotsDir = path.join(/*turbopackIgnore: true*/ storageDir, 'screenshots');
@@ -140,7 +140,7 @@ export async function cleanOldReelsStorage(days: number = 2): Promise<CleanupRes
     if (reel.video_path) {
       const vidFile = resolveStorageFile(reel.video_path, videosDir);
       if (vidFile) {
-        // Kiểm tra xem có Reel nào khác (chưa quá 2 ngày hoặc đang lên lịch) vẫn đang dùng file này không
+        // Kiểm tra xem có Reel nào khác (chưa quá 1 ngày hoặc đang lên lịch) vẫn đang dùng file này không
         let isSharedWithNewerReel = false;
         try {
           const sharing = db

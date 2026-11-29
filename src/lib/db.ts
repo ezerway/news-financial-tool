@@ -481,10 +481,10 @@ export function logActivity(level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS', action
 }
 
 /**
- * Tự động xóa các bản ghi nhật ký (activity_logs) cũ hơn số ngày chỉ định (mặc định 2 ngày)
+ * Tự động xóa các bản ghi nhật ký (activity_logs) cũ hơn số ngày chỉ định (mặc định 1 ngày)
  */
-export function cleanOldActivityLogs(days = 2): { deletedCount: number } {
-  const safeDays = Math.max(1, Number(days) || 2);
+export function cleanOldActivityLogs(days = 1): { deletedCount: number } {
+  const safeDays = Math.max(1, Number(days) || 1);
   try {
     const info = db.prepare(`
       DELETE FROM activity_logs

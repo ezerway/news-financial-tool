@@ -527,7 +527,7 @@ export default function SettingsTab({
       const res = await fetch('/api/storage/clean', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'old_reels', days: 2 }),
+        body: JSON.stringify({ type: 'old_reels', days: 1 }),
       });
       const data = await res.json();
       if (data.success) {
@@ -2321,8 +2321,8 @@ export default function SettingsTab({
           <div className="pt-2 space-y-3">
             <p className="text-[11px] text-slate-400">
               💡 {lang === 'vi'
-                ? 'Hệ thống tự động kiểm tra và dọn dẹp các generated video & ảnh chụp màn hình cũ (> 2 ngày) định kỳ mỗi 1 giờ và sau mỗi chu kỳ tự động. Bạn cũng có thể bấm xóa dữ liệu hoặc dọn dẹp dung lượng đĩa bên dưới.'
-                : 'The system automatically cleans up generated videos & screenshots older than 2 days every hour and after each automation cycle. You can also manually delete data or clear disk storage below.'}
+                ? 'Hệ thống tự động kiểm tra và dọn dẹp các generated video & ảnh chụp màn hình cũ (> 1 ngày) định kỳ mỗi 1 giờ và sau mỗi chu kỳ tự động. Bạn cũng có thể bấm xóa dữ liệu hoặc dọn dẹp dung lượng đĩa bên dưới.'
+                : 'The system automatically cleans up generated videos & screenshots older than 1 day every hour and after each automation cycle. You can also manually delete data or clear disk storage below.'}
             </p>
 
             {/* Khối 1: Xóa dữ liệu nội dung (Database) */}
@@ -2473,20 +2473,20 @@ export default function SettingsTab({
                 <span>{lang === 'vi' ? 'Dung lượng ổ cứng VPS (Tệp tạm & Media):' : 'Disk Storage (Temp & Media Files):'}</span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                {/* Nút Dọn video/Reel cũ (> 2 ngày) */}
+                {/* Nút Dọn video/Reel cũ (> 1 ngày) */}
                 <button
                   type="button"
                   onClick={handleCleanOldReels}
                   disabled={isCleaningStorage}
                   className="btn btn-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800/80 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-                  title={lang === 'vi' ? 'Dọn dẹp video & screenshot các bài/Reel đã tạo > 2 ngày' : 'Clean up videos & screenshots older than 2 days'}
+                  title={lang === 'vi' ? 'Dọn dẹp video & screenshot các bài/Reel đã tạo > 1 ngày' : 'Clean up videos & screenshots older than 1 day'}
                 >
                   {isCleaningStorage ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <Film className="w-3.5 h-3.5" />
                   )}
-                  <span>{lang === 'vi' ? 'Dọn Video cũ (> 2 ngày)' : 'Clean Old Videos (> 2 days)'}</span>
+                  <span>{lang === 'vi' ? 'Dọn Video cũ (> 1 ngày)' : 'Clean Old Videos (> 1 day)'}</span>
                 </button>
 
                 {/* Nút Xóa hết Screenshot & Video */}

@@ -60,7 +60,7 @@ export async function DELETE(req: NextRequest) {
 
     if (daysParam) {
       const days = parseInt(daysParam, 10);
-      const res = cleanOldActivityLogs(isNaN(days) ? 2 : days);
+      const res = cleanOldActivityLogs(isNaN(days) ? 1 : days);
       return NextResponse.json({ success: true, deletedCount: res.deletedCount, days });
     }
 

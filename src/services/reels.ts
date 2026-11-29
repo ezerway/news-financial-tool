@@ -1216,11 +1216,11 @@ if (typeof window === 'undefined' && !globalThis.__reelSchedulerStarted) {
       console.error('[Reel Scheduler Loop Error]', err);
     });
 
-    // Tự động kiểm tra và dọn dẹp các generated video & ảnh chụp màn hình cũ (> 2 ngày) mỗi 1 giờ
+    // Tự động kiểm tra và dọn dẹp các generated video & ảnh chụp màn hình cũ (> 1 ngày) mỗi 1 giờ
     const now = Date.now();
     if (!globalThis.__lastStorageCleanupTime || now - globalThis.__lastStorageCleanupTime >= 60 * 60 * 1000) {
       globalThis.__lastStorageCleanupTime = now;
-      cleanOldReelsStorage(2).catch((err: any) => {
+      cleanOldReelsStorage(1).catch((err: any) => {
         console.error('[Auto Storage Cleanup Error]', err);
       });
     }

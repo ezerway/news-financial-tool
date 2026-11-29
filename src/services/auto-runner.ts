@@ -204,17 +204,17 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
       }
     }
 
-    // Tự động kiểm tra và dọn dẹp các generated video & ảnh screenshot cũ (> 2 ngày) và temp (> 2 giờ) sau mỗi chu kỳ
-    cleanOldReelsStorage(2).catch(() => {});
+    // Tự động kiểm tra và dọn dẹp các generated video & ảnh screenshot cũ (> 1 ngày) và temp (> 2 giờ) sau mỗi chu kỳ
+    cleanOldReelsStorage(1).catch(() => {});
     try {
       cleanTempStorage(2);
     } catch {}
 
-    // Tự động dọn dẹp nhật ký hệ thống cũ quá 2 ngày
+    // Tự động dọn dẹp nhật ký hệ thống cũ quá 1 ngày
     try {
-      const logCleanResult = cleanOldActivityLogs(2);
+      const logCleanResult = cleanOldActivityLogs(1);
       if (logCleanResult.deletedCount > 0) {
-        logActivity('INFO', 'AUTO', `Đã dọn dẹp ${logCleanResult.deletedCount} bản ghi nhật ký hệ thống cũ quá 2 ngày.`);
+        logActivity('INFO', 'AUTO', `Đã dọn dẹp ${logCleanResult.deletedCount} bản ghi nhật ký hệ thống cũ quá 1 ngày.`);
       }
     } catch {}
 
