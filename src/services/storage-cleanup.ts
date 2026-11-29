@@ -362,7 +362,11 @@ export async function cleanAllStorage(): Promise<CleanupResult> {
     } catch {}
   }
 
-  // 3. Reset các đường dẫn trong database
+  // 3. Dọn dẹp temp
+  const tempResult = cleanTempStorage(0); // xóa toàn bộ temp khi dọn dẹp toàn bộ
+  freedBytes += tempResult.freedBytes;
+
+  // 4. Reset các đường dẫn trong database
   try {
     db.prepare(`UPDATE posts SET screenshot_path = NULL, video_path = NULL`).run();
   } catch {}
@@ -376,7 +380,7 @@ export async function cleanAllStorage(): Promise<CleanupResult> {
   logActivity(
     'SUCCESS',
     'CLEANUP',
-    `Đã xóa toàn bộ ${deletedScreenshots} ảnh chụp màn hình và ${deletedVideos} video, giải phóng ${freedFormatted} dung lượng ổ cứng.`
+    `Đã xóa toàn bộ ${deletedScreenshots} ảnh chụp màn hình, ${deletedVideos} video và ${tempResult.deletedFiles} file tạm, giải phóng ${freedFormatted} dung lượng ổ cứng.`
   );
 
   return {
@@ -385,6 +389,77 @@ export async function cleanAllStorage(): Promise<CleanupResult> {
     deletedVideos,
     freedBytes,
     freedFormatted,
-    message: `Đã dọn dẹp thành công! Đã xóa ${deletedScreenshots} ảnh màn hình và ${deletedVideos} video (${freedFormatted}).`,
+    message: `Đã dọn dẹp thành công! Đã xóa ${deletedScreenshots} ảnh màn hình, ${deletedVideos} video và ${tempResult.deletedFiles} file tạm (${freedFormatted}).`,
+  };
+}
+
+export interface TempCleanupResult {
+  success: boolean;
+  deletedFiles: number;
+  freedBytes: number;
+  freedFormatted: string;
+}
+
+/**
+ * Tự động dọn dẹp các file rác và thư mục tạm thời trong storage/temp/
+ * Mặc định xóa các file/thư mục có thời gian chỉnh sửa > maxAgeHours (mặc định 2 giờ).
+ */
+export function cleanTempStorage(maxAgeHours: number = 2): TempCleanupResult {
+  const storageDir = getStorageDir();
+  const tempDir = path.join(/*turbopackIgnore: true*/ storageDir, 'temp');
+
+  let deletedFiles = 0;
+  let freedBytes = 0;
+
+  if (!fs.existsSync(/*turbopackIgnore: true*/ tempDir)) {
+    return { success: true, deletedFiles: 0, freedBytes: 0, freedFormatted: '0 B' };
+  }
+
+  const cutoffMs = maxAgeHours <= 0 ? Infinity : Date.now() - maxAgeHours * 60 * 60 * 1000;
+
+  const removeRecursively = (dir: string) => {
+    try {
+      const items = fs.readdirSync(dir);
+      for (const item of items) {
+        if (item === '.gitkeep' || item === '.gitignore') continue;
+        const itemPath = path.join(dir, item);
+        try {
+          const stat = fs.statSync(itemPath);
+          if (stat.isDirectory()) {
+            removeRecursively(itemPath);
+            // Sau khi xóa các file con, nếu thư mục rỗng và cũ thì xóa thư mục
+            try {
+              if (fs.readdirSync(itemPath).length === 0 && (maxAgeHours <= 0 || stat.mtimeMs <= cutoffMs)) {
+                fs.rmdirSync(itemPath);
+              }
+            } catch {}
+          } else if (stat.isFile()) {
+            if (maxAgeHours <= 0 || stat.mtimeMs <= cutoffMs) {
+              freedBytes += stat.size;
+              fs.unlinkSync(itemPath);
+              deletedFiles++;
+            }
+          }
+        } catch {}
+      }
+    } catch {}
+  };
+
+  removeRecursively(tempDir);
+
+  const freedFormatted = formatBytes(freedBytes);
+  if (deletedFiles > 0) {
+    logActivity(
+      'INFO',
+      'CLEANUP',
+      `[Dọn rác Temp] Đã xóa ${deletedFiles} file tạm trong storage/temp/, giải phóng ${freedFormatted} dung lượng ổ cứng.`
+    );
+  }
+
+  return {
+    success: true,
+    deletedFiles,
+    freedBytes,
+    freedFormatted,
   };
 }

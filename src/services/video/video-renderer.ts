@@ -10,6 +10,7 @@ import { TrendItem } from '@/types';
 import { convertToRedirectUrl } from '@/lib/link-redirect';
 import { generateVideoSlideScript, VideoSlideScript, cleanForbiddenWords, sanitizeAndFormatScript } from '../video-script-generator';
 import { renderVideoTemplate, VideoTemplateId, calculateVideoDuration } from './templates';
+import { getAutoBgmForVideo } from './bgm-service';
 
 const execAsync = promisify(exec);
 
@@ -19,6 +20,7 @@ export interface RenderResult {
   script: VideoSlideScript;
   alreadyExisted: boolean;
   templateId?: VideoTemplateId;
+  bgmName?: string;
 }
 
 /**
@@ -137,7 +139,15 @@ export function getHyperframesPath(): string | null {
  */
 export async function renderTrendVideo(
   trend: TrendItem,
-  options: { force?: boolean; width?: number; height?: number; templateId?: string; duration?: number; script?: VideoSlideScript } = {}
+  options: {
+    force?: boolean;
+    width?: number;
+    height?: number;
+    templateId?: string;
+    duration?: number;
+    script?: VideoSlideScript;
+    bgmTrackId?: string;
+  } = {}
 ): Promise<RenderResult> {
   const width = options.width || 720; // 720x1280 (chuẩn HD 9:16 tối ưu tốc độ render)
   const height = options.height || 1280;
@@ -221,6 +231,7 @@ export async function renderTrendVideo(
   // 4. Kiểm tra xem HyperFrames CLI có sẵn trên hệ thống không
   let renderedSuccessfully = false;
   let finalVideoOutputFile = finalMp4Path;
+  let usedBgmName: string | undefined = undefined;
 
   const hyperframesBin = getHyperframesPath();
   if (hyperframesBin) {
@@ -296,21 +307,54 @@ export async function renderTrendVideo(
       throw new Error('Không thể thu thập video từ Playwright canvas.');
     }
 
-    // 6. Xử lý xuất file video qua FFmpeg hoặc fallback WebM
+    // 6. Xử lý xuất file video qua FFmpeg (tự động lồng nhạc nền BGM) hoặc fallback WebM
     const ffmpegBin = getFfmpegPath();
 
     if (ffmpegBin) {
-      logActivity('INFO', 'VIDEO_RENDER', `Đang mã hóa MP4 H.264 qua FFmpeg (${ffmpegBin})...`);
+      // Tự động tìm kiếm / lấy nhạc nền phù hợp
+      let bgmInfo: { filePath: string; name: string } | null = null;
       try {
-        const ffmpegCmd = `"${ffmpegBin}" -y -i "${rawVideoPath}" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p "${finalMp4Path}"`;
-        await execAsync(ffmpegCmd);
+        bgmInfo = await getAutoBgmForVideo({
+          trendTitle: trend.title,
+          category: trend.category,
+          selectedTrackId: options.bgmTrackId,
+        });
+      } catch (bgmErr: any) {
+        console.warn('[BGM] Không thể lấy nhạc nền tự động:', bgmErr.message);
+      }
 
-        if (fs.existsSync(/*turbopackIgnore: true*/ finalMp4Path)) {
-          finalVideoOutputFile = finalMp4Path;
-          renderedSuccessfully = true;
+      if (bgmInfo && fs.existsSync(bgmInfo.filePath)) {
+        usedBgmName = bgmInfo.name;
+        logActivity('INFO', 'VIDEO_RENDER', `Đang mã hóa MP4 kèm nhạc nền [${bgmInfo.name}] qua FFmpeg (${ffmpegBin})...`);
+        try {
+          // Tính thời điểm bắt đầu fade-out (trước khi video kết thúc 1.5s)
+          const fadeOutStart = Math.max(0, Math.round((duration - 1.5) * 10) / 10);
+          const ffmpegWithAudioCmd = `"${ffmpegBin}" -y -i "${rawVideoPath}" -stream_loop -1 -i "${bgmInfo.filePath}" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -filter_complex "[1:a]volume=0.25,afade=t=in:ss=0:d=1,afade=t=out:st=${fadeOutStart}:d=1.5[a]" -c:a aac -b:a 128k -ar 44100 -map 0:v -map "[a]" -shortest "${finalMp4Path}"`;
+          await execAsync(ffmpegWithAudioCmd);
+
+          if (fs.existsSync(/*turbopackIgnore: true*/ finalMp4Path)) {
+            finalVideoOutputFile = finalMp4Path;
+            renderedSuccessfully = true;
+          }
+        } catch (ffAudioErr: any) {
+          logActivity('WARN', 'VIDEO_RENDER', `Lỗi ghép âm thanh FFmpeg: ${ffAudioErr.message}. Tự động fallback sang mã hóa không tiếng...`);
         }
-      } catch (ffErr: any) {
-        logActivity('WARN', 'VIDEO_RENDER', `Lỗi mã hóa FFmpeg: ${ffErr.message}. Chuyển sang lưu video định dạng WebM...`);
+      }
+
+      // Fallback mã hóa MP4 không tiếng nếu chưa thành công
+      if (!renderedSuccessfully) {
+        logActivity('INFO', 'VIDEO_RENDER', `Đang mã hóa MP4 H.264 qua FFmpeg (${ffmpegBin})...`);
+        try {
+          const ffmpegCmd = `"${ffmpegBin}" -y -i "${rawVideoPath}" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p "${finalMp4Path}"`;
+          await execAsync(ffmpegCmd);
+
+          if (fs.existsSync(/*turbopackIgnore: true*/ finalMp4Path)) {
+            finalVideoOutputFile = finalMp4Path;
+            renderedSuccessfully = true;
+          }
+        } catch (ffErr: any) {
+          logActivity('WARN', 'VIDEO_RENDER', `Lỗi mã hóa FFmpeg: ${ffErr.message}. Chuyển sang lưu video định dạng WebM...`);
+        }
       }
     } else {
       logActivity(
@@ -411,7 +455,11 @@ export async function renderTrendVideo(
     });
   }
 
-  logActivity('SUCCESS', 'VIDEO_RENDER', `Đã tạo video 9:16 thành công: ${relativeVideoPath} (Reel ID: ${reelId}, Template: ${usedTemplateId})`);
+  logActivity(
+    'SUCCESS',
+    'VIDEO_RENDER',
+    `Đã tạo video 9:16 thành công: ${relativeVideoPath} (Reel ID: ${reelId}, Template: ${usedTemplateId}${usedBgmName ? `, Nhạc nền: ${usedBgmName}` : ''})`
+  );
 
   return {
     videoPath: relativeVideoPath,
@@ -419,5 +467,6 @@ export async function renderTrendVideo(
     script,
     alreadyExisted: false,
     templateId: usedTemplateId,
+    bgmName: usedBgmName,
   };
 }

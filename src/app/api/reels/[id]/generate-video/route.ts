@@ -12,6 +12,7 @@ export async function POST(
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
     const templateId = body.templateId as string | undefined;
+    const bgmTrackId = body.bgmTrackId as string | undefined;
     const script = body.script;
 
     const reel = db.prepare('SELECT * FROM reels WHERE id = ?').get(id) as any;
@@ -60,6 +61,7 @@ export async function POST(
       force: true,
       templateId,
       script,
+      bgmTrackId,
     });
 
     // Cập nhật lại đường dẫn file video cho chính Reel này

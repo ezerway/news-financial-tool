@@ -51,11 +51,18 @@ storage/*-user-data/
 storage/screenshots/
 storage/videos/
 storage/temp/
+storage/music/
 storage/**/*.mp4
 storage/**/*.png
 storage/**/*.jpg
 storage/**/*.jpeg
 storage/**/*.webm
+storage/**/*.mp3
+storage/**/*.wav
+storage/**/*.m4a
+storage/**/*.aac
+storage/**/*.ogg
+storage/**/*.flac
 
 # playwright & test artifacts
 test-results/

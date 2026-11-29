@@ -5,7 +5,7 @@ import db, { getSetting, logActivity, repairInconsistentTrendStatuses, isAutoVid
 import { TrendItem, NewsArticle } from '@/types';
 import { findDuplicatePost, getExistingPosts } from './dedup';
 import { handleAutoVideoGenerationAndPublishing } from './video/auto-video-publisher';
-import { cleanOldReelsStorage } from './storage-cleanup';
+import { cleanOldReelsStorage, cleanTempStorage } from './storage-cleanup';
 
 export interface AutomationCycleOptions {
   forcePublish?: boolean;
@@ -204,8 +204,11 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
       }
     }
 
-    // Tự động kiểm tra và dọn dẹp các generated video & ảnh screenshot cũ (> 2 ngày) sau mỗi chu kỳ
+    // Tự động kiểm tra và dọn dẹp các generated video & ảnh screenshot cũ (> 2 ngày) và temp (> 2 giờ) sau mỗi chu kỳ
     cleanOldReelsStorage(2).catch(() => {});
+    try {
+      cleanTempStorage(2);
+    } catch {}
 
     // Tự động dọn dẹp nhật ký hệ thống cũ quá 2 ngày
     try {

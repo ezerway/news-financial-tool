@@ -12,6 +12,7 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const force = body.force === true;
     const templateId = body.templateId as string | undefined;
+    const bgmTrackId = body.bgmTrackId as string | undefined;
     const script = body.script;
 
     // Lấy thông tin trend từ CSDL
@@ -28,7 +29,7 @@ export async function POST(
       articles: row.articles_json ? JSON.parse(row.articles_json) : [],
     };
 
-    const result = await renderTrendVideo(trend, { force, templateId, script });
+    const result = await renderTrendVideo(trend, { force, templateId, script, bgmTrackId });
 
     return NextResponse.json({
       success: true,

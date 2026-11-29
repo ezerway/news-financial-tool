@@ -7,6 +7,7 @@ import {
   getDirStats,
   cleanOldReelsStorage,
   cleanAllStorage,
+  cleanTempStorage,
 } from '@/services/storage-cleanup';
 
 export async function GET() {
@@ -14,10 +15,15 @@ export async function GET() {
     const storageDir = getStorageDir();
     const screenshotsDir = path.join(/*turbopackIgnore: true*/ storageDir, 'screenshots');
     const videosDir = path.join(/*turbopackIgnore: true*/ storageDir, 'videos');
+    const tempDir = path.join(/*turbopackIgnore: true*/ storageDir, 'temp');
+    const musicDir = path.join(/*turbopackIgnore: true*/ storageDir, 'music');
 
     const scStats = getDirStats(screenshotsDir);
     const vdStats = getDirStats(videosDir);
-    const totalBytes = scStats.sizeBytes + vdStats.sizeBytes;
+    const tmpStats = getDirStats(tempDir);
+    const musicStats = getDirStats(musicDir);
+
+    const totalBytes = scStats.sizeBytes + vdStats.sizeBytes + tmpStats.sizeBytes + musicStats.sizeBytes;
 
     let postsCount = 0;
     let reelsCount = 0;
@@ -43,7 +49,17 @@ export async function GET() {
         sizeBytes: vdStats.sizeBytes,
         sizeFormatted: formatBytes(vdStats.sizeBytes),
       },
-      totalCount: scStats.count + vdStats.count,
+      temp: {
+        count: tmpStats.count,
+        sizeBytes: tmpStats.sizeBytes,
+        sizeFormatted: formatBytes(tmpStats.sizeBytes),
+      },
+      music: {
+        count: musicStats.count,
+        sizeBytes: musicStats.sizeBytes,
+        sizeFormatted: formatBytes(musicStats.sizeBytes),
+      },
+      totalCount: scStats.count + vdStats.count + tmpStats.count + musicStats.count,
       totalSizeBytes: totalBytes,
       totalFormatted: formatBytes(totalBytes),
       postsCount,
@@ -65,6 +81,14 @@ export async function POST(req: NextRequest) {
 
     const type = body?.type || 'all';
     const days = typeof body?.days === 'number' ? body.days : 2;
+
+    if (type === 'temp') {
+      const result = cleanTempStorage(0);
+      return NextResponse.json({
+        type: 'temp',
+        ...result,
+      });
+    }
 
     if (type === 'old_reels' || type === 'reels') {
       const result = await cleanOldReelsStorage(days);
