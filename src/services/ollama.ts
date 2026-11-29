@@ -16,8 +16,8 @@ export function getOllamaConfig() {
   const endpoint = getSetting('ollama_endpoint') || 'http://127.0.0.1:11434';
   const defaultModel = getSetting('ollama_model') || 'qwen2.5:3b';
   const role = getSetting('ollama_role') || 'extract_only'; // Tương thích ngược: 'extract_only' | 'extract_and_fallback'
-  const timeoutSeconds = parseInt(getSetting('ollama_timeout_seconds') || '90', 10);
-  const timeoutMs = (isNaN(timeoutSeconds) || timeoutSeconds < 15 ? 90 : timeoutSeconds) * 1000;
+  const timeoutSeconds = parseInt(getSetting('ollama_timeout_seconds') || '180', 10);
+  const timeoutMs = (isNaN(timeoutSeconds) || timeoutSeconds < 15 ? 180 : timeoutSeconds) * 1000;
 
   // Cấu hình riêng cho từng tác vụ
   const extractEnabled = (getSetting('ollama_extract_enabled') || 'true') === 'true';
@@ -175,8 +175,8 @@ export async function summarizeAndExtractArticleWithOllama(
     return fullArticleText;
   }
 
-  // Cắt gọn văn bản ở mức vừa đủ (~3.000 ký tự) để CPU trên VPS xử lý nhanh, không bị nghẽn
-  const truncatedSource = fullArticleText.length > 3200 ? fullArticleText.slice(0, 3200) + '...' : fullArticleText;
+  // Cắt gọn văn bản ở mức vừa đủ (~2.500 ký tự) để CPU trên VPS xử lý nhanh, không bị nghẽn
+  const truncatedSource = fullArticleText.length > 2500 ? fullArticleText.slice(0, 2500) + '...' : fullArticleText;
 
   const system = `Bạn là một trợ lý phân tích dữ liệu và tin tức báo chí chuyên nghiệp.
 Nhiệm vụ của bạn là đọc toàn văn bài báo, loại bỏ toàn bộ quảng cáo, câu chữ rác và trích xuất ra một "BẢN TỔNG HỢP DỮ KIỆN CỐT LÕI (FACT SHEET)" bằng tiếng Việt chuẩn mực.
@@ -186,7 +186,7 @@ NGUYÊN TẮC:
 2. Tóm tắt sự kiện chính (Ai, làm gì, ở đâu, khi nào, nguyên nhân, hệ quả).
 3. Trích dẫn ngắn gọn phát biểu của lãnh đạo, chuyên gia hoặc cơ quan chức năng (nếu có).
 4. KHÔNG suy diễn hư cấu, KHÔNG thêm nhận định ngoài bài báo.
-5. Định dạng đầu ra: Ngắn gọn, có gạch đầu dòng rõ ràng, dài khoảng 200 - 350 từ.`;
+5. Định dạng đầu ra: Ngắn gọn, có gạch đầu dòng rõ ràng, dài khoảng 200 - 300 từ.`;
 
   const prompt = `Từ khóa xu hướng đang theo dõi: "${trendKeyword}"
 Tiêu đề bài báo: "${articleTitle}"
@@ -203,8 +203,8 @@ Hãy tạo BẢN TỔNG HỢP DỮ KIỆN CỐT LÕI (Fact Sheet) từ bài báo
   const factSheet = await queryOllama(prompt, {
     system,
     temperature: 0.15,
-    numPredict: 400,
-    timeoutMs: Math.max(getOllamaConfig().timeoutMs, 75000),
+    numPredict: 300,
+    timeoutMs: Math.max(getOllamaConfig().timeoutMs, 180000),
   });
 
   if (!factSheet || factSheet.length < 50) {

@@ -28,9 +28,11 @@ import {
   Download,
   MessageSquare,
   Link2,
+  Layers,
 } from 'lucide-react';
 import { formatDateTime, formatDateDDMMYYYY, replaceDateWildcards } from '@/lib/date';
 import Pagination from './Pagination';
+import SlidePreviewModal from './SlidePreviewModal';
 import TikTokIcon from './TikTokIcon';
 import FacebookIcon from './FacebookIcon';
 import YouTubeIcon from './YouTubeIcon';
@@ -149,6 +151,38 @@ export default function ReelsTab({
 
   // Checking scheduled status
   const [isCheckingScheduled, setIsCheckingScheduled] = useState(false);
+
+  // Slide preview & regenerate video modal
+  const [previewSlideReel, setPreviewSlideReel] = useState<ReelItem | null>(null);
+  const [generatingReelVideoId, setGeneratingReelVideoId] = useState<string | null>(null);
+
+  const handleReelRenderVideo = async (
+    targetId: string,
+    force: boolean,
+    templateId?: string,
+    customScript?: any
+  ) => {
+    setGeneratingReelVideoId(targetId);
+    try {
+      const res = await fetch(`/api/reels/${targetId}/generate-video`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force, templateId, script: customScript }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (onRefresh) {
+          await onRefresh();
+        }
+      } else {
+        alert(data.error || (lang === 'vi' ? 'Lỗi tạo lại video' : 'Failed to regenerate video'));
+      }
+    } catch (err: any) {
+      alert(err.message || (lang === 'vi' ? 'Lỗi mạng khi tạo lại video' : 'Network error regenerating video'));
+    } finally {
+      setGeneratingReelVideoId(null);
+    }
+  };
 
   // Create Reel form state
   const [inputMode, setInputMode] = useState<'upload' | 'local'>('upload');
@@ -781,6 +815,18 @@ export default function ReelsTab({
                         {reel.video_path}
                       </p>
                     </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewSlideReel(reel)}
+                        className="btn btn-xs bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 text-[11px] font-medium inline-flex items-center gap-1 px-2 py-1 rounded-md cursor-pointer transition-all active:scale-95"
+                        title={lang === 'vi' ? 'Xem kịch bản slide của video này' : 'View slide script for this video'}
+                      >
+                        <Layers className="w-3 h-3 text-indigo-500" />
+                        <span>{lang === 'vi' ? 'Slide' : 'Slide'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Reel Caption */}
@@ -1318,6 +1364,38 @@ export default function ReelsTab({
                         >
                           <Link2 className="w-3 h-3 text-cyan-500" />
                           <span>{lang === 'vi' ? 'Sửa link' : 'Edit links'}</span>
+                        </button>
+
+                        {/* Xem slide */}
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSlideReel(reel)}
+                          className="btn btn-xs btn-ghost text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 inline-flex items-center gap-1 cursor-pointer"
+                          title={lang === 'vi' ? 'Xem kịch bản slide và chỉnh sửa' : 'View and edit slide script'}
+                        >
+                          <Layers className="w-3 h-3 text-indigo-500" />
+                          <span>{lang === 'vi' ? 'Xem slide' : 'View slide'}</span>
+                        </button>
+
+                        {/* Tạo lại video */}
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSlideReel(reel)}
+                          disabled={generatingReelVideoId === reel.id}
+                          className="btn btn-xs btn-ghost text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 inline-flex items-center gap-1 cursor-pointer"
+                          title={lang === 'vi' ? 'Tạo lại video với mẫu giao diện khác' : 'Regenerate video with another template'}
+                        >
+                          {generatingReelVideoId === reel.id ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
+                              <span>{lang === 'vi' ? 'Đang tạo...' : 'Rendering...'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw className="w-3 h-3 text-amber-500" />
+                              <span>{lang === 'vi' ? 'Tạo lại video' : 'Regenerate'}</span>
+                            </>
+                          )}
                         </button>
 
                         {/* Debug Video Facebook */}
@@ -2379,6 +2457,16 @@ export default function ReelsTab({
             </div>
           </div>
         </div>
+      )}
+      {/* SLIDE PREVIEW & REGENERATE VIDEO MODAL */}
+      {previewSlideReel && (
+        <SlidePreviewModal
+          isOpen={!!previewSlideReel}
+          onClose={() => setPreviewSlideReel(null)}
+          reel={previewSlideReel}
+          onRenderVideo={handleReelRenderVideo}
+          isRendering={generatingReelVideoId === previewSlideReel.id}
+        />
       )}
     </div>
   );

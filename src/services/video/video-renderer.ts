@@ -355,8 +355,7 @@ export async function renderTrendVideo(
     `).run(relativeVideoPath, JSON.stringify(script), trend.id);
   }
 
-  // 8. Tự động tạo bản ghi trong bảng reels
-  const reelId = 'reel_' + crypto.randomUUID().substring(0, 8);
+  // 8. Tự động tạo hoặc cập nhật bản ghi trong bảng reels
   const cleanTitle = cleanForbiddenWords(trend.title);
   const caption = `🔥 [BẢN TIN THỊ TRƯỜNG] ${cleanTitle}\n\n${script.slide1.headline}\n\n👉 Đăng ký kênh để cập nhật tin tức kinh tế & tài chính mỗi ngày!\n\n#FinancialNews #TinTuc #TaiChinh #KinhTe #ThiTruong`;
 
@@ -369,26 +368,54 @@ export async function renderTrendVideo(
     ? `🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:\n${articlesList}\n\n#NguonTin #BaoChi #ThongTinChinhXac`
     : `🔗 Nguồn tin tham khảo từ các cơ quan báo chí chính thống.`;
 
-  db.prepare(`
-    INSERT INTO reels (
-      id, trend_id, video_path, video_filename, caption, comment_content, status
-    ) VALUES (
-      @id, @trend_id, @video_path, @video_filename, @caption, @comment_content, 'draft'
-    )
-  `).run({
-    id: reelId,
-    trend_id: trend.id || null,
-    video_path: relativeVideoPath,
-    video_filename: path.basename(finalVideoOutputFile),
-    caption: caption,
-    comment_content: commentContent,
-  });
+  const existingReel = trend.id
+    ? (db.prepare('SELECT id FROM reels WHERE trend_id = ?').get(trend.id) as { id: string } | undefined)
+    : undefined;
+
+  let reelId = existingReel?.id;
+  const scriptJson = JSON.stringify(script);
+
+  if (existingReel) {
+    db.prepare(`
+      UPDATE reels 
+      SET video_path = @video_path,
+          video_filename = @video_filename,
+          caption = @caption,
+          comment_content = @comment_content,
+          slide_script_json = @slide_script_json
+      WHERE id = @id
+    `).run({
+      id: existingReel.id,
+      video_path: relativeVideoPath,
+      video_filename: path.basename(finalVideoOutputFile),
+      caption: caption,
+      comment_content: commentContent,
+      slide_script_json: scriptJson,
+    });
+  } else {
+    reelId = 'reel_' + crypto.randomUUID().substring(0, 8);
+    db.prepare(`
+      INSERT INTO reels (
+        id, trend_id, video_path, video_filename, caption, comment_content, slide_script_json, status
+      ) VALUES (
+        @id, @trend_id, @video_path, @video_filename, @caption, @comment_content, @slide_script_json, 'draft'
+      )
+    `).run({
+      id: reelId,
+      trend_id: trend.id || null,
+      video_path: relativeVideoPath,
+      video_filename: path.basename(finalVideoOutputFile),
+      caption: caption,
+      comment_content: commentContent,
+      slide_script_json: scriptJson,
+    });
+  }
 
   logActivity('SUCCESS', 'VIDEO_RENDER', `Đã tạo video 9:16 thành công: ${relativeVideoPath} (Reel ID: ${reelId}, Template: ${usedTemplateId})`);
 
   return {
     videoPath: relativeVideoPath,
-    reelId,
+    reelId: reelId || '',
     script,
     alreadyExisted: false,
     templateId: usedTemplateId,

@@ -103,7 +103,7 @@ export default function SettingsTab({
     ollama_endpoint: settings.ollama_endpoint || 'http://127.0.0.1:11434',
     ollama_model: settings.ollama_model || 'qwen2.5:3b',
     ollama_role: settings.ollama_role || 'extract_only',
-    ollama_timeout_seconds: settings.ollama_timeout_seconds || '90',
+    ollama_timeout_seconds: settings.ollama_timeout_seconds || '180',
     ollama_extract_enabled: settings.ollama_extract_enabled || 'true',
     ollama_post_mode: settings.ollama_post_mode || (settings.ollama_role === 'extract_and_fallback' ? 'fallback' : 'fallback'),
     ollama_post_model: settings.ollama_post_model || '',
@@ -1518,14 +1518,18 @@ export default function SettingsTab({
                         {lang === 'vi' ? 'Thời gian chờ tối đa (Timeout)' : 'Timeout (Seconds)'}
                       </label>
                       <select
-                        value={form.ollama_timeout_seconds || '90'}
+                        value={form.ollama_timeout_seconds || '180'}
                         onChange={(e) => setForm({ ...form, ollama_timeout_seconds: e.target.value })}
                         className="w-full h-9 px-3 app-input rounded-lg text-xs font-medium focus:outline-hidden focus:border-emerald-500"
                       >
-                        <option value="60">60 {lang === 'vi' ? 'giây (VPS mạnh)' : 'seconds'}</option>
-                        <option value="90">90 {lang === 'vi' ? 'giây (Khuyên dùng)' : 'seconds (Recommended)'}</option>
-                        <option value="120">120 {lang === 'vi' ? 'giây (VPS tải nặng)' : 'seconds'}</option>
-                        <option value="180">180 {lang === 'vi' ? 'giây (VPS 1-2 vCPU)' : 'seconds'}</option>
+                        <option value="60">60 {lang === 'vi' ? 'giây (Nhanh - VPS nhiều CPU)' : 'seconds (Fast)'}</option>
+                        <option value="90">90 {lang === 'vi' ? 'giây (Tiêu chuẩn)' : 'seconds (Standard)'}</option>
+                        <option value="120">120 {lang === 'vi' ? 'giây (2 phút)' : 'seconds (2 mins)'}</option>
+                        <option value="180">180 {lang === 'vi' ? 'giây (3 phút - Khuyên dùng)' : 'seconds (3 mins - Recommended)'}</option>
+                        <option value="240">240 {lang === 'vi' ? 'giây (4 phút)' : 'seconds (4 mins)'}</option>
+                        <option value="300">300 {lang === 'vi' ? 'giây (5 phút - VPS 1-2 vCPU)' : 'seconds (5 mins)'}</option>
+                        <option value="420">420 {lang === 'vi' ? 'giây (7 phút)' : 'seconds (7 mins)'}</option>
+                        <option value="600">600 {lang === 'vi' ? 'giây (10 phút - Chống timeout triệt để)' : 'seconds (10 mins - Anti-timeout)'}</option>
                       </select>
                     </div>
 

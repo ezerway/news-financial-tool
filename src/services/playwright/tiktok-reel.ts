@@ -450,8 +450,7 @@ export async function postCommentsOnTikTokStudio(
   const comments = commentRaw
     .split(/\r?\n|\|/)
     .map((c) => replaceDateWildcards(c.trim()))
-    .filter(Boolean)
-    .reverse();
+    .filter(Boolean);
 
   if (comments.length === 0) {
     return { success: true, total: 0, sent: 0 };

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { TrendItem } from '@/types';
+import { TrendItem, ReelItem } from '@/types';
 import { VideoSlideScript } from '@/services/video-script-generator';
 import {
   X,
@@ -26,9 +26,10 @@ import { useI18n } from '@/context/I18nThemeContext';
 export interface SlidePreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
-  trend: TrendItem | null;
+  trend?: TrendItem | null;
+  reel?: ReelItem | null;
   onRenderVideo: (
-    trendId: string,
+    targetId: string,
     force: boolean,
     templateId?: string,
     customScript?: VideoSlideScript
@@ -51,10 +52,21 @@ export default function SlidePreviewModal({
   isOpen,
   onClose,
   trend,
+  reel,
   onRenderVideo,
   isRendering = false,
 }: SlidePreviewModalProps) {
   const { lang } = useI18n();
+
+  const isForReel = !!reel && !trend;
+  const targetId = trend?.id || reel?.id;
+  const apiBase = isForReel ? `/api/reels/${reel?.id}/slide-preview` : `/api/trends/${trend?.id}/slide-preview`;
+  const displayTitle =
+    trend?.title ||
+    reel?.caption?.split('\n')[0].replace(/^🔥\s*\[.*?\]\s*/i, '').trim() ||
+    reel?.video_filename ||
+    'Video Reel';
+  const hasVideo = trend ? trend.video_generated === 1 : !!reel?.video_path;
 
   const [script, setScript] = useState<VideoSlideScript | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -68,11 +80,11 @@ export default function SlidePreviewModal({
 
   // Fetch script khi mở modal (Ưu tiên lấy kịch bản đã sinh trước đó)
   useEffect(() => {
-    if (isOpen && trend?.id) {
+    if (isOpen && targetId) {
       setErrorMsg(null);
       setIsLoading(true);
       setIsFromCache(false);
-      fetch(`/api/trends/${trend.id}/slide-preview`)
+      fetch(apiBase)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.script) {
@@ -89,15 +101,15 @@ export default function SlidePreviewModal({
           setIsLoading(false);
         });
     }
-  }, [isOpen, trend?.id, lang]);
+  }, [isOpen, targetId, apiBase, lang]);
 
   // Sinh lại script bằng AI khi người dùng chủ động yêu cầu
   const handleRegenerateScript = async () => {
-    if (!trend?.id) return;
+    if (!targetId) return;
     setIsRegenerating(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/trends/${trend.id}/slide-preview`, {
+      const res = await fetch(apiBase, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ force: true }),
@@ -118,11 +130,11 @@ export default function SlidePreviewModal({
 
   // Lưu chỉnh sửa kịch bản vào CSDL
   const handleSaveEdits = async () => {
-    if (!trend?.id || !script) return;
+    if (!targetId || !script) return;
     setIsSavingEdits(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/trends/${trend.id}/slide-preview`, {
+      const res = await fetch(apiBase, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ script }),
@@ -143,12 +155,12 @@ export default function SlidePreviewModal({
 
   // Kích hoạt render video
   const handleStartRender = async () => {
-    if (!trend?.id || !script) return;
-    await onRenderVideo(trend.id, true, selectedTemplate, script);
+    if (!targetId || !script) return;
+    await onRenderVideo(targetId, true, selectedTemplate, script);
     onClose();
   };
 
-  if (!isOpen || !trend) return null;
+  if (!isOpen || (!trend && !reel)) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs pt-safe pb-safe animate-in fade-in duration-200">
@@ -161,9 +173,9 @@ export default function SlidePreviewModal({
                 <Film className="w-3 h-3 text-purple-600 dark:text-purple-400" />
                 <span>{lang === 'vi' ? 'Xem trước kịch bản Video 9:16' : 'Video 9:16 Slide Preview'}</span>
               </span>
-              {trend.video_generated === 1 && (
+              {hasVideo && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-medium">
-                  {lang === 'vi' ? 'Đã có video cũ' : 'Has existing video'}
+                  {lang === 'vi' ? 'Đã có video' : 'Has existing video'}
                 </span>
               )}
               {isFromCache && (
@@ -173,7 +185,7 @@ export default function SlidePreviewModal({
               )}
             </div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-              {trend.title}
+              {displayTitle}
             </h2>
           </div>
 
@@ -277,7 +289,7 @@ export default function SlidePreviewModal({
                     </span>
                   </div>
                   <h3 className="text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                    {script.intro?.mainTitle || trend.title}
+                    {script.intro?.mainTitle || displayTitle}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 italic">
                     "{script.intro?.tagline || (lang === 'vi' ? 'Cập nhật tin tức thị trường nhanh nhất' : 'Fastest market updates')}"
@@ -291,12 +303,12 @@ export default function SlidePreviewModal({
                       <Layers className="w-3.5 h-3.5" />
                       {lang === 'vi' ? 'SLIDE 2: TIÊU ĐỀ CHÍNH (HEADLINE)' : 'SLIDE 2: HEADLINE'}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-blue-200/60 dark:bg-blue-900/60 font-mono">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-blue-200/60 dark:bg-purple-900/60 font-mono">
                       {script.slide1?.timestamp || (lang === 'vi' ? 'Hôm nay' : 'Today')}
                     </span>
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                    {script.slide1?.headline || trend.title}
+                    {script.slide1?.headline || displayTitle}
                   </h3>
                 </div>
 

@@ -216,6 +216,9 @@ export function initSchema(database: Database.Database) {
     database.exec(`ALTER TABLE trends ADD COLUMN slide_script_json TEXT`);
   } catch { }
   try {
+    database.exec(`ALTER TABLE reels ADD COLUMN slide_script_json TEXT`);
+  } catch { }
+  try {
     database.exec(`UPDATE reels SET status = 'published' WHERE status != 'published' AND (tiktok_status = 'published' OR youtube_status = 'published' OR zalo_status = 'published')`);
   } catch { }
 
@@ -249,7 +252,7 @@ export function initSchema(database: Database.Database) {
       ollama_endpoint: 'http://127.0.0.1:11434',
       ollama_model: 'qwen2.5:3b',
       ollama_role: 'extract_only',
-      ollama_timeout_seconds: '90',
+      ollama_timeout_seconds: '180',
       ollama_extract_enabled: 'true',
       ollama_post_mode: 'fallback', // 'disabled' | 'fallback' | 'primary'
       ollama_post_model: '',
