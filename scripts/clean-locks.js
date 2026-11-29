@@ -2,9 +2,10 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Automatically cleans up stale Chromium lock/socket symlinks from storage directories
+ * Automatically cleans up stale Chromium lock/socket symlinks AND bloated browser caches
  * (browser-profile, tiktok-user-data, etc.)
- * Prevents Turbopack from crashing with "could not be resolved because a component does not exist"
+ * Prevents Webpack / Next.js build from running out of memory (OOM) due to 100,000+ cached HTTP asset files.
+ * Keeps all cookies, tokens, and sessions completely intact.
  */
 function cleanDirectoryLocks(targetDir) {
   if (!fs.existsSync(targetDir)) return;
@@ -16,6 +17,30 @@ function cleanDirectoryLocks(targetDir) {
       if (fs.lstatSync(filePath).isSymbolicLink() || fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
         console.log(`[clean-locks] Removed stale Chromium symlink: ${file} from ${path.basename(targetDir)}`);
+      }
+    } catch {}
+  }
+
+  // Tự động dọn dẹp các thư mục cache rác của Chromium (giải phóng hàng chục nghìn file và gigabyte dung lượng)
+  const transientCacheSubdirs = [
+    'Default/Cache',
+    'Default/Code Cache',
+    'Default/GPUCache',
+    'Default/DawnGraphiteCache',
+    'Default/DawnCache',
+    'Default/Service Worker/CacheStorage',
+    'GPUPersistentCache',
+    'Crashpad',
+    'GrShaderCache',
+    'ShaderCache',
+  ];
+
+  for (const sub of transientCacheSubdirs) {
+    const cachePath = path.join(targetDir, sub);
+    try {
+      if (fs.existsSync(cachePath)) {
+        fs.rmSync(cachePath, { recursive: true, force: true });
+        console.log(`[clean-locks] Cleared transient browser cache: ${sub}`);
       }
     } catch {}
   }
