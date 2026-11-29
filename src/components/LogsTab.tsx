@@ -147,7 +147,7 @@ export default function LogsTab({
       <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 backdrop-blur-md shadow-sm dark:shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 flex-1 min-w-0 flex-wrap">
           {/* Level Filter */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 p-0.5 sm:p-1 bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto no-scrollbar">
             {(['all', 'SUCCESS', 'INFO', 'WARN', 'ERROR'] as const).map((lvl) => (
               <button
                 key={lvl}
@@ -156,10 +156,10 @@ export default function LogsTab({
                   setLevelFilter(lvl);
                   setCurrentPage(1);
                 }}
-                className={`btn btn-sm ${
+                className={`py-1 px-2.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   levelFilter === lvl
-                    ? 'btn-primary'
-                    : 'btn-ghost text-slate-500'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                 }`}
               >
                 {lvl === 'all' ? t('log_level_all') : lvl}
@@ -174,7 +174,7 @@ export default function LogsTab({
               setActionFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="app-input h-8 text-xs font-semibold rounded-lg px-2.5 focus:outline-hidden focus:border-indigo-500 cursor-pointer"
+            className="app-input h-8 text-xs font-semibold rounded-lg px-2.5 focus:outline-hidden focus:border-indigo-500 cursor-pointer min-w-[140px] max-w-full sm:max-w-[220px]"
           >
             <option value="all">{t('log_action_all')}</option>
             {ACTION_GROUPS.map((group) => (
@@ -223,31 +223,33 @@ export default function LogsTab({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
           <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
             {lang === 'vi' ? `${filteredLogs.length} / ${logs.length} bản ghi` : `${filteredLogs.length} / ${logs.length} items`}
           </span>
 
-          {onRefresh && (
+          <div className="flex items-center gap-1.5">
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={isLoading}
+                title={lang === 'vi' ? 'Làm mới nhật ký' : 'Refresh logs'}
+                className="btn btn-sm btn-secondary shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onRefresh}
-              disabled={isLoading}
-              title={lang === 'vi' ? 'Làm mới nhật ký' : 'Refresh logs'}
-              className="btn btn-sm btn-secondary shrink-0"
+              onClick={onClearLogs}
+              className="btn btn-sm btn-secondary hover:text-rose-500 hover:border-rose-300 dark:hover:border-rose-900 shrink-0 inline-flex items-center gap-1"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{t('btn_clear_logs')}</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onClearLogs}
-            className="btn btn-sm btn-secondary hover:text-rose-500 hover:border-rose-300 dark:hover:border-rose-900 shrink-0"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{t('btn_clear_logs')}</span>
-          </button>
+          </div>
         </div>
       </div>
 

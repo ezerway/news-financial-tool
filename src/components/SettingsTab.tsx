@@ -29,6 +29,9 @@ import {
   FileText,
   TrendingUp,
   Cpu,
+  Palette,
+  Activity,
+  Settings as SettingsIcon,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
 import TikTokIcon from './TikTokIcon';
@@ -36,6 +39,8 @@ import YouTubeIcon from './YouTubeIcon';
 import ZaloIcon from './ZaloIcon';
 import BackupRestoreSection from './BackupRestoreSection';
 import AdminSecuritySection from './AdminSecuritySection';
+import TemplatesTab from './TemplatesTab';
+import LogsTab from './LogsTab';
 import { useI18n } from '@/context/I18nThemeContext';
 import {
   isBrowserNotificationSupported,
@@ -57,6 +62,14 @@ interface SettingsTabProps {
   onSaveSettings: (newSettings: Record<string, string>) => Promise<void>;
   onConnectFb: (url?: string) => void;
   onRefreshData?: () => Promise<void>;
+  logs?: any[];
+  onClearLogs?: () => Promise<void>;
+  logsLimit?: string;
+  onLogsLimitChange?: (limit: string) => void;
+  onRefreshLogs?: () => Promise<void>;
+  isLoadingLogs?: boolean;
+  onNotify?: (message: string, type: 'info' | 'success' | 'warning' | 'error') => void;
+  initialSubTab?: 'general' | 'templates' | 'logs';
 }
 
 export default function SettingsTab({
@@ -65,8 +78,17 @@ export default function SettingsTab({
   onSaveSettings,
   onConnectFb,
   onRefreshData,
+  logs,
+  onClearLogs,
+  logsLimit,
+  onLogsLimitChange,
+  onRefreshLogs,
+  isLoadingLogs,
+  onNotify,
+  initialSubTab = 'general',
 }: SettingsTabProps) {
   const { t, lang } = useI18n();
+  const [subTab, setSubTab] = useState<'general' | 'templates' | 'logs'>(initialSubTab);
   const [activeSection, setActiveSection] = useState<'all' | 'facebook' | 'tiktok' | 'youtube' | 'zalo' | 'notifications' | 'ai' | 'storage' | 'security' | 'backup' | 'pwa'>('all');
   const [form, setForm] = useState<Record<string, string>>({
     gemini_api_key: settings.gemini_api_key || '',
@@ -648,6 +670,73 @@ export default function SettingsTab({
 
   return (
     <div className="max-w-4xl mx-auto space-y-3.5 sm:space-y-6">
+      {/* Settings Top-level Sub-tabs Navigation */}
+      <div className="flex items-center gap-1 sm:gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-900/80 border border-[var(--app-border)] text-xs font-semibold overflow-x-auto no-scrollbar">
+        <button
+          type="button"
+          onClick={() => setSubTab('general')}
+          className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 sm:shrink ${
+            subTab === 'general'
+              ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <SettingsIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span>{lang === 'vi' ? 'Cài đặt' : 'General'}</span>
+          <span className="hidden sm:inline">{lang === 'vi' ? ' chung' : ' Settings'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('templates')}
+          className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 sm:shrink ${
+            subTab === 'templates'
+              ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span>{lang === 'vi' ? 'Mẫu Video' : 'Templates'}</span>
+          <span className="hidden sm:inline">{lang === 'vi' ? ' Reel' : ''}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('logs')}
+          className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 sm:shrink ${
+            subTab === 'logs'
+              ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span>{lang === 'vi' ? 'Nhật ký' : 'Logs'}</span>
+          <span className="hidden sm:inline">{lang === 'vi' ? ' hệ thống' : ' System'}</span>
+          {logs && logs.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-[10px] font-mono leading-none">
+              {logs.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {subTab === 'templates' ? (
+        <div className="pt-2">
+          <TemplatesTab onNotify={onNotify} />
+        </div>
+      ) : subTab === 'logs' ? (
+        <div className="pt-2">
+          <LogsTab
+            logs={logs || []}
+            onClearLogs={onClearLogs || (async () => {})}
+            limit={logsLimit || '100'}
+            onLimitChange={onLogsLimitChange || (() => {})}
+            onRefresh={onRefreshLogs || (async () => {})}
+            isLoading={isLoadingLogs}
+          />
+        </div>
+      ) : (
+        <>
       {/* Category Pills Header on Mobile & Desktop */}
       <div className="sticky top-[58px] sm:top-[68px] z-30 p-1.5 rounded-2xl app-card backdrop-blur-xl shadow-xs flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -2513,6 +2602,8 @@ export default function SettingsTab({
       {/* SECTION 6: BACKUP & RESTORE */}
       {(activeSection === 'all' || activeSection === 'backup') && (
         <BackupRestoreSection onRefreshData={onRefreshData} />
+      )}
+        </>
       )}
     </div>
   );

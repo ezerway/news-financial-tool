@@ -7,9 +7,7 @@ import OverviewReelsSection from '@/components/OverviewReelsSection';
 import TrendsTab from '@/components/TrendsTab';
 import PostsTab from '@/components/PostsTab';
 import ReelsTab from '@/components/ReelsTab';
-import LogsTab from '@/components/LogsTab';
 import SettingsTab from '@/components/SettingsTab';
-import TemplatesTab from '@/components/TemplatesTab';
 import FacebookConnectModal from '@/components/FacebookConnectModal';
 import { TrendItem, PostItem, ReelItem, ActivityLog } from '@/types';
 import { formatTime } from '@/lib/date';
@@ -34,7 +32,8 @@ import {
 
 export default function DashboardPage() {
   const { t, lang } = useI18n();
-  const [activeTab, setActiveTab] = useState<'overview' | 'trends' | 'posts' | 'reels' | 'templates' | 'logs' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'trends' | 'posts' | 'reels' | 'settings'>('overview');
+  const [settingsSubTab, setSettingsSubTab] = useState<'general' | 'templates' | 'logs'>('general');
   const [trends, setTrends] = useState<TrendItem[]>([]);
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [reels, setReels] = useState<ReelItem[]>([]);
@@ -1001,7 +1000,7 @@ export default function DashboardPage() {
   };
 
   const tabItems: Array<{
-    id: 'overview' | 'trends' | 'posts' | 'reels' | 'templates' | 'logs' | 'settings';
+    id: 'overview' | 'trends' | 'posts' | 'reels' | 'settings';
     label: string;
     icon: any;
     count?: number;
@@ -1010,8 +1009,6 @@ export default function DashboardPage() {
     { id: 'trends', label: t('tab_trends'), icon: TrendingUp, count: trends.length },
     { id: 'posts', label: t('tab_posts'), icon: FileText, count: posts.length },
     { id: 'reels', label: t('tab_reels') || 'Reels', icon: Film, count: reels.length },
-    { id: 'templates', label: t('tab_templates') || 'Mẫu Video', icon: Palette },
-    { id: 'logs', label: t('tab_logs'), icon: Activity, count: logs.length },
     { id: 'settings', label: t('tab_settings'), icon: Settings },
   ];
 
@@ -1163,7 +1160,10 @@ export default function DashboardPage() {
                         <Activity className="w-4 h-4 text-indigo-500" /> {t('tab_logs')}
                       </h3>
                       <button
-                        onClick={() => setActiveTab('logs')}
+                        onClick={() => {
+                          setSettingsSubTab('logs');
+                          setActiveTab('settings');
+                        }}
                         className="flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                       >
                         {t('view_all')} <ArrowRight className="w-3 h-3" />
@@ -1266,21 +1266,6 @@ export default function DashboardPage() {
             />
           )}
 
-          {activeTab === 'logs' && (
-            <LogsTab
-              logs={logs}
-              onClearLogs={handleClearLogs}
-              limit={logsLimit}
-              onLimitChange={handleLogsLimitChange}
-              onRefresh={handleRefreshLogs}
-              isLoading={isLoading}
-            />
-          )}
-
-          {activeTab === 'templates' && (
-            <TemplatesTab onNotify={showToast} />
-          )}
-
           {activeTab === 'settings' && (
             <SettingsTab
               settings={settings}
@@ -1288,6 +1273,14 @@ export default function DashboardPage() {
               onSaveSettings={handleSaveSettings}
               onConnectFb={handleConnectFb}
               onRefreshData={fetchData}
+              logs={logs}
+              onClearLogs={handleClearLogs}
+              logsLimit={logsLimit}
+              onLogsLimitChange={handleLogsLimitChange}
+              onRefreshLogs={handleRefreshLogs}
+              isLoadingLogs={isLoading}
+              onNotify={showToast}
+              initialSubTab={settingsSubTab}
             />
           )}
         </div>

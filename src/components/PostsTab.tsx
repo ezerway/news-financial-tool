@@ -21,6 +21,8 @@ import {
   RotateCcw,
   Link2,
   Sparkles,
+  Search,
+  SlidersHorizontal,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
 import Pagination from './Pagination';
@@ -67,6 +69,9 @@ export default function PostsTab({
     return true;
   };
   const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'failed'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'no_video' | 'has_fb'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPostContent, setEditPostContent] = useState('');
   const [editCommentContent, setEditCommentContent] = useState('');
@@ -112,10 +117,36 @@ export default function PostsTab({
     setExpandedPosts((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const filteredPosts = posts.filter((p) => {
-    if (filter === 'all') return true;
-    return p.status === filter;
-  });
+  const filteredPosts = posts
+    .filter((p) => {
+      if (filter !== 'all' && p.status !== filter) return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchContent = p.post_content?.toLowerCase().includes(q);
+        const matchComment = p.comment_content?.toLowerCase().includes(q);
+        const matchFb = p.fb_post_url?.toLowerCase().includes(q);
+        const matchId = p.id?.toLowerCase().includes(q);
+        if (!matchContent && !matchComment && !matchFb && !matchId) return false;
+      }
+
+      if (mediaFilter === 'video') {
+        const hasVideo = !!p.video_path || isRecordingVideo(p);
+        if (!hasVideo) return false;
+      } else if (mediaFilter === 'no_video') {
+        const hasVideo = !!p.video_path || isRecordingVideo(p);
+        if (hasVideo) return false;
+      } else if (mediaFilter === 'has_fb') {
+        if (!p.fb_post_url) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      const timeA = new Date(a.created_at || 0).getTime();
+      const timeB = new Date(b.created_at || 0).getTime();
+      return sortBy === 'newest' ? timeB - timeA : timeA - timeB;
+    });
 
   const totalItems = filteredPosts.length;
   const startIndex = (currentPage - 1) * pageSize;
@@ -250,6 +281,92 @@ export default function PostsTab({
             )}
           </div>
         )}
+      </div>
+
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 rounded-xl app-card text-xs">
+        {/* Search Bar */}
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder={lang === 'vi' ? 'Tìm bài theo nội dung, link FB, ID...' : 'Search by content, FB link, ID...'}
+            className="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setCurrentPage(1);
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Filters & Sort */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Media Filter */}
+          <div className="flex items-center gap-1">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+            <select
+              value={mediaFilter}
+              onChange={(e) => {
+                setMediaFilter(e.target.value as any);
+                setCurrentPage(1);
+              }}
+              className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="all">{lang === 'vi' ? 'Tất cả media' : 'All media'}</option>
+              <option value="video">{lang === 'vi' ? '🎬 Có video' : '🎬 With video'}</option>
+              <option value="no_video">{lang === 'vi' ? '📝 Không video' : '📝 No video'}</option>
+              <option value="has_fb">{lang === 'vi' ? '🔗 Đã có link FB' : '🔗 Has FB link'}</option>
+            </select>
+          </div>
+
+          {/* Sort By */}
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as any);
+              setCurrentPage(1);
+            }}
+            className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+            <option value="newest">{lang === 'vi' ? 'Mới nhất' : 'Newest'}</option>
+            <option value="oldest">{lang === 'vi' ? 'Cũ nhất' : 'Oldest'}</option>
+          </select>
+
+          {/* Reset Filters */}
+          {(searchQuery || mediaFilter !== 'all' || sortBy !== 'newest') && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setMediaFilter('all');
+                setSortBy('newest');
+                setCurrentPage(1);
+              }}
+              className="btn btn-ghost btn-sm text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-2 py-1"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>{lang === 'vi' ? 'Đặt lại' : 'Reset'}</span>
+            </button>
+          )}
+
+          {/* Results count badge */}
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium pl-1">
+            {lang === 'vi'
+              ? `${filteredPosts.length} bài viết`
+              : `${filteredPosts.length} posts`}
+          </span>
+        </div>
       </div>
 
       {/* Posts List */}

@@ -149,7 +149,7 @@ export default function OverviewReelsSection({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
           {recentReels.map((reel) => {
             const hasPublishedFb = reel.status === 'published' || !!reel.fb_post_url;
             const hasPublishedTikTok = reel.tiktok_status === 'published' || !!reel.tiktok_post_url;
@@ -162,7 +162,7 @@ export default function OverviewReelsSection({
                 className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/40 overflow-hidden flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition duration-150 shadow-2xs group"
               >
                 {/* 9:16 Video Player Card */}
-                <div className="relative aspect-[9/16] max-h-[300px] sm:max-h-[320px] bg-slate-950 overflow-hidden flex items-center justify-center">
+                <div className="relative w-full aspect-[9/16] bg-slate-950 overflow-hidden flex items-center justify-center">
                   <video
                     src={formatVideoSrc(reel.video_path)}
                     preload="metadata"
@@ -226,24 +226,26 @@ export default function OverviewReelsSection({
                 </div>
 
                 {/* Card Content & Action */}
-                <div className="p-3 flex flex-col justify-between flex-1 gap-2.5">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2 leading-relaxed">
+                <div className="p-2 sm:p-3 flex flex-col justify-between flex-1 gap-2">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-900 dark:text-white line-clamp-2 leading-relaxed">
                     {reel.caption.split('\n')[0] || (lang === 'vi' ? 'Bản tin tài chính ngắn' : 'Short financial news')}
                   </p>
 
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                  <div className="pt-1.5 sm:pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1 sm:gap-2">
                     <button
                       onClick={() => setPreviewReel(reel)}
-                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                      className="text-[10px] sm:text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 sm:gap-1"
                     >
-                      <Play className="w-3 h-3" /> {lang === 'vi' ? 'Xem video' : 'Watch video'}
+                      <Play className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      <span>{lang === 'vi' ? 'Xem video' : 'Watch video'}</span>
                     </button>
 
                     <button
                       onClick={onNavigateToReels}
-                      className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-0.5"
+                      className="text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-0.5"
                     >
-                      {lang === 'vi' ? 'Chi tiết' : 'Details'} <ArrowRight className="w-3 h-3" />
+                      <span>{lang === 'vi' ? 'Chi tiết' : 'Details'}</span>
+                      <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                     </button>
                   </div>
                 </div>

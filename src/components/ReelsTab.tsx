@@ -29,6 +29,10 @@ import {
   MessageSquare,
   Link2,
   Layers,
+  Search,
+  SlidersHorizontal,
+  List,
+  LayoutGrid,
 } from 'lucide-react';
 import { formatDateTime, formatDateDDMMYYYY, replaceDateWildcards } from '@/lib/date';
 import Pagination from './Pagination';
@@ -113,8 +117,12 @@ export default function ReelsTab({
 }: ReelsTabProps) {
   const { t, lang, theme } = useI18n();
 
-  // Filter state
+  // Filter & Search states
   const [filter, setFilter] = useState<'all' | 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [platformFilter, setPlatformFilter] = useState<'all' | 'fb' | 'tiktok' | 'youtube' | 'zalo' | 'scheduled'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'scheduled'>('newest');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
   // Modal states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -212,11 +220,50 @@ export default function ReelsTab({
     r.youtube_status === 'published' ||
     r.zalo_status === 'published';
 
-  const filteredReels = reels.filter((r) => {
-    if (filter === 'all') return true;
-    if (filter === 'published') return isAnyPublished(r);
-    return r.status === filter;
-  });
+  const filteredReels = reels
+    .filter((r) => {
+      if (filter !== 'all') {
+        if (filter === 'published') {
+          if (!isAnyPublished(r)) return false;
+        } else if (r.status !== filter) {
+          return false;
+        }
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchCaption = r.caption?.toLowerCase().includes(q);
+        const matchComment = r.comment_content?.toLowerCase().includes(q);
+        const matchFilename = r.video_filename?.toLowerCase().includes(q);
+        const matchPath = r.video_path?.toLowerCase().includes(q);
+        const matchId = r.id?.toLowerCase().includes(q);
+        if (!matchCaption && !matchComment && !matchFilename && !matchPath && !matchId) return false;
+      }
+
+      if (platformFilter === 'fb') {
+        if (!r.fb_post_url && r.status !== 'published') return false;
+      } else if (platformFilter === 'tiktok') {
+        if (!r.tiktok_post_url && r.tiktok_status !== 'published') return false;
+      } else if (platformFilter === 'youtube') {
+        if (!r.youtube_post_url && r.youtube_status !== 'published') return false;
+      } else if (platformFilter === 'zalo') {
+        if (!r.zalo_post_url && r.zalo_status !== 'published') return false;
+      } else if (platformFilter === 'scheduled') {
+        if (r.status !== 'scheduled' && !r.scheduled_at) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'scheduled') {
+        const timeA = a.scheduled_at ? new Date(a.scheduled_at).getTime() : 0;
+        const timeB = b.scheduled_at ? new Date(b.scheduled_at).getTime() : 0;
+        return timeB - timeA;
+      }
+      const timeA = new Date(a.created_at || 0).getTime();
+      const timeB = new Date(b.created_at || 0).getTime();
+      return sortBy === 'newest' ? timeB - timeA : timeA - timeB;
+    });
 
   const totalItems = filteredReels.length;
   const startIndex = (currentPage - 1) * pageSize;
@@ -504,6 +551,512 @@ export default function ReelsTab({
     failed: t('filter_failed'),
   };
 
+  const renderReelRow = (reel: ReelItem) => {
+    const isPublishingThis = publishingReelId === reel.id || reel.status === 'publishing';
+    const isPublishingTikTokThis =
+      (publishingTikTokId && publishingTikTokId === reel.id) || reel.tiktok_status === 'publishing';
+    const isPublishingYouTubeThis =
+      (publishingYouTubeId && publishingYouTubeId === reel.id) || reel.youtube_status === 'publishing';
+    const isPublishingZaloThis =
+      (publishingZaloId && publishingZaloId === reel.id) || reel.zalo_status === 'publishing';
+    const isPublishingAny =
+      isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || isPublishingZaloThis;
+    const isDeletingThis = isDeletingId === reel.id;
+    const isExpanded = !!expandedCaptions[reel.id];
+
+    return (
+      <div
+        key={reel.id}
+        className="rounded-xl app-card shadow-xs p-3.5 border border-[var(--app-border)] hover:border-indigo-400/50 transition-colors flex flex-col xl:flex-row items-stretch gap-3.5"
+      >
+        {/* Col 1: Media Preview & Quick Actions */}
+        <div className="w-20 sm:w-24 shrink-0 flex flex-col items-center gap-1.5 mx-auto xl:mx-0">
+          <div
+            onClick={() => {
+              if (reel.debug_video_path || reel.tiktok_debug_video_path || reel.youtube_debug_video_path || reel.zalo_debug_video_path) {
+                setPreviewDebugVideo(reel.debug_video_path || reel.tiktok_debug_video_path || reel.youtube_debug_video_path || reel.zalo_debug_video_path || null);
+              } else {
+                setPreviewSlideReel(reel);
+              }
+            }}
+            className="relative w-20 h-28 sm:w-24 sm:h-32 rounded-lg bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white overflow-hidden flex flex-col items-center justify-center shadow-xs border border-slate-700/60 cursor-pointer group"
+            title={lang === 'vi' ? 'Bấm để xem video / slide' : 'Click to preview video / slide'}
+          >
+            <div className="w-8 h-8 rounded-full bg-white/10 group-hover:bg-white/20 group-hover:scale-110 backdrop-blur-xs flex items-center justify-center border border-white/20 shadow-xs transition-transform">
+              <Play className="w-3.5 h-3.5 fill-white text-white ml-0.5" />
+            </div>
+            <span className="absolute bottom-1 px-1 py-0.2 text-[9px] font-mono bg-black/60 rounded text-slate-300">
+              9:16 Reel
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 w-full justify-center">
+            <button
+              type="button"
+              onClick={() => setPreviewSlideReel(reel)}
+              className="btn btn-xs px-1.5 py-0.5 text-[10px] bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/80 rounded"
+              title={lang === 'vi' ? 'Xem kịch bản slide' : 'View slide script'}
+            >
+              <Layers className="w-2.5 h-2.5" />
+              <span>Slide</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewSlideReel(reel)}
+              disabled={generatingReelVideoId === reel.id}
+              className="btn btn-xs px-1.5 py-0.5 text-[10px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/80 rounded"
+              title={lang === 'vi' ? 'Tạo lại video với template khác' : 'Regenerate video'}
+            >
+              {generatingReelVideoId === reel.id ? (
+                <Loader2 className="w-2.5 h-2.5 animate-spin text-amber-500" />
+              ) : (
+                <RotateCcw className="w-2.5 h-2.5 text-amber-500" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Col 2: Content & Details */}
+        <div className="flex-1 min-w-0 space-y-2">
+          {/* Header Row: Status, Filename, Timestamp & Row Actions */}
+          <div className="flex items-center justify-between gap-2 flex-wrap pb-1 border-b border-[var(--app-border)]/60">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              {/* Status Badge */}
+              {isAnyPublished(reel) ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                  {t('reel_status_published')}
+                </span>
+              ) : isPublishingAny ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse">
+                  <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
+                  {t('reel_status_publishing')}
+                </span>
+              ) : reel.status === 'scheduled' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  <Clock className="w-3 h-3 text-blue-500" />
+                  {t('reel_status_scheduled')}
+                </span>
+              ) : reel.status === 'failed' || reel.tiktok_status === 'failed' || reel.youtube_status === 'failed' || reel.zalo_status === 'failed' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                  <AlertCircle className="w-3 h-3 text-rose-500" />
+                  {t('reel_status_failed')}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <FileVideo className="w-3 h-3 text-slate-500" />
+                  {t('reel_status_draft')}
+                </span>
+              )}
+
+              {/* Video filename */}
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px] sm:max-w-[260px]" title={reel.video_filename || reel.video_path}>
+                {reel.video_filename || reel.video_path.split(/[/\\]/).pop()}
+              </span>
+            </div>
+
+            {/* Right Side: Timestamp & Actions */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] text-slate-400 font-mono hidden sm:inline" suppressHydrationWarning>
+                {formatDateTime(reel.created_at)}
+              </span>
+
+              <div className="h-3 w-px bg-[var(--app-border)] hidden sm:block" />
+
+              {/* Quick Action Buttons */}
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => handleStartEdit(reel)}
+                  disabled={isPublishingThis || isPublishingTikTokThis}
+                  className="btn btn-xs btn-ghost text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-0.5 rounded inline-flex items-center gap-1"
+                  title={reel.status === 'scheduled' ? t('btn_reschedule') : t('btn_edit')}
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span className="text-[11px]">{reel.status === 'scheduled' ? t('btn_reschedule') : t('btn_edit')}</span>
+                </button>
+
+                <button
+                  onClick={() => handleStartCorrectLink(reel)}
+                  disabled={isPublishingThis || isPublishingTikTokThis}
+                  className="btn btn-xs btn-ghost text-slate-500 hover:text-cyan-600 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 px-2 py-0.5 rounded inline-flex items-center gap-1 cursor-pointer"
+                  title={lang === 'vi' ? 'Chỉnh sửa liên kết mạng xã hội thủ công' : 'Correct links manually'}
+                >
+                  <Link2 className="w-3 h-3 text-cyan-500" />
+                  <span className="text-[11px]">{lang === 'vi' ? 'Sửa link' : 'Links'}</span>
+                </button>
+
+                <div className="shrink-0">
+                  {confirmDeleteId === reel.id ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        disabled={isDeletingThis}
+                        onClick={async () => {
+                          setIsDeletingId(reel.id);
+                          try {
+                            await onDeleteReel(reel.id);
+                          } finally {
+                            setIsDeletingId(null);
+                            setConfirmDeleteId(null);
+                          }
+                        }}
+                        className="btn btn-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 px-2 py-0.5 rounded"
+                      >
+                        {isDeletingThis ? '...' : t('confirm_delete')}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="btn btn-xs btn-ghost text-slate-500 px-1 py-0.5"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDeleteId(reel.id)}
+                      disabled={isPublishingThis}
+                      className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1 rounded"
+                      title={t('delete_reel_tooltip')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Scheduled Banner if any */}
+          {reel.status === 'scheduled' && reel.scheduled_at && (
+            <div className="p-1.5 px-2.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40 text-[11px] text-blue-800 dark:text-blue-300 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Calendar className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                <span className="font-semibold truncate">
+                  {t('schedule_run_at')} {formatDateTime(reel.scheduled_at)}
+                </span>
+              </div>
+              {new Date(reel.scheduled_at).getTime() <= Date.now() && (
+                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded">
+                  {t('reel_due_now')}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Error Banner if any */}
+          {((reel.status === 'failed' && (reel.error_message || reel.debug_video_path || reel.screenshot_path)) ||
+            (reel.tiktok_status === 'failed' && (reel.tiktok_error_message || reel.tiktok_debug_video_path || reel.tiktok_screenshot_path)) ||
+            (reel.tiktok_comment_status === 'failed' && (reel.tiktok_error_message || reel.tiktok_debug_video_path || reel.tiktok_screenshot_path)) ||
+            (reel.youtube_status === 'failed' && (reel.youtube_error_message || reel.youtube_debug_video_path || reel.youtube_screenshot_path)) ||
+            (reel.zalo_status === 'failed' && (reel.zalo_error_message || reel.zalo_debug_video_path || reel.zalo_screenshot_path))) && (
+              <div className="p-2 rounded-lg bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-800/40 text-[11px] text-rose-800 dark:text-rose-300 space-y-1">
+                {reel.error_message && <div className="line-clamp-1">[FB] {reel.error_message}</div>}
+                {reel.tiktok_error_message && <div className="line-clamp-1">[TikTok] {reel.tiktok_error_message}</div>}
+                {reel.youtube_error_message && <div className="line-clamp-1">[YouTube] {reel.youtube_error_message}</div>}
+                {reel.zalo_error_message && <div className="line-clamp-1">[Zalo] {reel.zalo_error_message}</div>}
+                {(reel.debug_video_path || reel.tiktok_debug_video_path || reel.youtube_debug_video_path || reel.zalo_debug_video_path || reel.screenshot_path || reel.tiktok_screenshot_path || reel.youtube_screenshot_path || reel.zalo_screenshot_path) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-rose-200/50 dark:border-rose-800/40 text-[10px]">
+                    {reel.debug_video_path && (
+                      <button type="button" onClick={() => setPreviewDebugVideo(reel.debug_video_path || null)} className="text-rose-600 hover:underline font-semibold flex items-center gap-1">
+                        <Video className="w-3 h-3" /> Video FB
+                      </button>
+                    )}
+                    {reel.tiktok_debug_video_path && (
+                      <button type="button" onClick={() => setPreviewDebugVideo(reel.tiktok_debug_video_path || null)} className="text-rose-600 hover:underline font-semibold flex items-center gap-1">
+                        <Video className="w-3 h-3" /> Video TT
+                      </button>
+                    )}
+                    {reel.youtube_debug_video_path && (
+                      <button type="button" onClick={() => setPreviewDebugVideo(reel.youtube_debug_video_path || null)} className="text-red-600 hover:underline font-semibold flex items-center gap-1">
+                        <Video className="w-3 h-3" /> Video YT
+                      </button>
+                    )}
+                    {reel.zalo_debug_video_path && (
+                      <button type="button" onClick={() => setPreviewDebugVideo(reel.zalo_debug_video_path || null)} className="text-sky-600 hover:underline font-semibold flex items-center gap-1">
+                        <Video className="w-3 h-3" /> Video Zalo
+                      </button>
+                    )}
+                    {reel.screenshot_path && (
+                      <button type="button" onClick={() => setPreviewScreenshot(reel.screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3 text-indigo-500" /> Ảnh FB
+                      </button>
+                    )}
+                    {reel.tiktok_screenshot_path && (
+                      <button type="button" onClick={() => setPreviewScreenshot(reel.tiktok_screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3 text-rose-500" /> Ảnh TT
+                      </button>
+                    )}
+                    {reel.youtube_screenshot_path && (
+                      <button type="button" onClick={() => setPreviewScreenshot(reel.youtube_screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3 text-red-500" /> Ảnh YT
+                      </button>
+                    )}
+                    {reel.zalo_screenshot_path && (
+                      <button type="button" onClick={() => setPreviewScreenshot(reel.zalo_screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3 text-sky-500" /> Ảnh Zalo
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+          )}
+
+          {/* Caption */}
+          <div>
+            <p className={`text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed ${!isExpanded ? 'line-clamp-2' : ''}`}>
+              {reel.caption || <span className="italic text-slate-400">{t('no_caption_content')}</span>}
+            </p>
+            {reel.caption && reel.caption.length > 120 && (
+              <button
+                onClick={() => toggleExpandCaption(reel.id)}
+                className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold mt-0.5 inline-flex items-center gap-0.5"
+              >
+                {isExpanded ? (
+                  <>{t('collapse_caption')} <ChevronUp className="w-3 h-3" /></>
+                ) : (
+                  <>{t('read_more_caption')} <ChevronDown className="w-3 h-3" /></>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Auto Comment Preview */}
+          {reel.comment_content && (
+            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-[var(--app-border)] text-xs space-y-1">
+              <div className="flex items-center justify-between gap-1 flex-wrap">
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                  <MessageSquare className="w-3 h-3" />
+                  {lang === 'vi' ? 'Bình luận tự động' : 'Auto Comment'}
+                </span>
+                <div className="flex items-center gap-1 text-[9px]">
+                  {reel.comment_status === 'commented' && <span className="text-emerald-600 font-semibold">✓ FB</span>}
+                  {reel.tiktok_comment_status === 'commented' && <span className="text-emerald-600 font-semibold">✓ TT</span>}
+                  {reel.youtube_comment_status === 'commented' && <span className="text-emerald-600 font-semibold">✓ YT</span>}
+                  {reel.zalo_comment_status === 'commented' && <span className="text-emerald-600 font-semibold">✓ ZL</span>}
+                </div>
+              </div>
+              <p className="line-clamp-1 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                {reel.comment_content}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Col 3: 4 Platform Distribution Channels */}
+        <div className="w-full xl:w-[360px] shrink-0 grid grid-cols-2 gap-2 self-center">
+          {/* Facebook Channel Box */}
+          <div className="p-2 rounded-lg bg-slate-50/70 dark:bg-slate-900/40 border border-[var(--app-border)] hover:border-slate-300 dark:hover:border-slate-700 transition-colors flex flex-col justify-between gap-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">
+                <FacebookIcon className="w-3.5 h-3.5 fill-[#1877F2] shrink-0" />
+                <span className="truncate text-[11px]">Facebook</span>
+                {reel.status === 'published' && reel.comment_status === 'commented' && (
+                  <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
+                )}
+              </div>
+              {reel.fb_post_url ? (
+                <a href={reel.fb_post_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 p-0.5 rounded" title="Xem Reel trên Facebook">
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="text-[10px] text-slate-400 dark:text-slate-600">—</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => onPublishReel(reel.id)}
+                disabled={isPublishingAny}
+                className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                  reel.status === 'published'
+                    ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
+                    : 'bg-blue-500/10 hover:bg-blue-600 hover:text-white text-blue-600 dark:text-blue-400 border border-blue-500/30'
+                }`}
+              >
+                {isPublishingThis ? (
+                  <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                ) : (
+                  <>
+                    <Send className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate">{reel.status === 'published' ? (lang === 'vi' ? 'Đăng lại' : 'Republish') : (lang === 'vi' ? 'Đăng FB' : 'Post FB')}</span>
+                  </>
+                )}
+              </button>
+              {reel.status === 'published' && onCommentReel && (
+                <button
+                  onClick={() => onCommentReel(reel.id)}
+                  disabled={isPublishingThis || isPublishingTikTokThis || commentingReelId === reel.id}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  title={lang === 'vi' ? 'Bình luận Facebook Reel' : 'Comment on FB Reel'}
+                >
+                  {commentingReelId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
+                  <span>Cmt</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* TikTok Channel Box */}
+          <div className="p-2 rounded-lg bg-slate-50/70 dark:bg-slate-900/40 border border-[var(--app-border)] hover:border-slate-300 dark:hover:border-slate-700 transition-colors flex flex-col justify-between gap-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">
+                <TikTokIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate text-[11px]">TikTok</span>
+                {reel.tiktok_status === 'published' && reel.tiktok_comment_status === 'commented' && (
+                  <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
+                )}
+              </div>
+              {reel.tiktok_post_url ? (
+                <a href={reel.tiktok_post_url} target="_blank" rel="noopener noreferrer" className="text-rose-600 dark:text-rose-400 hover:text-rose-700 p-0.5 rounded" title="Xem video trên TikTok">
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="text-[10px] text-slate-400 dark:text-slate-600">—</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              {onPublishTikTok && (
+                <button
+                  onClick={() => onPublishTikTok(reel.id)}
+                  disabled={isPublishingAny}
+                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                    reel.tiktok_status === 'published'
+                      ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
+                      : 'bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/30'
+                  }`}
+                >
+                  {isPublishingTikTokThis ? (
+                    <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : (
+                    <>
+                      <TikTokIcon className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{reel.tiktok_status === 'published' ? (lang === 'vi' ? 'Đăng lại' : 'Republish') : (lang === 'vi' ? 'Đăng TikTok' : 'Post TikTok')}</span>
+                    </>
+                  )}
+                </button>
+              )}
+              {reel.tiktok_status === 'published' && onCommentTikTokReel && (
+                <button
+                  onClick={() => onCommentTikTokReel(reel.id)}
+                  disabled={isPublishingThis || isPublishingTikTokThis || commentingTikTokId === reel.id}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  title={lang === 'vi' ? 'Bình luận TikTok' : 'Comment on TikTok'}
+                >
+                  {commentingTikTokId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
+                  <span>Cmt</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* YouTube Shorts Box */}
+          <div className="p-2 rounded-lg bg-slate-50/70 dark:bg-slate-900/40 border border-[var(--app-border)] hover:border-slate-300 dark:hover:border-slate-700 transition-colors flex flex-col justify-between gap-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">
+                <YouTubeIcon className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                <span className="truncate text-[11px]">YouTube</span>
+                {reel.youtube_status === 'published' && reel.youtube_comment_status === 'commented' && (
+                  <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
+                )}
+              </div>
+              {reel.youtube_post_url ? (
+                <a href={reel.youtube_post_url} target="_blank" rel="noopener noreferrer" className="text-red-600 dark:text-red-400 hover:text-red-700 p-0.5 rounded" title="Xem video trên YouTube Shorts">
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="text-[10px] text-slate-400 dark:text-slate-600">—</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              {onPublishYouTube && (
+                <button
+                  onClick={() => onPublishYouTube(reel.id)}
+                  disabled={isPublishingAny}
+                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                    reel.youtube_status === 'published'
+                      ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
+                      : 'bg-red-500/10 hover:bg-red-600 hover:text-white text-red-600 dark:text-red-400 border border-red-500/30'
+                  }`}
+                >
+                  {isPublishingYouTubeThis ? (
+                    <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : (
+                    <>
+                      <YouTubeIcon className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{reel.youtube_status === 'published' ? (lang === 'vi' ? 'Đăng lại' : 'Republish') : (lang === 'vi' ? 'Đăng Shorts' : 'Post Shorts')}</span>
+                    </>
+                  )}
+                </button>
+              )}
+              {(reel.youtube_status === 'published' || reel.youtube_post_url) && onCommentYouTubeReel && (
+                <button
+                  onClick={() => onCommentYouTubeReel(reel.id)}
+                  disabled={isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || commentingYouTubeId === reel.id}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  title={lang === 'vi' ? 'Bình luận YouTube Shorts' : 'Comment on YouTube Shorts'}
+                >
+                  {commentingYouTubeId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
+                  <span>Cmt</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Zalo Video Box */}
+          <div className="p-2 rounded-lg bg-slate-50/70 dark:bg-slate-900/40 border border-[var(--app-border)] hover:border-slate-300 dark:hover:border-slate-700 transition-colors flex flex-col justify-between gap-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">
+                <ZaloIcon className="w-3.5 h-3.5 text-[#0068FF] shrink-0" />
+                <span className="truncate text-[11px]">Zalo</span>
+                {reel.zalo_status === 'published' && reel.zalo_comment_status === 'commented' && (
+                  <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
+                )}
+              </div>
+              {reel.zalo_post_url ? (
+                <a href={reel.zalo_post_url} target="_blank" rel="noopener noreferrer" className="text-sky-600 dark:text-sky-400 hover:text-sky-700 p-0.5 rounded" title="Xem video trên Zalo">
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="text-[10px] text-slate-400 dark:text-slate-600">—</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              {onPublishZalo && (
+                <button
+                  onClick={() => onPublishZalo(reel.id)}
+                  disabled={isPublishingAny}
+                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                    reel.zalo_status === 'published'
+                      ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
+                      : 'bg-sky-500/10 hover:bg-sky-600 hover:text-white text-sky-600 dark:text-sky-400 border border-sky-500/30'
+                  }`}
+                >
+                  {isPublishingZaloThis ? (
+                    <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : (
+                    <>
+                      <ZaloIcon className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{reel.zalo_status === 'published' ? (lang === 'vi' ? 'Đăng lại' : 'Republish') : (lang === 'vi' ? 'Đăng Zalo' : 'Post Zalo')}</span>
+                    </>
+                  )}
+                </button>
+              )}
+              {(reel.zalo_status === 'published' || reel.zalo_post_url) && onCommentZaloReel && (
+                <button
+                  onClick={() => onCommentZaloReel(reel.id)}
+                  disabled={isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || isPublishingZaloThis || commentingZaloId === reel.id}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  title={lang === 'vi' ? 'Bình luận Zalo Video' : 'Comment on Zalo Video'}
+                >
+                  {commentingZaloId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
+                  <span>Cmt</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Top Filter and Action Bar */}
@@ -567,6 +1120,123 @@ export default function ReelsTab({
         </div>
       </div>
 
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 rounded-xl app-card text-xs">
+        {/* Search Bar */}
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder={lang === 'vi' ? 'Tìm theo caption, tên video, ID...' : 'Search by caption, video name, ID...'}
+            className="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setCurrentPage(1);
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Filters, Sort & View Mode */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Platform Filter */}
+          <div className="flex items-center gap-1">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+            <select
+              value={platformFilter}
+              onChange={(e) => {
+                setPlatformFilter(e.target.value as any);
+                setCurrentPage(1);
+              }}
+              className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="all">{lang === 'vi' ? 'Tất cả nền tảng' : 'All platforms'}</option>
+              <option value="fb">{lang === 'vi' ? '📘 Facebook Reel' : '📘 Facebook Reel'}</option>
+              <option value="tiktok">{lang === 'vi' ? '🎵 TikTok' : '🎵 TikTok'}</option>
+              <option value="youtube">{lang === 'vi' ? '▶️ YouTube Shorts' : '▶️ YouTube Shorts'}</option>
+              <option value="zalo">{lang === 'vi' ? '💬 Zalo Video' : '💬 Zalo Video'}</option>
+              <option value="scheduled">{lang === 'vi' ? '⏰ Có lịch hẹn' : '⏰ Scheduled'}</option>
+            </select>
+          </div>
+
+          {/* Sort By */}
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as any);
+              setCurrentPage(1);
+            }}
+            className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+            <option value="newest">{lang === 'vi' ? 'Mới nhất' : 'Newest'}</option>
+            <option value="oldest">{lang === 'vi' ? 'Cũ nhất' : 'Oldest'}</option>
+            <option value="scheduled">{lang === 'vi' ? 'Theo lịch hẹn' : 'By schedule'}</option>
+          </select>
+
+          {/* Reset Filters */}
+          {(searchQuery || platformFilter !== 'all' || sortBy !== 'newest') && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setPlatformFilter('all');
+                setSortBy('newest');
+                setCurrentPage(1);
+              }}
+              className="btn btn-ghost btn-sm text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-2 py-1"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>{lang === 'vi' ? 'Đặt lại' : 'Reset'}</span>
+            </button>
+          )}
+
+          {/* View Mode Toggle (Listing vs Grid) */}
+          <div className="flex items-center p-0.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)]">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`p-1.5 rounded-md transition-all ${
+                viewMode === 'list'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+              }`}
+              title={lang === 'vi' ? 'Chế độ Danh sách (Listing)' : 'List view'}
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`p-1.5 rounded-md transition-all ${
+                viewMode === 'grid'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+              }`}
+              title={lang === 'vi' ? 'Chế độ Lưới (Grid)' : 'Grid view'}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Results count badge */}
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium pl-1">
+            {lang === 'vi'
+              ? `${filteredReels.length} reels`
+              : `${filteredReels.length} reels`}
+          </span>
+        </div>
+      </div>
+
       {/* Reel List */}
       {filteredReels.length === 0 ? (
         <div className="rounded-xl app-card p-10 text-center space-y-3">
@@ -595,8 +1265,13 @@ export default function ReelsTab({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {paginatedReels.map((reel) => {
+          {viewMode === 'list' ? (
+            <div className="space-y-3">
+              {paginatedReels.map((reel) => renderReelRow(reel))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {paginatedReels.map((reel) => {
               const isPublishingThis = publishingReelId === reel.id || reel.status === 'publishing';
               const isPublishingTikTokThis =
                 (publishingTikTokId && publishingTikTokId === reel.id) || reel.tiktok_status === 'publishing';
@@ -1494,6 +2169,7 @@ export default function ReelsTab({
               );
             })}
           </div>
+        )}
 
           <Pagination
             currentPage={currentPage}
