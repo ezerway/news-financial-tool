@@ -1,4 +1,5 @@
 import { getSetting, logActivity } from '@/lib/db';
+import { parseAiJsonPostResponse } from './post-formatter';
 
 export interface OllamaHealthResult {
   ok: boolean;
@@ -266,21 +267,10 @@ Hãy tạo bài viết Facebook và bình luận nguồn theo định dạng JSO
     timeoutMs: Math.max(config.timeoutMs, 90000),
   });
 
-  let postContent = '';
-  let commentContent = '';
-
-  try {
-    // Trích xuất JSON từ phản hồi của Ollama
-    const jsonMatch = response.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      postContent = parsed.post_content || '';
-      commentContent = parsed.comment_content || '';
-    }
-  } catch (err) {
-    // Nếu Ollama không trả về JSON chuẩn, dùng trực tiếp response làm postContent
-    postContent = response;
-  }
+  // Trích xuất an toàn JSON từ phản hồi của Ollama
+  const parsed = parseAiJsonPostResponse(response);
+  let postContent = parsed.postContent;
+  let commentContent = parsed.commentContent;
 
   if (!postContent) {
     postContent = `🔥 XU HƯỚNG MỚI: ${trendTitle}\n\nThông tin cập nhật chi tiết về sự việc đang thu hút sự chú ý của dư luận.\n\n👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!`;

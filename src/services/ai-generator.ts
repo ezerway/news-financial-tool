@@ -6,7 +6,10 @@ import { findDuplicatePost } from './dedup';
 import { extractArticlesContent } from './article-extractor';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { getOllamaConfig, generateFacebookPostWithOllama } from './ollama';
+import { parseAiJsonPostResponse, sanitizePostAndComment } from './post-formatter';
 import crypto from 'crypto';
+
+export { parseAiJsonPostResponse, sanitizePostAndComment };
 
 export function resolveGeminiApiKey(): string {
   const dbKey = (getSetting('gemini_api_key') || '').trim();
@@ -237,6 +240,9 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
           const response = await ai.models.generateContent({
             model: modelName,
             contents: prompt,
+            config: {
+              responseMimeType: 'application/json',
+            },
           });
           if (response.text) {
             responseText = response.text;
@@ -246,13 +252,13 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
           logActivity('WARN', 'GENERATE', `Model ${modelName} gặp lỗi, thử model tiếp theo: ${modelErr?.message?.slice(0, 100)}`);
         }
       }
-      try {
-        const cleaned = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
-        const json = JSON.parse(cleaned);
-        postContent = json.post_content;
-        commentContent = json.comment_content;
-      } catch (parseErr) {
-        postContent = responseText;
+
+      if (responseText) {
+        const parsedRes = parseAiJsonPostResponse(responseText);
+        postContent = parsedRes.postContent;
+        if (parsedRes.commentContent) {
+          commentContent = parsedRes.commentContent;
+        }
       }
     } catch (apiErr: any) {
       logActivity('WARN', 'GENERATE', `Gemini API call failed, attempting fallback: ${apiErr?.message}`);
@@ -326,6 +332,13 @@ ${articleSummaries}
   // Tự động chuyển đổi các link nguồn sang dạng https://financial-news.ezerway.com/go/?to=[target_url]
   if (commentContent) {
     commentContent = convertCommentLinks(commentContent);
+  }
+
+  // ĐẢM BẢO BẢO VỆ ĐA TẦNG: Tuyệt đối không lưu raw JSON { "post_content": ... } vào DB
+  const sanitized = sanitizePostAndComment(postContent, commentContent);
+  postContent = sanitized.postContent;
+  if (sanitized.commentContent) {
+    commentContent = sanitized.commentContent;
   }
 
   let resultPost: PostItem;

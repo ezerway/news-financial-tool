@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import db from '@/lib/db';
 import { PostItem } from '@/types';
+import { sanitizePostAndComment } from '@/services/post-formatter';
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,10 +21,15 @@ export async function GET(req: NextRequest) {
     query += ' ORDER BY created_at DESC';
 
     const rows = db.prepare(query).all(...params) as any[];
-    const posts: PostItem[] = rows.map((r) => ({
-      ...r,
-      source_urls: r.source_urls ? JSON.parse(r.source_urls) : [],
-    }));
+    const posts: PostItem[] = rows.map((r) => {
+      const sanitized = sanitizePostAndComment(r.post_content, r.comment_content);
+      return {
+        ...r,
+        post_content: sanitized.postContent,
+        comment_content: sanitized.commentContent || r.comment_content,
+        source_urls: r.source_urls ? JSON.parse(r.source_urls) : [],
+      };
+    });
 
     return NextResponse.json({ success: true, posts });
   } catch (err: any) {
