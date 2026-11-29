@@ -815,124 +815,92 @@ export default function ReelsTab({
                   </div>
 
                   {/* Auto Comment Preview */}
-                  {reel.comment_content && (() => {
-                    const comments = reel.comment_content
-                      .split(/\r?\n|\|/)
-                      .map((c) => c.trim())
-                      .filter(Boolean)
-                      .reverse();
-
-                    return (
-                      <div className="space-y-1.5 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-lg border border-[var(--app-border)]">
-                        <div className="flex items-center justify-between gap-1 flex-wrap">
-                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                            💬 {lang === 'vi' ? 'Bình luận tự động' : 'Auto Comment'}
-                            {comments.length > 1 && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-normal">
-                                {comments.length} {lang === 'vi' ? 'bình luận' : 'comments'}
-                              </span>
-                            )}
-                          </span>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {reel.comment_status && (
-                              <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.comment_status === 'commented'
-                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                  : reel.comment_status === 'failed'
-                                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                    : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
-                                  }`}
-                              >
-                                {reel.comment_status === 'commented'
-                                  ? (lang === 'vi' ? '✓ FB: Đã bình luận' : '✓ FB: Commented')
-                                  : reel.comment_status === 'failed'
-                                    ? (lang === 'vi' ? '✗ FB: Lỗi' : '✗ FB: Failed')
-                                    : (lang === 'vi' ? '○ FB: Chờ' : '○ FB: Pending')}
-                              </span>
-                            )}
-                            {reel.tiktok_status === 'published' && reel.tiktok_comment_status && (
-                              <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.tiktok_comment_status === 'commented'
-                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                  : reel.tiktok_comment_status === 'failed'
-                                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                    : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
-                                  }`}
-                              >
-                                {reel.tiktok_comment_status === 'commented'
-                                  ? (lang === 'vi' ? '✓ TT: Đã bình luận' : '✓ TT: Commented')
-                                  : reel.tiktok_comment_status === 'failed'
-                                    ? (lang === 'vi' ? '✗ TT: Lỗi' : '✗ TT: Failed')
-                                    : (lang === 'vi' ? '○ TT: Chờ' : '○ TT: Pending')}
-                              </span>
-                            )}
-                            {reel.youtube_status === 'published' && reel.youtube_comment_status && (
-                              <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.youtube_comment_status === 'commented'
-                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                  : reel.youtube_comment_status === 'failed'
-                                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                    : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
-                                  }`}
-                              >
-                                {reel.youtube_comment_status === 'commented'
-                                  ? (lang === 'vi' ? '✓ YT: Đã bình luận' : '✓ YT: Commented')
-                                  : reel.youtube_comment_status === 'failed'
-                                    ? (lang === 'vi' ? '✗ YT: Lỗi' : '✗ YT: Failed')
-                                    : (lang === 'vi' ? '○ YT: Chờ' : '○ YT: Pending')}
-                              </span>
-                            )}
-                            {reel.zalo_status === 'published' && reel.zalo_comment_status && (
-                              <span
-                                className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.zalo_comment_status === 'commented'
-                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                  : reel.zalo_comment_status === 'failed'
-                                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                    : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
-                                  }`}
-                              >
-                                {reel.zalo_comment_status === 'commented'
-                                  ? (lang === 'vi' ? '✓ ZL: Đã bình luận' : '✓ ZL: Commented')
-                                  : reel.zalo_comment_status === 'failed'
-                                    ? (lang === 'vi' ? '✗ ZL: Lỗi' : '✗ ZL: Failed')
-                                    : (lang === 'vi' ? '○ ZL: Chờ' : '○ ZL: Pending')}
-                              </span>
-                            )}
-                          </div>
+                  {reel.comment_content && (
+                    <div className="space-y-1.5 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-lg border border-[var(--app-border)]">
+                      <div className="flex items-center justify-between gap-1 flex-wrap">
+                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                          💬 {lang === 'vi' ? 'Bình luận tự động' : 'Auto Comment'}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {reel.comment_status && (
+                            <span
+                              className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.comment_status === 'commented'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                : reel.comment_status === 'failed'
+                                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                  : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
+                                }`}
+                            >
+                              {reel.comment_status === 'commented'
+                                ? (lang === 'vi' ? '✓ FB: Đã bình luận' : '✓ FB: Commented')
+                                : reel.comment_status === 'failed'
+                                  ? (lang === 'vi' ? '✗ FB: Lỗi' : '✗ FB: Failed')
+                                  : (lang === 'vi' ? '○ FB: Chờ' : '○ FB: Pending')}
+                            </span>
+                          )}
+                          {reel.tiktok_status === 'published' && reel.tiktok_comment_status && (
+                            <span
+                              className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.tiktok_comment_status === 'commented'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                : reel.tiktok_comment_status === 'failed'
+                                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                  : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
+                                }`}
+                            >
+                              {reel.tiktok_comment_status === 'commented'
+                                ? (lang === 'vi' ? '✓ TT: Đã bình luận' : '✓ TT: Commented')
+                                : reel.tiktok_comment_status === 'failed'
+                                  ? (lang === 'vi' ? '✗ TT: Lỗi' : '✗ TT: Failed')
+                                  : (lang === 'vi' ? '○ TT: Chờ' : '○ TT: Pending')}
+                            </span>
+                          )}
+                          {reel.youtube_status === 'published' && reel.youtube_comment_status && (
+                            <span
+                              className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.youtube_comment_status === 'commented'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                : reel.youtube_comment_status === 'failed'
+                                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                  : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
+                                }`}
+                            >
+                              {reel.youtube_comment_status === 'commented'
+                                ? (lang === 'vi' ? '✓ YT: Đã bình luận' : '✓ YT: Commented')
+                                : reel.youtube_comment_status === 'failed'
+                                  ? (lang === 'vi' ? '✗ YT: Lỗi' : '✗ YT: Failed')
+                                  : (lang === 'vi' ? '○ YT: Chờ' : '○ YT: Pending')}
+                            </span>
+                          )}
+                          {reel.zalo_status === 'published' && reel.zalo_comment_status && (
+                            <span
+                              className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${reel.zalo_comment_status === 'commented'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                : reel.zalo_comment_status === 'failed'
+                                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                  : 'bg-slate-500/10 text-slate-500 border border-slate-500/20'
+                                }`}
+                            >
+                              {reel.zalo_comment_status === 'commented'
+                                ? (lang === 'vi' ? '✓ ZL: Đã bình luận' : '✓ ZL: Commented')
+                                : reel.zalo_comment_status === 'failed'
+                                  ? (lang === 'vi' ? '✗ ZL: Lỗi' : '✗ ZL: Failed')
+                                  : (lang === 'vi' ? '○ ZL: Chờ' : '○ ZL: Pending')}
+                            </span>
+                          )}
                         </div>
-
-                        {/* Comment Items */}
-                        {comments.length > 1 ? (
-                          <div className="space-y-1.5 mt-1">
-                            {comments.map((cText, idx) => (
-                              <div
-                                key={idx}
-                                className="p-2 rounded-md bg-white dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-200 leading-relaxed break-all shadow-2xs"
-                              >
-                                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500 mb-0.5">
-                                  <span className="w-3.5 h-3.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center font-mono text-[9px] font-bold">
-                                    {idx + 1}
-                                  </span>
-                                  <span>{lang === 'vi' ? `Bình luận #${idx + 1}` : `Comment #${idx + 1}`}</span>
-                                </div>
-                                <div className="whitespace-pre-wrap">{cText}</div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed break-all">
-                            {reel.comment_content}
-                          </p>
-                        )}
-
-                        {reel.status !== 'published' && /%%DATE%%/i.test(reel.comment_content) && (
-                          <p className="text-[10px] text-indigo-500 dark:text-indigo-400 font-mono mt-0.5">
-                            ⚡ %%DATE%% → {formatDateDDMMYYYY()}
-                          </p>
-                        )}
                       </div>
-                    );
-                  })()}
+
+                      {/* Comment Content (Unified Single Block) */}
+                      <div className="p-2.5 rounded-md bg-white dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed break-words shadow-2xs">
+                        {reel.comment_content}
+                      </div>
+
+                      {reel.status !== 'published' && /%%DATE%%/i.test(reel.comment_content) && (
+                        <p className="text-[10px] text-indigo-500 dark:text-indigo-400 font-mono mt-0.5">
+                          ⚡ %%DATE%% → {formatDateDDMMYYYY()}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Bottom Actions - 2-tier Modern Responsive Layout */}
                   <div className="pt-2 border-t border-[var(--app-border)] space-y-2">
