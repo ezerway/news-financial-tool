@@ -20,14 +20,27 @@ export function getReels(status?: string): ReelItem[] {
   const params: any[] = [];
 
   if (status && status !== 'all') {
-    query += ' WHERE status = ?';
-    params.push(status);
+    if (status === 'published') {
+      query += " WHERE (status = 'published' OR tiktok_status = 'published' OR youtube_status = 'published' OR zalo_status = 'published')";
+    } else {
+      query += ' WHERE status = ?';
+      params.push(status);
+    }
   }
 
   query += ' ORDER BY created_at DESC';
 
   const rows = db.prepare(query).all(...params) as ReelItem[];
-  return rows;
+  return rows.map((r) => ({
+    ...r,
+    status:
+      r.status === 'published' ||
+      r.tiktok_status === 'published' ||
+      r.youtube_status === 'published' ||
+      r.zalo_status === 'published'
+        ? 'published'
+        : r.status,
+  }));
 }
 
 export function getReelById(id: string): ReelItem | null {
@@ -91,9 +104,22 @@ export function updateReel(
     updates.push('scheduled_at = ?');
     values.push(data.scheduled_at);
   }
+  // Nếu có bất cứ nền tảng nào được đánh dấu là published, tự động chuyển status sang 'published'
+  const isTargetPublished =
+    data.status === 'published' ||
+    data.tiktok_status === 'published' ||
+    data.youtube_status === 'published' ||
+    data.zalo_status === 'published';
+
   if (data.status !== undefined) {
     updates.push('status = ?');
     values.push(data.status);
+  } else if (isTargetPublished && current.status !== 'published') {
+    updates.push("status = 'published'");
+  }
+
+  if (isTargetPublished && data.published_at === undefined && !current.published_at) {
+    updates.push('published_at = CURRENT_TIMESTAMP');
   }
   if (data.video_path !== undefined) {
     updates.push('video_path = ?');
@@ -516,6 +542,8 @@ export async function publishTikTokReelById(
         UPDATE reels 
         SET tiktok_post_url = ?, 
             tiktok_status = 'published', 
+            status = 'published',
+            published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
             tiktok_comment_status = ?,
             tiktok_debug_video_path = ?,
             tiktok_screenshot_path = ?,
@@ -659,6 +687,8 @@ export async function publishYouTubeReelById(
         UPDATE reels 
         SET youtube_post_url = ?, 
             youtube_status = 'published', 
+            status = 'published',
+            published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
             youtube_comment_status = ?,
             youtube_debug_video_path = ?,
             youtube_screenshot_path = ?,
@@ -787,6 +817,8 @@ export async function publishZaloReelById(
         UPDATE reels 
         SET zalo_post_url = ?, 
             zalo_status = 'published', 
+            status = 'published',
+            published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
             zalo_comment_status = ?,
             zalo_debug_video_path = ?,
             zalo_screenshot_path = ?,

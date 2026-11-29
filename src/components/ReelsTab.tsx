@@ -172,8 +172,15 @@ export default function ReelsTab({
     setExpandedCaptions((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const isAnyPublished = (r: ReelItem) =>
+    r.status === 'published' ||
+    r.tiktok_status === 'published' ||
+    r.youtube_status === 'published' ||
+    r.zalo_status === 'published';
+
   const filteredReels = reels.filter((r) => {
     if (filter === 'all') return true;
+    if (filter === 'published') return isAnyPublished(r);
     return r.status === filter;
   });
 
@@ -389,14 +396,17 @@ export default function ReelsTab({
 
       if (trimmedTikTok && correctMarkTikTokPublished && correctingLinkReel.tiktok_status !== 'published') {
         updateData.tiktok_status = 'published';
+        updateData.status = 'published';
       }
 
       if (trimmedYouTube && correctMarkYouTubePublished && correctingLinkReel.youtube_status !== 'published') {
         updateData.youtube_status = 'published';
+        updateData.status = 'published';
       }
 
       if (trimmedZalo && correctMarkZaloPublished && correctingLinkReel.zalo_status !== 'published') {
         updateData.zalo_status = 'published';
+        updateData.status = 'published';
       }
 
       await onUpdateReel(correctingLinkReel.id, updateData);
@@ -467,7 +477,12 @@ export default function ReelsTab({
         {/* Status Filter Pills */}
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl app-card text-xs">
           {(['all', 'draft', 'scheduled', 'publishing', 'published', 'failed'] as const).map((st) => {
-            const count = st === 'all' ? reels.length : reels.filter((r) => r.status === st).length;
+            const count =
+              st === 'all'
+                ? reels.length
+                : st === 'published'
+                  ? reels.filter(isAnyPublished).length
+                  : reels.filter((r) => r.status === st).length;
             const isActive = filter === st;
 
             return (
@@ -563,52 +578,46 @@ export default function ReelsTab({
               return (
                 <div
                   key={reel.id}
-                  className="rounded-xl app-card shadow-xs p-4 flex flex-col justify-between space-y-3 border border-[var(--app-border)] hover:border-indigo-400/50 transition-colors"
+                  className="rounded-xl app-card shadow-xs p-4 flex flex-col h-full border border-[var(--app-border)] hover:border-indigo-400/50 transition-colors"
                 >
-                  {/* Header: Status and Time */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {/* Status Badge */}
-                      {reel.status === 'published' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                          {t('reel_status_published')}
-                        </span>
-                      )}
+                  {/* Top content wrapper - stays tightly grouped */}
+                  <div className="space-y-3 flex-1">
+                    {/* Header: Status and Time */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {/* Status Badge */}
+                        {isAnyPublished(reel) ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                            {t('reel_status_published')}
+                          </span>
+                        ) : isPublishingAny ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse">
+                            <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
+                            {t('reel_status_publishing')}
+                          </span>
+                        ) : reel.status === 'scheduled' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                            <Clock className="w-3 h-3 text-blue-500" />
+                            {t('reel_status_scheduled')}
+                          </span>
+                        ) : reel.status === 'failed' || reel.tiktok_status === 'failed' || reel.youtube_status === 'failed' || reel.zalo_status === 'failed' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                            <AlertCircle className="w-3 h-3 text-rose-500" />
+                            {t('reel_status_failed')}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <FileVideo className="w-3 h-3 text-slate-500" />
+                            {t('reel_status_draft')}
+                          </span>
+                        )}
+                      </div>
 
-                      {reel.status === 'scheduled' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                          <Clock className="w-3 h-3 text-blue-500" />
-                          {t('reel_status_scheduled')}
-                        </span>
-                      )}
-
-                      {reel.status === 'draft' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                          <FileVideo className="w-3 h-3 text-slate-500" />
-                          {t('reel_status_draft')}
-                        </span>
-                      )}
-
-                      {reel.status === 'publishing' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse">
-                          <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
-                          {t('reel_status_publishing')}
-                        </span>
-                      )}
-
-                      {reel.status === 'failed' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                          <AlertCircle className="w-3 h-3 text-rose-500" />
-                          {t('reel_status_failed')}
-                        </span>
-                      )}
+                      <span className="text-[10px] text-slate-400 font-mono" suppressHydrationWarning>
+                        {formatDateTime(reel.created_at)}
+                      </span>
                     </div>
-
-                    <span className="text-[10px] text-slate-400 font-mono" suppressHydrationWarning>
-                      {formatDateTime(reel.created_at)}
-                    </span>
-                  </div>
 
                   {/* Scheduled Info Banner if Scheduled */}
                   {reel.status === 'scheduled' && reel.scheduled_at && (
@@ -901,9 +910,10 @@ export default function ReelsTab({
                       )}
                     </div>
                   )}
+                </div>
 
-                  {/* Bottom Actions - 2-tier Modern Responsive Layout */}
-                  <div className="pt-2 border-t border-[var(--app-border)] space-y-2">
+                {/* Bottom Actions - 2-tier Modern Responsive Layout */}
+                <div className="pt-3 border-t border-[var(--app-border)] space-y-2 mt-auto">
                     {/* Tier 1: Platform Channels (Facebook, TikTok, YouTube & Zalo in 2x2 grid) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-stretch">
                       {/* Facebook Channel Box */}

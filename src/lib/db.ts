@@ -215,6 +215,9 @@ export function initSchema(database: Database.Database) {
   try {
     database.exec(`ALTER TABLE trends ADD COLUMN slide_script_json TEXT`);
   } catch { }
+  try {
+    database.exec(`UPDATE reels SET status = 'published' WHERE status != 'published' AND (tiktok_status = 'published' OR youtube_status = 'published' OR zalo_status = 'published')`);
+  } catch { }
 
   // Insert default settings if not exists
   try {
