@@ -38,15 +38,22 @@ export const TEMPLATE_LIST: VideoTemplateDefinition[] = [
 ];
 
 /**
- * Loại bỏ triệt để các dấu ba chấm (... hoặc …) và làm sạch text
+ * Loại bỏ triệt để các dấu ba chấm (... hoặc …), tiền tố thừa ("Ý chính 1 2 3", "Ý 1:", "1.") và làm sạch text
  */
 export function removeEllipsisAndCleanText(text: string): string {
   if (!text) return '';
-  return text
+  let clean = text
     .replace(/\.{2,}|…/g, '.') // Thay ... hoặc … bằng dấu chấm
     .replace(/\s*\.\s*\./g, '.')
+    .replace(/^(?:[\s•\-\*]*(?:(?:ý\s*chính|ý|điểm|luận\s*điểm|mục)\s*\d+|ý\s*chính)[\s:.\-\/–—,]*\s*)+/i, '')
+    .replace(/^[•\-\*]*\s*\d+[\.\:\)\-]\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+  if (clean) {
+    clean = clean.charAt(0).toUpperCase() + clean.slice(1);
+  }
+  return clean;
 }
 
 /**

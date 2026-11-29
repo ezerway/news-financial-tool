@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db, { logActivity } from '@/lib/db';
 import { TrendItem } from '@/types';
-import { generateVideoSlideScript } from '@/services/video-script-generator';
+import { generateVideoSlideScript, sanitizeAndFormatScript } from '@/services/video-script-generator';
 
 export async function GET(
   req: NextRequest,
@@ -27,9 +27,10 @@ export async function GET(
       try {
         const existingScript = JSON.parse(row.slide_script_json);
         if (existingScript && existingScript.intro && existingScript.slide1) {
+          const sanitized = sanitizeAndFormatScript(existingScript);
           return NextResponse.json({
             success: true,
-            script: existingScript,
+            script: sanitized,
             fromCache: true,
             trend: {
               id: trend.id,

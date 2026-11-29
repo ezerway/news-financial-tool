@@ -29,6 +29,7 @@ export interface VideoSlideScript {
 
 /**
  * Xóa sạch tất cả các từ cấm ("Google", "Slide", "Google Trends", "Trang trình bày")
+ * và tiền tố đánh số thừa ("Ý chính 1:", "Ý 2:", "1.", ...)
  */
 export function cleanForbiddenWords(text: string): string {
   if (!text) return '';
@@ -37,6 +38,7 @@ export function cleanForbiddenWords(text: string): string {
     .replace(/\bgoogle\b/gi, '')
     .replace(/\bslide\s*\d*\b/gi, 'Bản tin')
     .replace(/\btrang\s*trình\s*bày\b/gi, 'Bản tin')
+    .replace(/(?:^|(?<=[.!?\n]))\s*[\s•\-\*]*(?:(?:ý\s*chính|ý|điểm|luận\s*điểm|mục)\s*\d+|ý\s*chính)[\s:.\-\/–—,]*\s*/gi, '')
     .replace(/\.{2,}|…/g, '.') // Loại bỏ hoàn toàn dấu ba chấm (...) và dấu lửng (…)
     .replace(/\s*\.\s*\./g, '.')
     .replace(/\s{2,}/g, ' ')
@@ -126,10 +128,11 @@ ${articlesContext || trend.title}
 2. Mỗi ý chính (fragment) PHẢI LÀ MỘT CÂU VĂN HOÀN CHỈNH, ngắn gọn, súc tích (15 - 30 từ), ngữ pháp chuẩn và kết thúc bằng dấu chấm.
 3. TUYỆT ĐỐI KHÔNG DÙNG DẤU BA CHẤM (... hoặc …), không viết câu lửng, không cắt ngang ý.
 4. TUYỆT ĐỐI KHÔNG DÙNG TỪ CẤM: "Google", "Slide", "Trang trình bày".
-5. Cấu trúc kịch bản JSON chuẩn:
+5. TUYỆT ĐỐI KHÔNG thêm từ thừa hay tiền tố đánh số như "Ý chính 1:", "Ý chính 2:", "Ý 1:", "Ý 2:", "1.", "2.", "•", "-" vào đầu câu fragment. Hãy viết trực tiếp câu văn tóm tắt nội dung thông tin.
+6. Cấu trúc kịch bản JSON chuẩn:
    - intro: Tiêu đề cố định "Financial News", categoryLabel chuyên nghiệp ("BẢN TIN THỊ TRƯỜNG"), tagline súc tích.
    - slide1: Headline sắc bén giật tít tóm tắt sự kiện chính (dưới 16 từ), timestamp ("Mới nhất" hoặc ngày giờ thực tế).
-   - contentSlides: Chứa danh sách 3 đến 7 ý chính (fragments) đã tóm tắt ở trên.
+   - contentSlides: Chứa danh sách 3 đến 7 ý chính (fragments) đã tóm tắt ở trên, mỗi fragment là một câu độc lập, không có tiền tố thừa.
    - outro: ctaText "Đăng ký kênh để nhận tin mỗi ngày", subText "Cập nhật chuyển động kinh tế mỗi ngày".
 
 Trả về DUY NHẤT một JSON hợp lệ dạng:
@@ -148,10 +151,10 @@ Trả về DUY NHẤT một JSON hợp lệ dạng:
     {
       "title": "Diễn biến trọng điểm & Số liệu",
       "fragments": [
-        "Ý chính 1: Diễn biến sự kiện quan trọng nhất kèm số liệu cốt lõi.",
-        "Ý chính 2: Nguyên nhân hoặc động thái từ các bên liên quan.",
-        "Ý chính 3: Tác động đến thị trường và nhà đầu tư.",
-        "Ý chính 4: Diễn biến mới nhất hoặc khuyến nghị phân tích."
+        "Diễn biến sự kiện quan trọng nhất vừa được ghi nhận kèm số liệu cốt lõi.",
+        "Nguyên nhân xuất phát từ các động thái điều chỉnh của các bên liên quan.",
+        "Tác động lan tỏa trực tiếp đến thị trường tài chính và tâm lý các nhà đầu tư.",
+        "Giới chuyên gia khuyến nghị tiếp tục theo dõi sát các chỉ số trong các phiên tới."
       ]
     }
   ],
@@ -234,7 +237,8 @@ NGUYÊN TẮC BẮT BUỘC:
 1. Mỗi ý chính (fragment) là 1 câu văn súc tích (15 - 25 từ), chuẩn ngữ pháp, kết thúc bằng dấu chấm.
 2. TUYỆT ĐỐI KHÔNG dùng dấu ba chấm (... hoặc …), không viết câu lửng.
 3. TUYỆT ĐỐI KHÔNG dùng từ: "Google", "Slide", "Trang trình bày".
-4. BẮT BUỘC trả về DUY NHẤT một JSON hợp lệ:
+4. TUYỆT ĐỐI KHÔNG thêm từ thừa hay tiền tố đánh số như "Ý chính 1:", "Ý 2:", "1.", "2.", "•", "-" vào đầu câu. Viết trực tiếp câu văn tóm tắt nội dung thông tin.
+5. BẮT BUỘC trả về DUY NHẤT một JSON hợp lệ:
 {
   "intro": {
     "categoryLabel": "BẢN TIN THỊ TRƯỜNG",
@@ -250,9 +254,9 @@ NGUYÊN TẮC BẮT BUỘC:
     {
       "title": "Diễn biến trọng điểm & Số liệu",
       "fragments": [
-        "Ý chính 1: Diễn biến sự kiện quan trọng nhất kèm số liệu cốt lõi.",
-        "Ý chính 2: Nguyên nhân hoặc động thái từ các bên liên quan.",
-        "Ý chính 3: Tác động đến thị trường hoặc khuyến nghị phân tích."
+        "Diễn biến sự kiện quan trọng nhất vừa được ghi nhận kèm số liệu cốt lõi.",
+        "Nguyên nhân xuất phát từ động thái điều chỉnh của các bên liên quan.",
+        "Tác động lan tỏa đến thị trường và phản ứng thận trọng của nhà đầu tư."
       ]
     }
   ],
@@ -290,19 +294,25 @@ Hãy tạo kịch bản JSON theo đúng định dạng:`;
 }
 
 /**
- * Hậu kiểm và làm sạch kịch bản (Xóa từ cấm + Bọc metric chống ngắt dòng + Chuẩn hóa 3-7 ý chính)
+ * Hậu kiểm và làm sạch kịch bản (Xóa từ cấm, tiền tố "Ý chính 1 2 3" thừa + Bọc metric chống ngắt dòng + Chuẩn hóa 3-7 ý chính)
  */
-function sanitizeAndFormatScript(script: VideoSlideScript): VideoSlideScript {
+export function sanitizeAndFormatScript(script: VideoSlideScript): VideoSlideScript {
   // Gom và làm sạch tất cả fragments để đảm bảo đúng từ 3 đến 7 ý chính chất lượng
   const allFragments: string[] = [];
   for (const cs of script.contentSlides || []) {
     for (const f of cs.fragments || []) {
       if (!f) continue;
       let clean = cleanForbiddenWords(f.trim())
+        .replace(/^(?:[\s•\-\*]*(?:(?:ý\s*chính|ý|điểm|luận\s*điểm|mục)\s*\d+|ý\s*chính)[\s:.\-\/–—,]*\s*)+/i, '')
+        .replace(/^[•\-\*]*\s*\d+[\.\:\)\-]\s+/i, '')
         .replace(/\.{2,}|…/g, '.')
         .replace(/\s*\.\s*\./g, '.')
         .replace(/\s+/g, ' ')
         .trim();
+
+      if (clean) {
+        clean = clean.charAt(0).toUpperCase() + clean.slice(1);
+      }
 
       if (clean.length >= 15) {
         if (!/[.!?]$/.test(clean)) {

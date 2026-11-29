@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import db, { logActivity, getDefaultVideoTemplate } from '@/lib/db';
 import { TrendItem } from '@/types';
 import { convertToRedirectUrl } from '@/lib/link-redirect';
-import { generateVideoSlideScript, VideoSlideScript, cleanForbiddenWords } from '../video-script-generator';
+import { generateVideoSlideScript, VideoSlideScript, cleanForbiddenWords, sanitizeAndFormatScript } from '../video-script-generator';
 import { renderVideoTemplate, VideoTemplateId, calculateVideoDuration } from './templates';
 
 const execAsync = promisify(exec);
@@ -191,7 +191,7 @@ export async function renderTrendVideo(
   logActivity('INFO', 'VIDEO_RENDER', `Bắt đầu quy trình tạo video 9:16 cho xu hướng: "${trend.title}"...`);
 
   // 2. Sinh kịch bản Slide (Gemini -> Alternate -> Smart Extractor Fallback) nếu chưa có sẵn từ preview
-  const script = options.script || (await generateVideoSlideScript(trend));
+  const script = options.script ? sanitizeAndFormatScript(options.script) : (await generateVideoSlideScript(trend));
 
   // 3. Tính toán thời lượng video tự động theo số slide (từ 20s đến 60s)
   const duration = options.duration || calculateVideoDuration(script);
