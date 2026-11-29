@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     '*': ['storage/**'],
   },
+  experimental: {
+    cpus: 2,
+  },
   turbopack: {
     rules: {
       "*.css": {
