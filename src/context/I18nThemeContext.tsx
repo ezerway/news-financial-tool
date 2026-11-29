@@ -1,8 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Theme as AstryxTheme } from '@astryxdesign/core/theme';
-import { themes, defaultThemeSlug } from '../astryx-themes';
 
 export type Language = 'vi' | 'en';
 export type Theme = 'dark' | 'light';
@@ -699,9 +697,7 @@ export function I18nThemeProvider({ children }: { children: ReactNode }) {
         t,
       }}
     >
-      <AstryxTheme theme={themes[defaultThemeSlug]} mode={theme}>
-        {children}
-      </AstryxTheme>
+      {children}
     </I18nThemeContext.Provider>
   );
 }

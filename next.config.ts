@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
   experimental: {
     cpus: 2,
   },
+  turbopack: {},
   webpack: (config) => {
     config.watchOptions = {
       ...(config.watchOptions || {}),

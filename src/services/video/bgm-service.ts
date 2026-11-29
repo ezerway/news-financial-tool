@@ -2,8 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import https from 'https';
 import http from 'http';
+import { exec } from 'child_process';
+import { promisify } from 'util';
 import { getStorageDir } from '@/services/playwright/session';
 import { logActivity } from '@/lib/db';
+import { getFfmpegPath } from './video-renderer';
+
+const execAsync = promisify(exec);
 
 export interface BgmTrack {
   id: string;
@@ -25,8 +30,7 @@ export const DEFAULT_BGM_TRACKS: BgmTrack[] = [
     name: 'Market Pulse (Bản tin Kinh tế)',
     genre: 'finance',
     filename: 'bgm_market_pulse.mp3',
-    // Audio royalty-free từ Wikimedia Commons / Free Archive
-    url: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Corporate_Inspirational_Technology_Presentation.ogg',
+    url: 'https://raw.githubusercontent.com/effacestudios/Royalty-Free-Music-Pack/master/Planning.mp3',
     fallbackKeywords: ['thị trường', 'gdp', 'chứng khoán', 'kinh tế', 'ngân hàng'],
   },
   {
@@ -34,7 +38,7 @@ export const DEFAULT_BGM_TRACKS: BgmTrack[] = [
     name: 'Business Daily (Tin tức Doanh nghiệp)',
     genre: 'corporate',
     filename: 'bgm_business_daily.mp3',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/e/ec/Corporate_Music_-_Motivational_Background.ogg',
+    url: 'https://raw.githubusercontent.com/effacestudios/Royalty-Free-Music-Pack/master/commercial.mp3',
     fallbackKeywords: ['doanh nghiệp', 'đầu tư', 'bất động sản', 'thương mại', 'tài chính'],
   },
   {
@@ -42,7 +46,7 @@ export const DEFAULT_BGM_TRACKS: BgmTrack[] = [
     name: 'Tech Horizon (Công nghệ & Đổi mới)',
     genre: 'technology',
     filename: 'bgm_tech_horizon.mp3',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/3/30/Future_Technology_Corporate_Background.ogg',
+    url: 'https://raw.githubusercontent.com/effacestudios/Royalty-Free-Music-Pack/master/technologist.mp3',
     fallbackKeywords: ['công nghệ', 'ai', 'crypto', 'bitcoin', 'vàng'],
   },
   {
@@ -50,7 +54,7 @@ export const DEFAULT_BGM_TRACKS: BgmTrack[] = [
     name: 'Ambient Focus (Nhẹ nhàng & Sâu lắng)',
     genre: 'ambient',
     filename: 'bgm_ambient_focus.mp3',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/0/07/Calm_Corporate_Ambient_Soundtrack.ogg',
+    url: 'https://raw.githubusercontent.com/effacestudios/Royalty-Free-Music-Pack/master/biography.mp3',
     fallbackKeywords: ['báo cáo', 'phân tích', 'tổng hợp', 'dự báo'],
   },
 ];
@@ -161,12 +165,58 @@ function downloadFile(url: string, destPath: string, timeoutMs: number = 20000):
 }
 
 /**
+ * Tự động tạo bản nhạc nền Ambient phong cách bản tin tài chính bằng FFmpeg nếu chưa có file tải từ internet.
+ * Đảm bảo 100% video luôn có nhạc nền chất lượng mà không phụ thuộc vào đường truyền mạng.
+ */
+async function generateFallbackBgmTrack(destPath: string, trackId: string): Promise<boolean> {
+  const ffmpegBin = getFfmpegPath();
+  if (!ffmpegBin) return false;
+
+  let f1 = 174, f2 = 261, f3 = 392, cutoff = 400;
+  if (trackId === 'business_daily') {
+    f1 = 220; f2 = 277; f3 = 330; cutoff = 450;
+  } else if (trackId === 'tech_horizon') {
+    f1 = 130; f2 = 196; f3 = 261; cutoff = 350;
+  }
+
+  const cmd = `"${ffmpegBin}" -y -f lavfi -i "anoisesrc=d=30:c=pink:r=44100:a=0.025,lowpass=f=${cutoff}" -f lavfi -i "sine=f=${f1}:d=30" -f lavfi -i "sine=f=${f2}:d=30" -f lavfi -i "sine=f=${f3}:d=30" -filter_complex "[1:a]volume=0.04[s1];[2:a]volume=0.03[s2];[3:a]volume=0.02[s3];[0:a][s1][s2][s3]amix=inputs=4:duration=first,afade=t=in:ss=0:d=2,afade=t=out:st=27:d=3[out]" -map "[out]" -c:a libmp3lame -b:a 128k "${destPath}"`;
+
+  try {
+    await execAsync(cmd);
+    return fs.existsSync(destPath) && fs.statSync(destPath).size > 10000;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Đảm bảo kho nhạc BGM luôn có ít nhất 1-2 bài nhạc sẵn sàng.
  * Tải ngầm tự động nếu kho nhạc đang rỗng. Giới hạn tối đa kho nhạc không vượt quá 25MB.
  */
 let isSyncingBgm = false;
 export async function ensureDefaultBgmTracks(): Promise<string[]> {
   const musicDir = getMusicDir();
+
+  // 1. Tự động đồng bộ các bản nhạc mẫu được đóng gói sẵn trong public/audio/
+  const publicAudioDir = path.join(process.cwd(), 'public', 'audio');
+  if (fs.existsSync(publicAudioDir)) {
+    try {
+      const bundledFiles = fs.readdirSync(publicAudioDir);
+      for (const file of bundledFiles) {
+        if (file.endsWith('.mp3')) {
+          const src = path.join(publicAudioDir, file);
+          const dst = path.join(musicDir, file);
+          if (!fs.existsSync(dst)) {
+            fs.copyFileSync(src, dst);
+            logActivity('SUCCESS', 'BGM', `Đã kích hoạt bản nhạc nền có sẵn: ${formatBgmName(file)}`);
+          }
+        }
+      }
+    } catch (copyErr: any) {
+      console.warn('[BGM] Lỗi đồng bộ nhạc từ public/audio:', copyErr.message);
+    }
+  }
+
   const availableFiles = getAvailableBgmFiles();
 
   // Đã có bài hát sẵn trong kho
@@ -186,13 +236,22 @@ export async function ensureDefaultBgmTracks(): Promise<string[]> {
     for (const track of tracksToDownload) {
       const destPath = path.join(musicDir, track.filename);
       if (!fs.existsSync(destPath)) {
+        let success = false;
         try {
-          const success = await downloadFile(track.url, destPath, 25000);
+          success = await downloadFile(track.url, destPath, 20000);
           if (success) {
-            logActivity('SUCCESS', 'BGM', `Đã tải thành công bài nhạc nền: ${track.name}`);
+            logActivity('SUCCESS', 'BGM', `Đã tải thành công bài nhạc nền từ CDN: ${track.name}`);
           }
         } catch (err: any) {
           console.warn(`[BGM] Không thể tải ${track.name}:`, err.message);
+        }
+
+        // Nếu tải từ mạng không thành công, tự động khởi tạo bản nhạc nền Ambient bằng FFmpeg
+        if (!success && !fs.existsSync(destPath)) {
+          const generated = await generateFallbackBgmTrack(destPath, track.id);
+          if (generated) {
+            logActivity('SUCCESS', 'BGM', `Đã tự động khởi tạo bản nhạc nền kinh tế: ${track.name}`);
+          }
         }
       }
     }

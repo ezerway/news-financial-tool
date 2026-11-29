@@ -329,7 +329,7 @@ export async function renderTrendVideo(
         try {
           // Tính thời điểm bắt đầu fade-out (trước khi video kết thúc 1.5s)
           const fadeOutStart = Math.max(0, Math.round((duration - 1.5) * 10) / 10);
-          const ffmpegWithAudioCmd = `"${ffmpegBin}" -y -i "${rawVideoPath}" -stream_loop -1 -i "${bgmInfo.filePath}" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -filter_complex "[1:a]volume=0.25,afade=t=in:ss=0:d=1,afade=t=out:st=${fadeOutStart}:d=1.5[a]" -c:a aac -b:a 128k -ar 44100 -map 0:v -map "[a]" -shortest "${finalMp4Path}"`;
+          const ffmpegWithAudioCmd = `"${ffmpegBin}" -y -i "${rawVideoPath}" -stream_loop -1 -i "${bgmInfo.filePath}" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -filter_complex "[1:a]volume=0.35,afade=t=in:ss=0:d=1,afade=t=out:st=${fadeOutStart}:d=1.5[a]" -c:a aac -b:a 128k -ar 44100 -map 0:v -map "[a]" -shortest "${finalMp4Path}"`;
           await execAsync(ffmpegWithAudioCmd);
 
           if (fs.existsSync(/*turbopackIgnore: true*/ finalMp4Path)) {
