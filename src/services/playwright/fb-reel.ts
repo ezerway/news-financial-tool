@@ -313,7 +313,7 @@ export async function uploadFacebookReel(
 
         //aria-label="Where are you?"
         const countryInput = page.locator(
-          `input[aria-label="Where are you?]`
+          `input[aria-label="Where are you?"]`
         ).first();
 
         await countryInput.scrollIntoViewIfNeeded().catch(() => { });
@@ -322,6 +322,7 @@ export async function uploadFacebookReel(
 
         const targetCountry = mapCountries[options.geo] ?? 'Vietnam';
 
+        //insertText
         await page.keyboard.type(targetCountry, { delay: 25 });
 
         const languageSelection = page.locator(
