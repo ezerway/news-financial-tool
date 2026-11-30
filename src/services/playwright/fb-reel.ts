@@ -294,11 +294,12 @@ export async function uploadFacebookReel(
     ).first();
     await origAudioDiv.waitFor({ state: 'visible', timeout: 20000 });
 
-    const origBox = await origAudioDiv.boundingBox();
+    const sliderOrigAudioDiv = origAudioDiv.locator('._7wdw').first();
+    const origBox = await sliderOrigAudioDiv.boundingBox();
     if (origBox) {
-      await origAudioDiv.click({
+      await sliderOrigAudioDiv.click({
         position: {
-          x: Math.min(2, origBox.width / 4),
+          x: Math.min(2, origBox.width / 2),
           y: origBox.height / 2
         }
       });
@@ -358,7 +359,7 @@ export async function uploadFacebookReel(
 
     // Step 11: click [role="button"]:has-text("Save")
     notify('Đang kiểm tra và click [role="button"]:has-text("Save")...');
-    const saveBtn = page.locator('[role="button"]:has-text("Save"), [role="button"]:has-text("Lưu")').first();
+    const saveBtn = page.locator('[role="dialog"] [role="button"]:has-text("Save"), [role="dialog"] [role="button"]:has-text("Lưu")').first();
     if (await saveBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
       await saveBtn.click();
       notify('Đã click nút Save vị trí.', 'SUCCESS');
