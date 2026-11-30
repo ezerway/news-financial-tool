@@ -324,7 +324,7 @@ export async function uploadFacebookReel(
     // Step 10: chờ input có placeholder="Search locations" xuất hiện, thì nhập target country vào, xong chờ 2 giây, ấn enter
     notify('Chờ input có placeholder="Search locations" xuất hiện...');
     const searchLocationInput = page.locator(
-      'input[placeholder="Search locations"], input[placeholder*="Search locations" i]'
+      'input[aria-label="Locations"]'
     ).first();
     await searchLocationInput.waitFor({ state: 'visible', timeout: 25000 });
 
@@ -349,9 +349,12 @@ export async function uploadFacebookReel(
     await page.keyboard.type(targetCountry, { delay: 50 });
     notify('Chờ 2 giây...');
     await page.waitForTimeout(2000);
-    notify('Ấn Enter...');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(2000);
+    //role="heading"
+    const countruBtn = page.locator(`[role="heading"]:has-text("${targetCountry}")`).first();
+    if (await countruBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
+      await countruBtn.click();
+      await page.waitForTimeout(2000);
+    }
 
     // Step 11: click [role="button"]:has-text("Save")
     notify('Đang kiểm tra và click [role="button"]:has-text("Save")...');
