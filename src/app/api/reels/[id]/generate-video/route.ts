@@ -45,7 +45,7 @@ export async function POST(
       trendToUse = {
         id: reel.id,
         title: cleanTitle,
-        geo: 'VN',
+        geo: reel.geo || 'VN',
         approx_traffic: '',
         category: 'Tin tức',
         status: 'drafted',

@@ -158,7 +158,7 @@ export default function TemplatesTab({ onNotify }: TemplatesTabProps) {
       const res = await fetch('/api/video-templates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ templateId: tmpl.id }),
+        body: JSON.stringify({ templateId: tmpl.id, language: lang }),
       });
       const data = await res.json();
       if (data.success) {
