@@ -49,6 +49,14 @@ interface PostsTabProps {
   regeneratingId?: string | null;
 }
 
+const GEO_FLAGS: Record<string, string> = {
+  VN: '🇻🇳 VN',
+  US: '🇺🇸 US',
+  GB: '🇬🇧 GB',
+  SG: '🇸🇬 SG',
+  JP: '🇯🇵 JP',
+};
+
 export default function PostsTab({
   posts,
   onPublish,
@@ -68,6 +76,7 @@ export default function PostsTab({
     return Boolean(post.record_video);
   };
   const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'failed'>('all');
+  const [selectedGeo, setSelectedGeo] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'no_video' | 'has_fb'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
@@ -119,6 +128,7 @@ export default function PostsTab({
   const filteredPosts = posts
     .filter((p) => {
       if (filter !== 'all' && p.status !== filter) return false;
+      if (selectedGeo !== 'all' && (p.geo || 'VN').toUpperCase() !== selectedGeo) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -312,6 +322,23 @@ export default function PostsTab({
 
         {/* Filters & Sort */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Region Filter */}
+          <select
+            value={selectedGeo}
+            onChange={(e) => {
+              setSelectedGeo(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+          >
+            <option value="all">{lang === 'vi' ? '🌍 Tất cả vùng' : '🌍 All Regions'}</option>
+            <option value="VN">🇻🇳 {lang === 'vi' ? 'Việt Nam' : 'Vietnam'}</option>
+            <option value="US">🇺🇸 {lang === 'vi' ? 'Hoa Kỳ' : 'United States'}</option>
+            <option value="SG">🇸🇬 Singapore</option>
+            <option value="GB">🇬🇧 {lang === 'vi' ? 'Anh' : 'UK'}</option>
+            <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản' : 'Japan'}</option>
+          </select>
+
           {/* Media Filter */}
           <div className="flex items-center gap-1">
             <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
@@ -344,10 +371,11 @@ export default function PostsTab({
           </select>
 
           {/* Reset Filters */}
-          {(searchQuery || mediaFilter !== 'all' || sortBy !== 'newest') && (
+          {(searchQuery || selectedGeo !== 'all' || mediaFilter !== 'all' || sortBy !== 'newest') && (
             <button
               onClick={() => {
                 setSearchQuery('');
+                setSelectedGeo('all');
                 setMediaFilter('all');
                 setSortBy('newest');
                 setCurrentPage(1);
@@ -391,6 +419,11 @@ export default function PostsTab({
                 {/* Header Row: Title, Created Date, Status */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--app-border)]">
                   <div className="flex items-center gap-2 min-w-0 max-w-full">
+                    {post.geo && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                        {GEO_FLAGS[post.geo.toUpperCase()] || `🌍 ${post.geo}`}
+                      </span>
+                    )}
                     <span className="font-bold text-base text-inherit capitalize truncate max-w-[200px] sm:max-w-none">
                       {post.trend_title}
                     </span>

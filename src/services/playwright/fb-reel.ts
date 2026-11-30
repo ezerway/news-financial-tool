@@ -18,6 +18,7 @@ export interface PostReelOptions {
   filePath: string;
   content?: string;
   comment?: string;
+  geo?: string;
   headless?: boolean;
   timeout?: number;
   onProgress?: (message: string) => void;

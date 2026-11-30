@@ -149,21 +149,17 @@ function parseHtmlArticle(html: string): { title?: string; sapo?: string; body?:
   const deepBody = paragraphs.slice(0, 30).join('\n\n');
 
   const fullTextParts: string[] = [];
-  if (cleanTitle) fullTextParts.push(`Tiêu đề: ${cleanTitle}`);
-  if (cleanSapo && cleanSapo !== cleanTitle) fullTextParts.push(`Tóm tắt: ${cleanSapo}`);
-  if (cleanBody) fullTextParts.push(`Nội dung chi tiết:\n${cleanBody}`);
-
-  if (fullTextParts.length === 1) {
-    fullTextParts[0] = cleanWhitespace(fullTextParts.at(0)?.split(':').at(1) ?? '');
-  }
+  if (cleanTitle) fullTextParts.push(cleanTitle);
+  if (cleanSapo && cleanSapo !== cleanTitle) fullTextParts.push(cleanSapo);
+  if (cleanBody) fullTextParts.push(cleanBody);
 
   const fullText = fullTextParts.join('\n\n');
 
   // Chuỗi toàn văn sâu cho Ollama
   const rawParts: string[] = [];
-  if (cleanTitle) rawParts.push(`Tiêu đề: ${cleanTitle}`);
-  if (cleanSapo && cleanSapo !== cleanTitle) rawParts.push(`Tóm tắt: ${cleanSapo}`);
-  if (deepBody) rawParts.push(`Nội dung chi tiết:\n${deepBody}`);
+  if (cleanTitle) rawParts.push(cleanTitle);
+  if (cleanSapo && cleanSapo !== cleanTitle) rawParts.push(cleanSapo);
+  if (deepBody) rawParts.push(deepBody);
   const rawFullText = rawParts.join('\n\n');
 
   // Giới hạn tối đa ~2.000 ký tự cho mỗi bài khi gửi trực tiếp tới Gemini
@@ -273,12 +269,12 @@ export async function extractArticlesContent(
         logActivity('SUCCESS', 'EXTRACTOR', `Đã trích xuất ${art.content.length} ký tự nội dung từ: "${art.title.slice(0, 50)}..."`);
       } else {
         // Nếu không trích xuất được thân bài, dùng tạm snippet
-        art.content = art.snippet ? `Tóm tắt: ${art.snippet}` : undefined;
+        art.content = art.snippet ? art.snippet : undefined;
       }
     } catch (err: any) {
       logActivity('WARN', 'EXTRACTOR', `Không thể trích xuất nội dung từ ${art.url}: ${err?.message}`);
       if (art.snippet) {
-        art.content = `Tóm tắt: ${art.snippet}`;
+        art.content = art.snippet;
       }
     }
 

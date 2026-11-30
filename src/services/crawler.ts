@@ -62,15 +62,63 @@ function cleanHtmlText(str: string): string {
  * Find exact news article sources from publisher websites for a given trend query.
  * Strictly filters out any Google Trends, Google Search, or search engine links.
  */
+const REGION_SEARCH_CONFIG: Record<
+  string,
+  {
+    suffix: string;
+    ddgKl: string;
+    preferredDomains: string[];
+    defaultSource: string;
+  }
+> = {
+  VN: {
+    suffix: 'tin tức tài chính kinh doanh',
+    ddgKl: 'vn-vi',
+    preferredDomains: ['cafef.vn', 'vnexpress.net', 'vietstock.vn', 'baodautu.vn', 'bnews.vn', 'vneconomy.vn', 'vietnamnet.vn', 'tuoitre.vn', 'thanhnien.vn'],
+    defaultSource: 'Báo chí Việt Nam',
+  },
+  US: {
+    suffix: 'financial market business news',
+    ddgKl: 'us-en',
+    preferredDomains: ['bloomberg.com', 'reuters.com', 'cnbc.com', 'wsj.com', 'marketwatch.com', 'finance.yahoo.com', 'forbes.com', 'barrons.com', 'ft.com'],
+    defaultSource: 'US Financial News',
+  },
+  GB: {
+    suffix: 'UK business financial news',
+    ddgKl: 'uk-en',
+    preferredDomains: ['ft.com', 'bbc.co.uk', 'bbc.com', 'theguardian.com', 'telegraph.co.uk', 'reuters.com', 'cityam.com', 'independent.co.uk'],
+    defaultSource: 'UK Financial News',
+  },
+  SG: {
+    suffix: 'Singapore business finance news',
+    ddgKl: 'sg-en',
+    preferredDomains: ['straitstimes.com', 'businesstimes.com.sg', 'channelnewsasia.com', 'cna.asia', 'todayonline.com', 'sgsme.sg'],
+    defaultSource: 'Singapore News',
+  },
+  JP: {
+    suffix: 'ニュース 経済 ビジネス',
+    ddgKl: 'jp-jp',
+    preferredDomains: ['nikkei.com', 'news.yahoo.co.jp', 'nhk.or.jp', 'reuters.com', 'bloomberg.co.jp', 'asahi.com', 'mainichi.jp', 'yomiuri.co.jp', 'toyokeizai.net'],
+    defaultSource: '日本経済ニュース',
+  },
+};
+
 export async function findExactNewsSources(
   query: string,
   geo = 'VN',
   limit = 3
 ): Promise<NewsArticle[]> {
   try {
-    const isVn = geo === 'VN';
-    const searchQuery = `${query} ${isVn ? 'tin tức' : 'news'}`;
-    const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(searchQuery)}`;
+    const upperGeo = (geo || 'VN').toUpperCase();
+    const config = REGION_SEARCH_CONFIG[upperGeo] || {
+      suffix: 'business finance news',
+      ddgKl: 'wt-wt',
+      preferredDomains: ['reuters.com', 'bloomberg.com', 'cnbc.com'],
+      defaultSource: 'Financial News',
+    };
+
+    const searchQuery = `${query} ${config.suffix}`;
+    const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(searchQuery)}&kl=${encodeURIComponent(config.ddgKl)}`;
 
     const res = await fetch(url, {
       headers: {
@@ -83,11 +131,9 @@ export async function findExactNewsSources(
 
     const html = await res.text();
     const $ = cheerio.load(html);
-    const articles: NewsArticle[] = [];
+    const rawArticles: NewsArticle[] = [];
 
     $('.result').each((_, el) => {
-      if (articles.length >= limit) return false;
-
       const titleEl = $(el).find('.result__title .result__a');
       const snippetEl = $(el).find('.result__snippet');
       const rawUrl = titleEl.attr('href') || '';
@@ -117,10 +163,10 @@ export async function findExactNewsSources(
           const parsed = new URL(link);
           source = parsed.hostname.replace(/^www\./, '');
         } catch {
-          source = isVn ? 'Báo chí' : 'News';
+          source = config.defaultSource;
         }
 
-        articles.push({
+        rawArticles.push({
           title: title || query,
           snippet,
           url: link,
@@ -129,7 +175,50 @@ export async function findExactNewsSources(
       }
     });
 
-    return articles;
+    // Ưu tiên các nguồn báo chí uy tín theo từng quốc gia
+    const sortedArticles = [...rawArticles].sort((a, b) => {
+      const aIsPreferred = config.preferredDomains.some((d) => a.url.toLowerCase().includes(d));
+      const bIsPreferred = config.preferredDomains.some((d) => b.url.toLowerCase().includes(d));
+      if (aIsPreferred && !bIsPreferred) return -1;
+      if (!aIsPreferred && bIsPreferred) return 1;
+      return 0;
+    });
+
+    // Fallback sang Google News RSS nếu DuckDuckGo bị chặn hoặc không có kết quả
+    if (sortedArticles.length === 0) {
+      try {
+        const hl = upperGeo === 'VN' ? 'vi' : upperGeo === 'JP' ? 'ja' : 'en';
+        const gl = upperGeo;
+        const gNewsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`;
+        const gRes = await fetch(gNewsUrl, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+          },
+        });
+        if (gRes.ok) {
+          const xml = await gRes.text();
+          const $g = cheerio.load(xml, { xmlMode: true });
+          $g('item')
+            .slice(0, limit)
+            .each((_, el) => {
+              const artTitle = cleanHtmlText($g(el).find('title').text());
+              const artLink = $g(el).find('link').text() || '';
+              const artSource = cleanHtmlText($g(el).find('source').text()) || config.defaultSource;
+              if (artLink) {
+                sortedArticles.push({
+                  title: artTitle || query,
+                  snippet: artTitle,
+                  url: artLink,
+                  source: artSource,
+                });
+              }
+            });
+        }
+      } catch { }
+    }
+
+    return sortedArticles.slice(0, limit);
   } catch (err: any) {
     return [];
   }
@@ -140,12 +229,15 @@ export async function findExactNewsSources(
  */
 export function saveTrendsToDatabase(trends: TrendItem[], geo: string): number {
   // Clear previous un-drafted trend items for this geo before saving newly crawled ones,
-  // while preserving all trends that have been drafted, published, or attached to a post.
+  // while preserving all trends that have been drafted, published, or attached to a post/reel.
   db.prepare(`
     DELETE FROM trends 
     WHERE geo = ? 
       AND status = 'discovered'
+      AND (video_generated IS NULL OR video_generated = 0)
+      AND video_path IS NULL
       AND id NOT IN (SELECT trend_id FROM posts WHERE trend_id IS NOT NULL)
+      AND id NOT IN (SELECT trend_id FROM reels WHERE trend_id IS NOT NULL)
   `).run(geo);
 
   const insertStmt = db.prepare(`

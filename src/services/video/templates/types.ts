@@ -13,6 +13,7 @@ export interface TemplateRenderOptions {
   width?: number; // 720 hoặc 1080
   height?: number; // 1280 hoặc 1920
   duration?: number; // 20 (seconds)
+  language?: string; // 'vi' | 'en' | 'ja'
 }
 
 export interface VideoTemplateMeta {

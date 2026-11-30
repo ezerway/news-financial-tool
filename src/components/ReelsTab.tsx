@@ -92,6 +92,14 @@ interface ReelsTabProps {
   commentingZaloId?: string | null;
 }
 
+const GEO_FLAGS: Record<string, string> = {
+  VN: '🇻🇳 VN',
+  US: '🇺🇸 US',
+  GB: '🇬🇧 GB',
+  SG: '🇸🇬 SG',
+  JP: '🇯🇵 JP',
+};
+
 export default function ReelsTab({
   reels,
   onRefresh,
@@ -119,6 +127,7 @@ export default function ReelsTab({
 
   // Filter & Search states
   const [filter, setFilter] = useState<'all' | 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed'>('all');
+  const [selectedGeo, setSelectedGeo] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [platformFilter, setPlatformFilter] = useState<'all' | 'fb' | 'tiktok' | 'youtube' | 'zalo' | 'scheduled'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'scheduled'>('newest');
@@ -229,6 +238,8 @@ export default function ReelsTab({
           return false;
         }
       }
+
+      if (selectedGeo !== 'all' && (r.geo || 'VN').toUpperCase() !== selectedGeo) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -650,6 +661,11 @@ export default function ReelsTab({
               )}
 
               {/* Video filename */}
+              {reel.geo && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                  {GEO_FLAGS[reel.geo.toUpperCase()] || `🌍 ${reel.geo}`}
+                </span>
+              )}
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px] sm:max-w-[260px]" title={reel.video_filename || reel.video_path}>
                 {reel.video_filename || reel.video_path.split(/[/\\]/).pop()}
               </span>
@@ -1150,6 +1166,23 @@ export default function ReelsTab({
 
         {/* Filters, Sort & View Mode */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Region Filter */}
+          <select
+            value={selectedGeo}
+            onChange={(e) => {
+              setSelectedGeo(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+          >
+            <option value="all">{lang === 'vi' ? '🌍 Tất cả vùng' : '🌍 All Regions'}</option>
+            <option value="VN">🇻🇳 {lang === 'vi' ? 'Việt Nam' : 'Vietnam'}</option>
+            <option value="US">🇺🇸 {lang === 'vi' ? 'Hoa Kỳ' : 'United States'}</option>
+            <option value="SG">🇸🇬 Singapore</option>
+            <option value="GB">🇬🇧 {lang === 'vi' ? 'Anh' : 'UK'}</option>
+            <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản' : 'Japan'}</option>
+          </select>
+
           {/* Platform Filter */}
           <div className="flex items-center gap-1">
             <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
@@ -1185,10 +1218,11 @@ export default function ReelsTab({
           </select>
 
           {/* Reset Filters */}
-          {(searchQuery || platformFilter !== 'all' || sortBy !== 'newest') && (
+          {(searchQuery || selectedGeo !== 'all' || platformFilter !== 'all' || sortBy !== 'newest') && (
             <button
               onClick={() => {
                 setSearchQuery('');
+                setSelectedGeo('all');
                 setPlatformFilter('all');
                 setSortBy('newest');
                 setCurrentPage(1);
@@ -1483,9 +1517,16 @@ export default function ReelsTab({
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-1">
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate" title={reel.video_filename || reel.video_path}>
-                        {reel.video_filename || reel.video_path.split(/[/\\]/).pop()}
-                      </p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {reel.geo && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                            {GEO_FLAGS[reel.geo.toUpperCase()] || `🌍 ${reel.geo}`}
+                          </span>
+                        )}
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate" title={reel.video_filename || reel.video_path}>
+                          {reel.video_filename || reel.video_path.split(/[/\\]/).pop()}
+                        </p>
+                      </div>
                       <p className="text-[11px] text-slate-400 font-mono truncate" title={reel.video_path}>
                         {reel.video_path}
                       </p>

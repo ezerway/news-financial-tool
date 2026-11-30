@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { TrendItem, PostItem, NewsArticle } from '@/types';
-import db, { getSetting, logActivity } from '@/lib/db';
+import db, { getSetting, logActivity, resolveTargetLanguage } from '@/lib/db';
 import { findExactNewsSources } from './crawler';
 import { findDuplicatePost } from './dedup';
 import { extractArticlesContent } from './article-extractor';
@@ -159,6 +159,8 @@ export async function generateSocialPost(
     }
   }
 
+  const targetLang = resolveTargetLanguage(trend.geo || 'VN');
+
   // TẦNG 2: Google Gemini AI (nếu chưa có bài viết từ Ollama Primary)
   if (!postContent && apiKey) {
     try {
@@ -176,7 +178,74 @@ ${bodySnippet}
         })
         .join('\n\n');
 
-      const prompt = `
+      let prompt = '';
+      if (targetLang === 'ja') {
+        prompt = `
+あなたは日本の経済、金融、ビジネス分野のプロフェッショナルなソーシャルメディア編集者です。
+信頼性の高い以下の報道記事を精読し、Facebook投稿用の高品質なまとめ記事を作成してください。
+
+- トレンドキーワード: "${trend.title}"
+- 地域: ${trend.geo || 'JP'}
+- 文体: 丁寧で知的なビジネススタイル（です・ます調）
+
+${articlesContext}
+
+🚨 必須ルール:
+1. 記事内の重要数値、時期、関連企業名、背景などのファクトを正確にまとめてください。
+2. 記事の単なるコピペは禁止し、自然で魅力的な日本語で再構成してください。
+3. 構成仕様:
+   - post_content:
+     * 魅力的な導入フック文（適切な絵文字付き）
+     * 3〜4つの重要要点（箇条書き・データ含む）
+     * 読者への前向きな問いかけ（意見募集）
+     * 3〜5個のハッシュタグ（例: #経済 #ビジネス #ニュース #金融）
+     * 本文末尾に「👇 引用元の公式報道・記事リンクは最初のコメント欄に掲載しています！」と明記
+   - comment_content:
+     * 読者確認用の引用元記事URL一覧
+       例:
+       "🔗 参考記事および情報ソース一覧:
+       1. [メディア名]: [URL]"
+
+必ず以下の有効なJSONのみを返してください:
+{
+  "post_content": "投稿本文",
+  "comment_content": "コメント本文"
+}
+`;
+      } else if (targetLang === 'en') {
+        prompt = `
+You are a senior social media journalist specializing in financial markets, business trends, and economic news (Bloomberg / Reuters style).
+Read the comprehensive news coverage below and write a high-impact Facebook post:
+
+- Trend Topic: "${trend.title}"
+- Region: ${trend.geo || 'US'}
+- Tone: ${tone}
+
+${articlesContext}
+
+🚨 EDITORIAL REQUIREMENTS:
+1. Extract hard data, dates, relevant corporations/institutions, and economic context.
+2. Synthesize with original, engaging, and professional writing (NO verbatim plagiarism).
+3. Post format:
+   - post_content:
+     * Compelling opening hook with suitable business emoji.
+     * 3-4 bullet points highlighting key facts, figures, and implications.
+     * Engaging, polite discussion question inviting opinions.
+     * 3-5 relevant hashtags (#Finance #Business #Economy #MarketTrends).
+     * Concluding notice: "👇 Full source articles and references are in the first comment below!"
+   - comment_content:
+     * Clean list of original news sources and references for verification:
+       "🔗 Original news sources & references for readers:
+       1. [Source Name]: [URL]"
+
+Return ONLY a valid JSON:
+{
+  "post_content": "your Facebook post text here",
+  "comment_content": "your source comment text here"
+}
+`;
+      } else {
+        prompt = `
 Bạn là một chuyên gia sáng tạo nội dung mạng xã hội chuyên nghiệp, có tư duy báo chí chuẩn mực, chuyên viết về tin tức thị trường, kinh tế, tài chính và các xu hướng nóng.
 
 Hãy đọc và nghiên cứu kỹ NỘI DUNG CHI TIẾT từ các bài báo chính thống dưới đây để viết 1 bài đăng Facebook tổng hợp sâu sắc:
@@ -224,6 +293,7 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
   "comment_content": "nội dung bình luận nguồn ở đây"
 }
 `;
+      }
 
       let responseText = '';
       const modelsToTry = [
@@ -291,22 +361,87 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
     }
   }
 
-  // TẦNG 4: Mẫu định dạng dự phòng thông minh (nếu cả Gemini và Ollama đều không khả dụng)
+  // TẦNG 4: Mẫu định dạng dự phòng thông minh theo ngôn ngữ (nếu cả Gemini và Ollama đều không khả dụng)
   if (!postContent) {
     const topicUpper = trend.title.toUpperCase();
-    const articleSummaries = exactArticles.length > 0
-      ? exactArticles.slice(0, 3).map((a) => {
-        // Nếu có nội dung trích xuất, lấy đoạn dẫn thực tế
-        let summary = '';
-        if (a.content && a.content.length > 50) {
-          const firstPara = a.content.replace(/^Tiêu đề:.*?\n+/i, '').replace(/^Tóm tắt:.*?\n+/i, '').replace(/^Nội dung chi tiết:.*?\n+/i, '').trim();
-          summary = firstPara.slice(0, 160).replace(/\n/g, ' ') + '...';
-        }
-        return `• Theo ${a.source || 'báo chí'}: ${summary || `Ghi nhận tình hình xoay quanh "${a.title}" đang thu hút sự chú ý lớn từ dư luận.`}`;
-      }).join('\n')
-      : `• Diễn biến liên quan đến "${trend.title}" đang được các phương tiện truyền thông cập nhật liên tục.`;
 
-    postContent = `🔥 [ĐIỂM TIN XU HƯỚNG] ${topicUpper} 🔥
+    if (targetLang === 'ja') {
+      const articleSummaries = exactArticles.length > 0
+        ? exactArticles.slice(0, 3).map((a) => {
+          let summary = '';
+          if (a.content && a.content.length > 50) {
+            const firstPara = a.content.replace(/^Tiêu đề:.*?\n+/i, '').replace(/^Tóm tắt:.*?\n+/i, '').replace(/^Nội dung chi tiết:.*?\n+/i, '').trim();
+            summary = firstPara.slice(0, 160).replace(/\n/g, ' ') + '...';
+          }
+          return `• 【${a.source || '報道'}】${summary || `「${a.title}」に関する最新の動向が注目を集めています。`}`;
+        }).join('\n')
+        : `• 「${trend.title}」に関する最新情報が各メディアで報じられています。`;
+
+      postContent = `🔥【最新トレンド速報】${topicUpper} 🔥
+
+📈 本日、検索数と関心が急上昇している注目トピックです（${trend.approx_traffic || '多数のアクセス'}）。
+
+📌 主な動向まとめ（主要メディア報道より）：
+${articleSummaries}
+
+💡 考察：主要報道機関が詳細な動向を引き続き取材・報道しています。最新の公式発表や信頼できる情報源をご確認ください。
+
+👉 この話題についてどう思いますか？コメント欄でご意見をお聞かせください！
+👇 記事の元ソースと詳細リンクはコメント欄に掲載しています！
+
+#トレンド #ニュース #${trend.category === 'finance' ? '経済 #ビジネス' : '注目 #最新情報'}`;
+
+      if (!commentContent) {
+        const linksList = exactArticles.length > 0
+          ? exactArticles.map((a, i) => `${i + 1}. [${a.source || '報道'}]: ${a.url}`).join('\n')
+          : sourceUrls.map((url, i) => `${i + 1}. 情報ソース: ${url}`).join('\n');
+        commentContent = `🔗 詳細記事と情報ソースはこちら:\n${linksList}\n\n#情報ソース #公式報道 #ニュースソース`;
+      }
+    } else if (targetLang === 'en') {
+      const articleSummaries = exactArticles.length > 0
+        ? exactArticles.slice(0, 3).map((a) => {
+          let summary = '';
+          if (a.content && a.content.length > 50) {
+            const firstPara = a.content.replace(/^Tiêu đề:.*?\n+/i, '').replace(/^Tóm tắt:.*?\n+/i, '').replace(/^Nội dung chi tiết:.*?\n+/i, '').trim();
+            summary = firstPara.slice(0, 160).replace(/\n/g, ' ') + '...';
+          }
+          return `• From ${a.source || 'media reports'}: ${summary || `Developments regarding "${a.title}" are drawing significant attention.`}`;
+        }).join('\n')
+        : `• Ongoing developments surrounding "${trend.title}" are being covered across major news outlets.`;
+
+      postContent = `🔥 [TRENDING SPOTLIGHT] ${topicUpper} 🔥
+
+📈 This topic is seeing a surge in search interest and market attention today (${trend.approx_traffic || 'high search volume'}).
+
+📌 Key Highlights (Curated from verified media):
+${articleSummaries}
+
+💡 Objective Context: Major news organizations continue to monitor and report on these developments. Readers are encouraged to check reputable sources for verified updates.
+
+👉 What are your thoughts on this? Share your perspective in the comments below!
+👇 Full source links and detailed coverage are pinned in the first comment!
+
+#Trending #BreakingNews #${trend.category === 'finance' ? 'Finance #Markets' : 'News #Updates'}`;
+
+      if (!commentContent) {
+        const linksList = exactArticles.length > 0
+          ? exactArticles.map((a, i) => `${i + 1}. [${a.source || 'Media'}]: ${a.url}`).join('\n')
+          : sourceUrls.map((url, i) => `${i + 1}. Source article: ${url}`).join('\n');
+        commentContent = `🔗 Verified news sources and full articles for reference:\n${linksList}\n\n#Sources #News #VerifiedCoverage`;
+      }
+    } else {
+      const articleSummaries = exactArticles.length > 0
+        ? exactArticles.slice(0, 3).map((a) => {
+          let summary = '';
+          if (a.content && a.content.length > 50) {
+            const firstPara = a.content.replace(/^Tiêu đề:.*?\n+/i, '').replace(/^Tóm tắt:.*?\n+/i, '').replace(/^Nội dung chi tiết:.*?\n+/i, '').trim();
+            summary = firstPara.slice(0, 160).replace(/\n/g, ' ') + '...';
+          }
+          return `• Theo ${a.source || 'báo chí'}: ${summary || `Ghi nhận tình hình xoay quanh "${a.title}" đang thu hút sự chú ý lớn từ dư luận.`}`;
+        }).join('\n')
+        : `• Diễn biến liên quan đến "${trend.title}" đang được các phương tiện truyền thông cập nhật liên tục.`;
+
+      postContent = `🔥 [ĐIỂM TIN XU HƯỚNG] ${topicUpper} 🔥
 
 📈 Xu hướng đang thu hút lượng tìm kiếm và quan tâm lớn hôm nay (${trend.approx_traffic || 'hàng nghìn lượt quan tâm'}).
 
@@ -319,14 +454,15 @@ ${articleSummaries}
 👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!
 
 #TinNong #XuHuong #${trend.category === 'finance' ? 'TaiChinh #KinhDoanh' : 'XaHoi #CapNhat'}`;
-  }
 
-  if (!commentContent) {
-    const linksList = exactArticles.length > 0
-      ? exactArticles.map((a, i) => `${i + 1}. [${a.source || 'Báo chí'}]: ${a.url}`).join('\n')
-      : sourceUrls.map((url, i) => `${i + 1}. Nguồn bài viết: ${url}`).join('\n');
+      if (!commentContent) {
+        const linksList = exactArticles.length > 0
+          ? exactArticles.map((a, i) => `${i + 1}. [${a.source || 'Báo chí'}]: ${a.url}`).join('\n')
+          : sourceUrls.map((url, i) => `${i + 1}. Nguồn bài viết: ${url}`).join('\n');
 
-    commentContent = `🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:\n${linksList}\n\n#NguonTin #BaoChi #ThongTinChinhXac`;
+        commentContent = `🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:\n${linksList}\n\n#NguonTin #BaoChi #ThongTinChinhXac`;
+      }
+    }
   }
 
   // Tự động chuyển đổi các link nguồn sang dạng https://financial-news.ezerway.com/go/?to=[target_url]
@@ -343,6 +479,8 @@ ${articleSummaries}
 
   let resultPost: PostItem;
 
+  const postGeo = trend.geo || 'VN';
+
   if (targetPostId) {
     // CẬP NHẬT TRỰC TIẾP LÊN BẢN GHI CŨ (Giữ nguyên ID, không tạo bản ghi mới)
     db.prepare(`
@@ -350,6 +488,8 @@ ${articleSummaries}
       SET post_content = @post_content,
           comment_content = @comment_content,
           source_urls = @source_urls,
+          geo = @geo,
+          language = @language,
           error_message = NULL,
           status = CASE WHEN status = 'published' THEN 'published' ELSE 'draft' END
       WHERE id = @id
@@ -358,6 +498,8 @@ ${articleSummaries}
       post_content: postContent,
       comment_content: commentContent,
       source_urls: JSON.stringify(sourceUrls),
+      geo: postGeo,
+      language: targetLang,
     });
 
     const updatedRow = db.prepare('SELECT * FROM posts WHERE id = ?').get(targetPostId) as any;
@@ -373,6 +515,8 @@ ${articleSummaries}
       id: postId,
       trend_id: trend.id,
       trend_title: trend.title,
+      geo: postGeo,
+      language: targetLang,
       post_content: postContent,
       comment_content: commentContent,
       source_urls: sourceUrls,
@@ -380,12 +524,14 @@ ${articleSummaries}
     };
 
     db.prepare(`
-      INSERT INTO posts (id, trend_id, trend_title, post_content, comment_content, source_urls, status)
-      VALUES (@id, @trend_id, @trend_title, @post_content, @comment_content, @source_urls, @status)
+      INSERT INTO posts (id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status)
+      VALUES (@id, @trend_id, @trend_title, @geo, @language, @post_content, @comment_content, @source_urls, @status)
     `).run({
       id: resultPost.id,
       trend_id: resultPost.trend_id || null,
       trend_title: resultPost.trend_title,
+      geo: resultPost.geo || 'VN',
+      language: resultPost.language || 'vi',
       post_content: resultPost.post_content,
       comment_content: resultPost.comment_content,
       source_urls: JSON.stringify(resultPost.source_urls),

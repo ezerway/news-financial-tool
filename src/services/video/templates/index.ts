@@ -17,6 +17,105 @@ export { crimsonBreakingTemplate } from './template-crimson-breaking';
 export { emeraldWealthTemplate } from './template-emerald-wealth';
 export { sunsetGradientTemplate } from './template-sunset-gradient';
 
+export interface TemplateStrings {
+  htmlLang: string;
+  introCategoryFallback: string;
+  introTaglineFallback: string;
+  introSpecialTag: string;
+  headlineTag: string;
+  headlineTimestamp: string;
+  headlineCategoryFallback: string;
+  headlineTimeFallback: string;
+  headlineFooterText: string;
+  headlineLatestBadge: string;
+  contentBadge: string;
+  contentSummaryBadge: string;
+  contentTitleFallback: string;
+  contentEmptyFallback: string;
+  tickerRightText: string;
+  outroThanks: string;
+  outroHeadline: string;
+  outroCtaFallback: string;
+  outroSubFallback: string;
+  outroBtn: string;
+}
+
+export const TEMPLATE_STRINGS: Record<string, TemplateStrings> = {
+  vi: {
+    htmlLang: 'vi',
+    introCategoryFallback: 'BẢN TIN KHẨN CẤP',
+    introTaglineFallback: 'Cập nhật những diễn biến kinh tế và chuyển động thị trường chấn động nhất.',
+    introSpecialTag: 'BẢN TIN ĐẶC BIỆT',
+    headlineTag: 'BREAKING',
+    headlineTimestamp: 'THỜI SỰ 24H',
+    headlineCategoryFallback: 'TIN NÓNG',
+    headlineTimeFallback: 'HÔM NAY',
+    headlineFooterText: 'Diễn biến trọng điểm được ghi nhận trong phiên giao dịch hôm nay',
+    headlineLatestBadge: 'DIỄN BIẾN MỚI NHẤT',
+    contentBadge: 'DIỄN BIẾN MỚI',
+    contentSummaryBadge: 'TỔNG HỢP',
+    contentTitleFallback: 'DỮ LIỆU & CHỈ SỐ QUAN TRỌNG',
+    contentEmptyFallback: 'Nội dung đang được cập nhật liên tục từ các cơ quan báo chí chính thống.',
+    tickerRightText: 'Theo dõi để nhận tin tức mới nhất',
+    outroThanks: 'CẢM ƠN BẠN ĐÃ THEO DÕI',
+    outroHeadline: 'Đừng bỏ lỡ chuyển động thị trường & tài chính',
+    outroCtaFallback: 'Đăng ký kênh để không bỏ lỡ tin nóng!',
+    outroSubFallback: 'Cập nhật tin tức tài chính, kinh tế & thị trường mỗi ngày.',
+    outroBtn: 'FOLLOW NGAY',
+  },
+  en: {
+    htmlLang: 'en',
+    introCategoryFallback: 'MARKET BREAKING',
+    introTaglineFallback: 'Latest economic developments and market movements.',
+    introSpecialTag: 'SPECIAL REPORT',
+    headlineTag: 'BREAKING',
+    headlineTimestamp: 'MARKET 24H',
+    headlineCategoryFallback: 'BREAKING NEWS',
+    headlineTimeFallback: 'TODAY',
+    headlineFooterText: 'Key developments recorded during today\'s market session',
+    headlineLatestBadge: 'LATEST DEVELOPMENTS',
+    contentBadge: 'LATEST UPDATES',
+    contentSummaryBadge: 'SUMMARY',
+    contentTitleFallback: 'KEY DATA & HIGHLIGHTS',
+    contentEmptyFallback: 'Content is being updated from official news sources.',
+    tickerRightText: 'Follow for the latest market updates',
+    outroThanks: 'THANKS FOR WATCHING',
+    outroHeadline: 'Stay ahead with daily financial updates',
+    outroCtaFallback: 'Follow for daily market updates',
+    outroSubFallback: 'Market moves & insights daily',
+    outroBtn: 'FOLLOW NOW',
+  },
+  ja: {
+    htmlLang: 'ja',
+    introCategoryFallback: 'マーケット速報',
+    introTaglineFallback: '最新の経済動向と市場トレンドを速報でお届け。',
+    introSpecialTag: '特別速報',
+    headlineTag: '速報',
+    headlineTimestamp: '24時間ニュース',
+    headlineCategoryFallback: '注目ニュース',
+    headlineTimeFallback: '本日',
+    headlineFooterText: '本日の取引セッションで注目された主な動向',
+    headlineLatestBadge: '最新動向',
+    contentBadge: '最新の動向',
+    contentSummaryBadge: 'まとめ',
+    contentTitleFallback: '重要データ・動向',
+    contentEmptyFallback: '公式報道機関からの最新情報を更新中。',
+    tickerRightText: '最新情報を随時お届け',
+    outroThanks: 'ご視聴ありがとうございました',
+    outroHeadline: '市場の最新動向をお見逃しなく',
+    outroCtaFallback: '毎日の最新情報をフォロー',
+    outroSubFallback: '最新の市場トレンドをお届け',
+    outroBtn: '今すぐフォロー',
+  },
+};
+
+export function getTemplateStrings(language?: string): TemplateStrings {
+  const lang = (language || 'vi').toLowerCase();
+  if (lang.startsWith('en')) return TEMPLATE_STRINGS.en;
+  if (lang.startsWith('ja')) return TEMPLATE_STRINGS.ja;
+  return TEMPLATE_STRINGS.vi;
+}
+
 export const TEMPLATES: Record<VideoTemplateId, VideoTemplateDefinition> = {
   modern_dark: modernDarkTemplate,
   bloomberg_terminal: bloombergTerminalTemplate,
@@ -63,7 +162,7 @@ export function removeEllipsisAndCleanText(text: string): string {
  * - Nếu slide không đủ chỗ chứa (vượt quá 120 ký tự tổng hoặc đã có 2 block): TỰ ĐỘNG THÊM SLIDE MỚI!
  *   (Mỗi slide tối đa 2 block ngắn, hoặc 1 block dài để chữ luôn to rõ ràng, không bao giờ bị chật chội).
  */
-export function paginateContentFragments(fragments: string[]): string[][] {
+export function paginateContentFragments(fragments: string[], language?: string): string[][] {
   const cleanedList: string[] = [];
 
   for (const raw of fragments) {
@@ -92,7 +191,8 @@ export function paginateContentFragments(fragments: string[]): string[][] {
   }
 
   if (cleanedList.length === 0) {
-    return [['Nội dung đang được cập nhật liên tục từ các cơ quan báo chí chính thống.']];
+    const t = getTemplateStrings(language);
+    return [[t.contentEmptyFallback]];
   }
 
   const pages: string[][] = [];

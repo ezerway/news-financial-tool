@@ -15,17 +15,27 @@ import { convertCommentLinks } from '@/lib/link-redirect';
 import { cleanOldReelsStorage } from './storage-cleanup';
 import { ReelItem } from '@/types';
 
-export function getReels(status?: string): ReelItem[] {
+export function getReels(status?: string, geo?: string): ReelItem[] {
   let query = 'SELECT * FROM reels';
+  const conditions: string[] = [];
   const params: any[] = [];
 
   if (status && status !== 'all') {
     if (status === 'published') {
-      query += " WHERE (status = 'published' OR tiktok_status = 'published' OR youtube_status = 'published' OR zalo_status = 'published')";
+      conditions.push("(status = 'published' OR tiktok_status = 'published' OR youtube_status = 'published' OR zalo_status = 'published')");
     } else {
-      query += ' WHERE status = ?';
+      conditions.push('status = ?');
       params.push(status);
     }
+  }
+
+  if (geo && geo !== 'all') {
+    conditions.push('geo = ?');
+    params.push(geo);
+  }
+
+  if (conditions.length > 0) {
+    query += ' WHERE ' + conditions.join(' AND ');
   }
 
   query += ' ORDER BY created_at DESC';
@@ -55,6 +65,9 @@ export function createReel(data: {
   comment_content?: string | null;
   scheduled_at?: string | null;
   status?: 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
+  geo?: string | null;
+  language?: string | null;
+  trend_id?: string | null;
 }): ReelItem {
   const id = `reel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const status = data.status || (data.scheduled_at ? 'scheduled' : 'draft');
@@ -63,11 +76,14 @@ export function createReel(data: {
   const commentContent = data.comment_content ? convertCommentLinks(data.comment_content) : null;
   const commentStatus = commentContent ? 'idle' : null;
   const scheduledAt = data.scheduled_at || null;
+  const geo = data.geo || 'VN';
+  const language = data.language || 'vi';
+  const trendId = data.trend_id || null;
 
   db.prepare(`
-    INSERT INTO reels (id, video_path, video_filename, caption, comment_content, comment_status, status, scheduled_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-  `).run(id, data.video_path, videoFilename, caption, commentContent, commentStatus, status, scheduledAt);
+    INSERT INTO reels (id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, status, scheduled_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+  `).run(id, trendId, geo, language, data.video_path, videoFilename, caption, commentContent, commentStatus, status, scheduledAt);
 
   logActivity(
     'INFO',
@@ -277,6 +293,20 @@ export function deleteReel(id: string): boolean {
   }
 
   db.prepare('DELETE FROM reels WHERE id = ?').run(id);
+
+  // Đồng bộ reset trạng thái xu hướng nếu Reel này gắn với một trend_id
+  if (reel.trend_id) {
+    try {
+      db.prepare(`
+        UPDATE trends 
+        SET video_generated = 0, 
+            video_path = NULL, 
+            slide_script_json = NULL 
+        WHERE id = ?
+      `).run(reel.trend_id);
+    } catch {}
+  }
+
   logActivity('INFO', 'DELETE_REEL', `Đã xóa Reel: ${id} (${reel.video_filename || 'video'})`);
   return true;
 }
@@ -341,6 +371,7 @@ export async function publishReelById(
         filePath: reel.video_path,
         content: reel.caption || '',
         comment: reel.comment_content || '',
+        geo: reel.geo || 'VN',
         headless,
       });
 
@@ -674,6 +705,7 @@ export async function publishYouTubeReelById(
       filePath: reel.video_path,
       content: reel.caption || '',
       comment: reel.comment_content || '',
+      geo: reel.geo || 'VN',
       scheduledAt: reel.scheduled_at,
       headless,
     });

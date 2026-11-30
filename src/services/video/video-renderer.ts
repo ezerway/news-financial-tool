@@ -5,7 +5,7 @@ import { exec, execSync } from 'child_process';
 import { promisify } from 'util';
 import { pathToFileURL } from 'url';
 import { chromium } from 'playwright';
-import db, { logActivity, getDefaultVideoTemplate } from '@/lib/db';
+import db, { logActivity, getDefaultVideoTemplate, resolveTargetLanguage } from '@/lib/db';
 import { TrendItem } from '@/types';
 import { convertToRedirectUrl } from '@/lib/link-redirect';
 import { generateVideoSlideScript, VideoSlideScript, cleanForbiddenWords, sanitizeAndFormatScript } from '../video-script-generator';
@@ -188,9 +188,33 @@ export async function renderTrendVideo(
           } catch {}
         }
 
+        let currentReelId = existingReel?.id;
+        if (!currentReelId) {
+          currentReelId = 'reel_' + crypto.randomUUID().substring(0, 8);
+          const trendGeo = trend.geo || 'VN';
+          const targetLang = resolveTargetLanguage(trendGeo);
+          db.prepare(`
+            INSERT INTO reels (
+              id, trend_id, geo, language, video_path, video_filename, caption, comment_content, slide_script_json, status
+            ) VALUES (
+              @id, @trend_id, @geo, @language, @video_path, @video_filename, @caption, @comment_content, @slide_script_json, 'draft'
+            )
+          `).run({
+            id: currentReelId,
+            trend_id: trend.id,
+            geo: trendGeo,
+            language: targetLang,
+            video_path: existing.video_path,
+            video_filename: path.basename(existing.video_path),
+            caption: `${trend.title} #FinancialNews #Shorts`,
+            comment_content: null,
+            slide_script_json: existing.slide_script_json || null,
+          });
+        }
+
         return {
           videoPath: existing.video_path,
-          reelId: existingReel?.id || '',
+          reelId: currentReelId,
           script: savedScript,
           alreadyExisted: true,
         };
@@ -198,10 +222,12 @@ export async function renderTrendVideo(
     }
   }
 
-  logActivity('INFO', 'VIDEO_RENDER', `Bắt đầu quy trình tạo video 9:16 cho xu hướng: "${trend.title}"...`);
+  const targetLang = resolveTargetLanguage(trend.geo || 'VN');
+
+  logActivity('INFO', 'VIDEO_RENDER', `Bắt đầu quy trình tạo video 9:16 cho xu hướng: "${trend.title}" (${trend.geo || 'VN'} -> [${targetLang}])...`);
 
   // 2. Sinh kịch bản Slide (Gemini -> Alternate -> Smart Extractor Fallback) nếu chưa có sẵn từ preview
-  const script = options.script ? sanitizeAndFormatScript(options.script) : (await generateVideoSlideScript(trend));
+  const script = options.script ? sanitizeAndFormatScript(options.script, targetLang) : (await generateVideoSlideScript(trend));
 
   // 3. Tính toán thời lượng video tự động theo số slide (từ 20s đến 60s)
   const duration = options.duration || calculateVideoDuration(script);
@@ -214,7 +240,12 @@ export async function renderTrendVideo(
 
   // 4. Tạo mã HTML5 HyperFrames composition dựa trên template đã chọn hoặc cấu hình
   const selectedTemplate = options.templateId || getDefaultVideoTemplate();
-  const { html: htmlContent, usedTemplateId } = renderVideoTemplate(selectedTemplate, script, { width, height, duration });
+  const { html: htmlContent, usedTemplateId } = renderVideoTemplate(selectedTemplate, script, {
+    width,
+    height,
+    duration,
+    language: targetLang,
+  });
 
   logActivity(
     'INFO',
@@ -418,6 +449,7 @@ export async function renderTrendVideo(
 
   let reelId = existingReel?.id;
   const scriptJson = JSON.stringify(script);
+  const trendGeo = trend.geo || 'VN';
 
   if (existingReel) {
     db.prepare(`
@@ -426,7 +458,9 @@ export async function renderTrendVideo(
           video_filename = @video_filename,
           caption = @caption,
           comment_content = @comment_content,
-          slide_script_json = @slide_script_json
+          slide_script_json = @slide_script_json,
+          geo = @geo,
+          language = @language
       WHERE id = @id
     `).run({
       id: existingReel.id,
@@ -435,18 +469,22 @@ export async function renderTrendVideo(
       caption: caption,
       comment_content: commentContent,
       slide_script_json: scriptJson,
+      geo: trendGeo,
+      language: targetLang,
     });
   } else {
     reelId = 'reel_' + crypto.randomUUID().substring(0, 8);
     db.prepare(`
       INSERT INTO reels (
-        id, trend_id, video_path, video_filename, caption, comment_content, slide_script_json, status
+        id, trend_id, geo, language, video_path, video_filename, caption, comment_content, slide_script_json, status
       ) VALUES (
-        @id, @trend_id, @video_path, @video_filename, @caption, @comment_content, @slide_script_json, 'draft'
+        @id, @trend_id, @geo, @language, @video_path, @video_filename, @caption, @comment_content, @slide_script_json, 'draft'
       )
     `).run({
       id: reelId,
       trend_id: trend.id || null,
+      geo: trendGeo,
+      language: targetLang,
       video_path: relativeVideoPath,
       video_filename: path.basename(finalVideoOutputFile),
       caption: caption,

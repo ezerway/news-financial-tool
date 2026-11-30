@@ -67,10 +67,12 @@ export async function POST(req: NextRequest) {
     const script: VideoSlideScript = body.script || DEMO_SCRIPT;
     const duration = body.duration || calculateVideoDuration(script);
 
+    const language = body.language || 'vi';
     const { html, usedTemplateId } = renderVideoTemplate(templateId, script, {
       width: 720,
       height: 1280,
       duration,
+      language,
     });
 
     return NextResponse.json({

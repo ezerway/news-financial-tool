@@ -1,6 +1,6 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
-import { calculateVideoDuration, paginateContentFragments } from './index';
+import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
 
 export const editorialMagazineTemplate: VideoTemplateDefinition = {
   id: 'editorial_magazine',
@@ -25,6 +25,7 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
   const width = options.width || 720;
   const height = options.height || 1280;
   const duration = options.duration || calculateVideoDuration(script);
+  const t = getTemplateStrings(options.language);
 
   const allFragments: string[] = [];
   for (const cs of script.contentSlides || []) {
@@ -35,7 +36,7 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
     }
   }
 
-  const slidePages = paginateContentFragments(allFragments);
+  const slidePages = paginateContentFragments(allFragments, options.language);
   const numPages = slidePages.length;
 
   const contentScenesHtml = slidePages
@@ -56,7 +57,7 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
         <div id="scene-content-${pageIdx + 1}" class="scene scene-content">
           <div class="content-slide-wrapper">
             <div class="editorial-content-header">
-              <span class="editorial-header-title">${script.contentSlides[0]?.title || 'GÓC NHÌN & DỮ LIỆU TÀI CHÍNH'}</span>
+              <span class="editorial-header-title">${script.contentSlides[0]?.title || t.contentTitleFallback}</span>
               <!-- <span class="editorial-header-badge">INSIGHT</span> -->
             </div>
             <div class="content-blocks-container">
@@ -69,7 +70,7 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
     .join('\n');
 
   return `<!DOCTYPE html>
-<html lang="vi">
+<html lang="${t.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=${width}, height=${height}, initial-scale=1.0">
@@ -492,7 +493,7 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
         <span class="live-dot"></span>
         <span>FINANCIAL NEWS</span>
       </div>
-      <div class="header-category">${script.intro.categoryLabel || 'BẢN TIN THỊ TRƯỜNG'}</div>
+      <div class="header-category">${script.intro.categoryLabel || t.introCategoryFallback}</div>
     </div>
 
     <div class="scenes-wrapper">
@@ -500,7 +501,7 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
         <div class="intro-box">
           <div class="intro-tag">TRENDING</div>
           <h1 class="intro-title">${script.intro.mainTitle || 'Financial News'}</h1>
-          <p class="intro-tagline">${script.intro.tagline || 'Cập nhật chuyển động kinh tế & thị trường'}</p>
+          <p class="intro-tagline">${script.intro.tagline || t.introTaglineFallback}</p>
         </div>
       </div>
 
@@ -510,12 +511,12 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
             <svg viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"/>
             </svg>
-            <span>${script.slide1.category || 'TIÊU ĐIỂM KINH TẾ'}</span>
+            <span>${script.slide1.category || t.headlineCategoryFallback}</span>
           </div>
           <h2 class="headline-title">${script.slide1.headline}</h2>
           <div class="headline-footer">
-            <span>CHUYỂN ĐỘNG TRỌNG TÂM</span>
-            <span>${script.slide1.timestamp || 'Hôm nay'}</span>
+            <span>${t.headlineLatestBadge}</span>
+            <span>${script.slide1.timestamp || t.headlineTimeFallback}</span>
           </div>
         </div>
       </div>
@@ -524,12 +525,12 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
 
       <div id="scene-outro" class="scene">
         <div class="card-outro">
-          <div class="outro-thanks">Cảm ơn bạn đã theo dõi</div>
-          <div class="outro-headline">Đừng bỏ lỡ chuyển động thị trường & tài chính</div>
+          <div class="outro-thanks">${t.outroThanks}</div>
+          <div class="outro-headline">${script.outro.subText || t.outroHeadline}</div>
           
           <div class="outro-cta-btn">
             <span class="cta-pulse-dot"></span>
-            <span class="cta-text">Đăng ký để nhận tin mỗi ngày</span>
+            <span class="cta-text">${script.outro.ctaText || t.outroCtaFallback}</span>
             <svg class="cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14M12 5l7 7-7 7"/>
             </svg>

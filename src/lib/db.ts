@@ -62,6 +62,8 @@ export function initSchema(database: Database.Database) {
         id TEXT PRIMARY KEY,
         trend_id TEXT,
         trend_title TEXT NOT NULL,
+        geo TEXT NOT NULL DEFAULT 'VN',
+        language TEXT NOT NULL DEFAULT 'vi',
         post_content TEXT NOT NULL,
         comment_content TEXT NOT NULL,
         source_urls TEXT,
@@ -96,6 +98,9 @@ export function initSchema(database: Database.Database) {
 
       CREATE TABLE IF NOT EXISTS reels (
         id TEXT PRIMARY KEY,
+        trend_id TEXT,
+        geo TEXT NOT NULL DEFAULT 'VN',
+        language TEXT NOT NULL DEFAULT 'vi',
         video_path TEXT NOT NULL,
         video_filename TEXT,
         caption TEXT,
@@ -117,6 +122,7 @@ export function initSchema(database: Database.Database) {
       );
 
       CREATE INDEX IF NOT EXISTS idx_reels_status_scheduled ON reels(status, scheduled_at);
+      CREATE INDEX IF NOT EXISTS idx_trends_geo ON trends(geo);
     `);
   } catch (err: any) {
     if (!err.message?.includes('already exists')) {
@@ -130,6 +136,42 @@ export function initSchema(database: Database.Database) {
   } catch { }
   try {
     database.exec(`ALTER TABLE posts ADD COLUMN record_video INTEGER DEFAULT 0`);
+  } catch { }
+  try {
+    database.exec(`ALTER TABLE posts ADD COLUMN geo TEXT NOT NULL DEFAULT 'VN'`);
+  } catch { }
+  try {
+    database.exec(`ALTER TABLE posts ADD COLUMN language TEXT NOT NULL DEFAULT 'vi'`);
+  } catch { }
+  try {
+    database.exec(`ALTER TABLE reels ADD COLUMN geo TEXT NOT NULL DEFAULT 'VN'`);
+  } catch { }
+  try {
+    database.exec(`ALTER TABLE reels ADD COLUMN language TEXT NOT NULL DEFAULT 'vi'`);
+  } catch { }
+  try {
+    database.exec(`
+      UPDATE posts 
+      SET geo = (SELECT geo FROM trends WHERE trends.id = posts.trend_id)
+      WHERE posts.trend_id IS NOT NULL 
+        AND (posts.geo IS NULL OR posts.geo = 'VN')
+        AND EXISTS (SELECT 1 FROM trends WHERE trends.id = posts.trend_id AND trends.geo != 'VN')
+    `);
+  } catch { }
+  try {
+    database.exec(`
+      UPDATE reels 
+      SET geo = (SELECT geo FROM trends WHERE trends.id = reels.trend_id)
+      WHERE reels.trend_id IS NOT NULL 
+        AND (reels.geo IS NULL OR reels.geo = 'VN')
+        AND EXISTS (SELECT 1 FROM trends WHERE trends.id = reels.trend_id AND trends.geo != 'VN')
+    `);
+  } catch { }
+  try {
+    database.exec(`CREATE INDEX IF NOT EXISTS idx_posts_geo ON posts(geo)`);
+  } catch { }
+  try {
+    database.exec(`CREATE INDEX IF NOT EXISTS idx_reels_geo ON reels(geo)`);
   } catch { }
   try {
     database.exec(`ALTER TABLE reels ADD COLUMN fb_post_url TEXT`);
@@ -248,6 +290,8 @@ export function initSchema(database: Database.Database) {
       posts_per_cycle: '1',
       redirect_proxy_enabled: 'true',
       video_default_template: 'random',
+      multi_geo_native_lang: 'true',
+      active_geos: JSON.stringify(['VN', 'US', 'SG', 'GB', 'JP']),
       ollama_enabled: 'false',
       ollama_endpoint: 'http://127.0.0.1:11434',
       ollama_model: 'qwen2.5:3b',
@@ -624,6 +668,43 @@ export function parseYouTubeChannelHandle(urlOrHandle: string): string {
   if (clean.startsWith('@')) return clean;
   // If user only typed the name
   return `@${clean.replace(/^https?:\/\//i, '').replace(/^[^\/]+\//, '')}`;
+}
+
+export function isNativeLanguageEnabled(): boolean {
+  try {
+    return getSetting('multi_geo_native_lang', 'true') === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function getActiveGeos(): string[] {
+  try {
+    const raw = getSetting('active_geos', '["VN","US","SG","GB","JP"]');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : ['VN', 'US', 'SG', 'GB', 'JP'];
+  } catch {
+    return ['VN', 'US', 'SG', 'GB', 'JP'];
+  }
+}
+
+export function resolveTargetLanguage(geo = 'VN'): string {
+  if (!isNativeLanguageEnabled()) {
+    return 'vi';
+  }
+  const upperGeo = (geo || 'VN').toUpperCase();
+  switch (upperGeo) {
+    case 'VN':
+      return 'vi';
+    case 'JP':
+      return 'ja';
+    case 'US':
+    case 'GB':
+    case 'SG':
+      return 'en';
+    default:
+      return 'en';
+  }
 }
 
 export default db;

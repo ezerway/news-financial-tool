@@ -28,6 +28,8 @@ export interface PostItem {
   id: string;
   trend_id?: string | null;
   trend_title: string;
+  geo?: string | null;
+  language?: string | null;
   post_content: string;
   comment_content: string;
   source_urls: string[];
@@ -47,6 +49,8 @@ export interface PostItem {
 export interface ReelItem {
   id: string;
   trend_id?: string | null;
+  geo?: string | null;
+  language?: string | null;
   video_path: string;
   video_filename?: string | null;
   caption: string;

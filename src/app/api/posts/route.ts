@@ -9,13 +9,24 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status');
+    const geo = searchParams.get('geo');
 
     let query = 'SELECT * FROM posts';
+    const conditions: string[] = [];
     const params: any[] = [];
 
     if (status && status !== 'all') {
-      query += ' WHERE status = ?';
+      conditions.push('status = ?');
       params.push(status);
+    }
+
+    if (geo && geo !== 'all') {
+      conditions.push('geo = ?');
+      params.push(geo);
+    }
+
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
     }
 
     query += ' ORDER BY created_at DESC';

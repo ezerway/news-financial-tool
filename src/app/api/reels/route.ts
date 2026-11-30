@@ -5,11 +5,12 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || undefined;
+    const geo = searchParams.get('geo') || undefined;
 
     // Trigger scheduled check in background without blocking
     processScheduledReels().catch(() => {});
 
-    const reels = getReels(status);
+    const reels = getReels(status, geo);
     return NextResponse.json({ success: true, reels });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { video_path, video_filename, caption, comment_content, scheduled_at, status } = body;
+    const { video_path, video_filename, caption, comment_content, scheduled_at, status, geo, language, trend_id } = body;
 
     if (!video_path || typeof video_path !== 'string') {
       return NextResponse.json(
@@ -35,6 +36,9 @@ export async function POST(req: NextRequest) {
       comment_content,
       scheduled_at,
       status,
+      geo,
+      language,
+      trend_id,
     });
 
     return NextResponse.json({ success: true, reel });

@@ -1,6 +1,6 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
-import { calculateVideoDuration, paginateContentFragments } from './index';
+import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
 
 export const neonCyberTemplate: VideoTemplateDefinition = {
   id: 'neon_cyber',
@@ -25,6 +25,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
   const width = options.width || 720;
   const height = options.height || 1280;
   const duration = options.duration || calculateVideoDuration(script);
+  const t = getTemplateStrings(options.language);
 
   const allFragments: string[] = [];
   for (const cs of script.contentSlides || []) {
@@ -35,7 +36,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
   }
 
-  const slidePages = paginateContentFragments(allFragments);
+  const slidePages = paginateContentFragments(allFragments, options.language);
   const numPages = slidePages.length;
 
   const contentScenesHtml = slidePages
@@ -56,7 +57,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
         .join('');
 
       return `
-      <!-- SCENE: NỘI DUNG TRANG ${pageIdx + 1} / ${numPages} -->
+      <!-- SCENE: CONTENT PAGE ${pageIdx + 1} / ${numPages} -->
       <div id="scene-content-${pageIdx + 1}" class="scene scene-content">
         <div class="safe-area">
           <div class="content-header">
@@ -73,7 +74,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     .join('');
 
   return `<!DOCTYPE html>
-<html lang="vi">
+<html lang="${t.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=${width}, height=${height}, initial-scale=1.0">
@@ -159,7 +160,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
       z-index: 20;
     }
 
-    /* Header vĩnh cửu */
+    /* Persistent Header */
     .header-bar {
       position: absolute;
       top: 0;
@@ -218,7 +219,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
       letter-spacing: 1.5px;
     }
 
-    /* Footer vĩnh cửu */
+    /* Persistent Footer */
     .footer-bar {
       position: absolute;
       bottom: 0;
@@ -262,7 +263,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
       color: #06B6D4;
     }
 
-    /* SCENE CƠ BẢN */
+    /* BASE SCENE */
     .scene {
       position: absolute;
       inset: 0;
@@ -548,7 +549,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     <div class="ambient-glow-2"></div>
     <div class="scan-line" id="scanLine"></div>
 
-    <!-- HEADER VĨNH CỬU -->
+    <!-- PERSISTENT HEADER -->
     <div class="header-bar">
       <div class="brand-wrap">
         <div class="brand-badge">FINANCIAL NEWS</div>
@@ -556,7 +557,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
       <div class="header-clock" id="timerCode">00:00</div>
     </div>
 
-    <!-- FOOTER VĨNH CỬU -->
+    <!-- PERSISTENT FOOTER -->
     <div class="footer-bar">
       <div class="progress-track">
         <div class="progress-fill" id="progressFill"></div>
@@ -568,9 +569,9 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     <div id="scene-intro" class="scene active">
       <div class="safe-area">
         <div class="intro-box">
-          <div class="intro-tag">${script.intro.categoryLabel || 'BẢN TIN FINTECH'}</div>
+          <div class="intro-tag">${script.intro.categoryLabel || t.introCategoryFallback}</div>
           <div class="intro-title">${script.intro.mainTitle}</div>
-          <div class="intro-desc">${script.intro.tagline}</div>
+          <div class="intro-desc">${script.intro.tagline || t.introTaglineFallback}</div>
         </div>
       </div>
     </div>
@@ -579,9 +580,9 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     <div id="scene-headline" class="scene">
       <div class="safe-area">
         <div class="headline-box">
-          <div class="headline-pill">${script.slide1.category || 'TIÊU ĐIỂM CÔNG NGHỆ'}</div>
+          <div class="headline-pill">${script.slide1.category || t.headlineCategoryFallback}</div>
           <div class="headline-main">${script.slide1.headline}</div>
-          <div class="headline-time">${script.slide1.timestamp || 'Cập nhật trực tiếp'}</div>
+          <div class="headline-time">${script.slide1.timestamp || t.headlineTimeFallback}</div>
         </div>
       </div>
     </div>
@@ -589,13 +590,13 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     <!-- SCENES: CONTENT -->
     ${contentScenesHtml}
 
-    <!-- SCENE CUỐI: OUTRO -->
+    <!-- SCENE: OUTRO -->
     <div id="scene-outro" class="scene">
       <div class="safe-area">
         <div class="outro-card">
-          <div class="outro-thanks">CẢM ƠN BẠN ĐÃ THEO DÕI</div>
+          <div class="outro-thanks">${t.outroThanks}</div>
           <div class="outro-title">${script.intro.mainTitle}</div>
-          <div class="outro-cta-btn">Đăng ký để nhận tin mỗi ngày</div>
+          <div class="outro-cta-btn">${script.outro.ctaText || t.outroCtaFallback}</div>
           <div class="outro-platforms">
             <!-- Facebook -->
             <div class="platform-icon-item" title="Facebook">

@@ -1,6 +1,6 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
-import { calculateVideoDuration, paginateContentFragments } from './index';
+import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
 
 export const emeraldWealthTemplate: VideoTemplateDefinition = {
   id: 'emerald_wealth',
@@ -25,6 +25,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
   const width = options.width || 720;
   const height = options.height || 1280;
   const duration = options.duration || calculateVideoDuration(script);
+  const t = getTemplateStrings(options.language);
 
   const allFragments: string[] = [];
   for (const cs of script.contentSlides || []) {
@@ -35,7 +36,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
     }
   }
 
-  const slidePages = paginateContentFragments(allFragments);
+  const slidePages = paginateContentFragments(allFragments, options.language);
   const numPages = slidePages.length;
 
   const contentScenesHtml = slidePages
@@ -46,7 +47,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
           <div class="content-block page-${pageIdx + 1}-block-${blockIdx + 1}">
             <div class="block-gold-tag">
               <span class="gold-diamond">◆</span>
-              <span class="gold-num">MỤC ${pageIdx * 2 + blockIdx + 1}</span>
+              <span class="gold-num">NO. ${pageIdx * 2 + blockIdx + 1}</span>
             </div>
             <div class="block-body">
               <div class="block-text">${frag}</div>
@@ -57,13 +58,13 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
         .join('');
 
       return `
-      <!-- SCENE: NỘI DUNG TRANG ${pageIdx + 1} / ${numPages} -->
+      <!-- SCENE: CONTENT PAGE ${pageIdx + 1} / ${numPages} -->
       <div id="scene-content-${pageIdx + 1}" class="scene scene-content">
         <div class="safe-area">
           <div class="content-header">
             <span class="wealth-badge">
               <span class="badge-icon">💎</span>
-              DỮ LIỆU ĐẦU TƯ
+              ${t.contentBadge}
             </span>
             <div class="content-header-title">${script.slide1.headline || script.intro.mainTitle}</div>
           </div>
@@ -77,7 +78,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
     .join('');
 
   return `<!DOCTYPE html>
-<html lang="vi">
+<html lang="${t.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=${width}, height=${height}, initial-scale=1.0">
@@ -510,9 +511,9 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
     <!-- Top Wealth Bar -->
     <div class="top-wealth-bar">
       <div class="wealth-brand-badge">
-        <span>👑 ${script.slide1.category || 'TÀI CHÍNH HOÀNG GIA'}</span>
+        <span>👑 ${script.slide1.category || t.headlineCategoryFallback}</span>
       </div>
-      <div class="wealth-time">${script.slide1.timestamp || 'BẢN TIN CAO CẤP'}</div>
+      <div class="wealth-time">${script.slide1.timestamp || t.headlineTimeFallback}</div>
     </div>
 
     <!-- Bottom Wealth Bar -->
@@ -521,7 +522,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
         <span>◆</span>
         <span>WEALTH & PRIVATE BANKING</span>
       </div>
-      <div class="wealth-footer-right">Theo dõi để cập nhật cơ hội đầu tư</div>
+      <div class="wealth-footer-right">${t.tickerRightText}</div>
     </div>
 
     <!-- SCENE 1: INTRO -->
@@ -529,13 +530,13 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
       <div class="safe-area">
         <div class="intro-wrapper">
           <div class="intro-gold-crown">
-            <span>✨ ${script.intro.categoryLabel || 'TIÊU ĐIỂM THỊ TRƯỜNG'}</span>
+            <span>✨ ${script.intro.categoryLabel || t.introCategoryFallback}</span>
           </div>
           <h1 class="intro-headline-text">
             ${script.intro.mainTitle}
           </h1>
           <p class="intro-sub-tagline">
-            ${script.intro.tagline || 'Chiến lược tài chính và góc nhìn thị trường đỉnh cao dành cho nhà đầu tư.'}
+            ${script.intro.tagline || t.introTaglineFallback}
           </p>
         </div>
       </div>
@@ -546,14 +547,14 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
       <div class="safe-area">
         <div class="card-headline">
           <div class="headline-pill-row">
-            <span class="gold-badge-sm">TIÊU ĐIỂM</span>
-            <span class="headline-timestamp">THỊ TRƯỜNG TÀI CHÍNH</span>
+            <span class="gold-badge-sm">${t.headlineTag}</span>
+            <span class="headline-timestamp">${t.headlineTimestamp}</span>
           </div>
           <div class="headline-main-text">
             ${script.slide1.headline}
           </div>
           <div class="headline-source-bar">
-            <span>📈 Dữ liệu và phân tích chuyên sâu được tổng hợp từ các cơ quan uy tín</span>
+            <span>📈 ${t.headlineFooterText}</span>
           </div>
         </div>
       </div>
@@ -568,13 +569,13 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
         <div class="card-outro">
           <div class="outro-wealth-icon">👑</div>
           <div class="outro-cta-heading">
-            ${script.outro.ctaText || 'Đăng ký kênh để đón đầu cơ hội đầu tư!'}
+            ${script.outro.ctaText || t.outroCtaFallback}
           </div>
           <div class="outro-subtext">
-            ${script.outro.subText || 'Cập nhật phân tích tài chính & chuyển động thị trường mỗi ngày.'}
+            ${script.outro.subText || t.outroSubFallback}
           </div>
           <div class="outro-social-pill">
-            <span>THEO DÕI NGAY</span>
+            <span>${t.outroBtn}</span>
           </div>
         </div>
       </div>

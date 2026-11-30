@@ -1,7 +1,7 @@
 import { crawlGoogleTrends, getStoredTrends, findExactNewsSources } from './crawler';
 import { generateSocialPost } from './ai-generator';
 import { executePublishAndComment } from './playwright/fb-automation';
-import db, { getSetting, logActivity, repairInconsistentTrendStatuses, isAutoVideoPublishAfterPostEnabled, cleanOldActivityLogs } from '@/lib/db';
+import db, { getSetting, logActivity, repairInconsistentTrendStatuses, isAutoVideoPublishAfterPostEnabled, cleanOldActivityLogs, getActiveGeos } from '@/lib/db';
 import { TrendItem, NewsArticle } from '@/types';
 import { findDuplicatePost, getExistingPosts } from './dedup';
 import { handleAutoVideoGenerationAndPublishing } from './video/auto-video-publisher';
@@ -10,6 +10,7 @@ import { cleanOldReelsStorage, cleanTempStorage } from './storage-cleanup';
 export interface AutomationCycleOptions {
   forcePublish?: boolean;
   limit?: number;
+  geo?: string;
 }
 
 export async function runAutomationCycle(options?: AutomationCycleOptions) {
@@ -19,16 +20,27 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
   const configuredLimit = parseInt(getSetting('posts_per_cycle', '1'), 10) || 1;
   const targetLimit = Math.max(1, options?.limit ?? configuredLimit);
 
-  logActivity('INFO', 'AUTO', `Bắt đầu chu kỳ tự động hóa (Mục tiêu: tối đa ${targetLimit} bài)...`);
+  const targetGeos = options?.geo ? [options.geo] : getActiveGeos();
+  logActivity('INFO', 'AUTO', `Bắt đầu chu kỳ tự động hóa cho các khu vực: [${targetGeos.join(', ')}] (Mục tiêu: tối đa ${targetLimit} bài)...`);
 
-  const geo = getSetting('target_geo', 'VN');
   const autoMode = getSetting('auto_mode', 'false') === 'true';
   const shouldPublish = typeof options?.forcePublish === 'boolean' ? options.forcePublish : autoMode;
 
   try {
-    // Step 1: Crawl latest Google Trends Business & Finance (category=3)
-    const trends = await crawlGoogleTrends(geo);
-    if (!trends || trends.length === 0) {
+    // Step 1: Crawl latest Google Trends Business & Finance across target regions
+    const trends: TrendItem[] = [];
+    for (const targetGeo of targetGeos) {
+      try {
+        const crawled = await crawlGoogleTrends(targetGeo);
+        if (Array.isArray(crawled)) {
+          trends.push(...crawled);
+        }
+      } catch (cErr: any) {
+        logActivity('WARN', 'AUTO', `Lỗi khi cào trends cho vùng ${targetGeo}: ${cErr.message}`);
+      }
+    }
+
+    if (trends.length === 0) {
       logActivity('WARN', 'AUTO', 'Không tìm thấy xu hướng mới trong chu kỳ này.');
       return { success: false, message: 'No trends found' };
     }
@@ -60,6 +72,16 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
     const isEligible = (t: TrendItem, selectedCandidates: TrendItem[]) => {
       if (!hasSource(t)) return false;
       if (t.status !== 'discovered') return false;
+
+      // Kiểm tra xem xu hướng này đã có bài viết xuất bản trước đó chưa
+      if (t.id) {
+        const existingPostForTrend = db
+          .prepare('SELECT id, status FROM posts WHERE trend_id = ?')
+          .get(t.id) as { id: string; status: string } | undefined;
+        if (existingPostForTrend && existingPostForTrend.status === 'published') {
+          return false;
+        }
+      }
 
       // Check against database posts
       const dup = findDuplicatePost(t, currentExistingPosts);
@@ -139,70 +161,63 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
       const candidate = candidates[i];
       const progressLabel = `[${i + 1}/${candidates.length}]`;
 
-      logActivity('INFO', 'AUTO', `${progressLabel} Đang tạo nội dung AI cho xu hướng: "${candidate.title}"`);
-      const post = await generateSocialPost(candidate);
+      try {
+        logActivity('INFO', 'AUTO', `${progressLabel} Đang tạo nội dung AI cho xu hướng: "${candidate.title}"`);
+        const post = await generateSocialPost(candidate);
 
-      // Keep in-memory existing posts fresh to guard against any subsequent race
-      currentExistingPosts.push(post);
+        // Keep in-memory existing posts fresh to guard against any subsequent race
+        currentExistingPosts.push(post);
 
-      if (shouldPublish) {
-        logActivity('INFO', 'AUTO', `${progressLabel} Đang tự động xuất bản bài viết ${post.id} lên Facebook...`);
-        const pubResult = await executePublishAndComment(post);
-        results.push({
-          success: pubResult.success,
-          trend: candidate,
-          post,
-          publishResult: pubResult,
-        });
+        if (shouldPublish) {
+          logActivity('INFO', 'AUTO', `${progressLabel} Đang tự động xuất bản bài viết ${post.id} lên Facebook...`);
+          const pubResult = await executePublishAndComment(post);
+          results.push({
+            success: pubResult.success,
+            trend: candidate,
+            post,
+            publishResult: pubResult,
+          });
 
-        // Delay between posts to protect Facebook account from spam triggers
-        if (i < candidates.length - 1) {
-          const pauseSec = 25;
-          logActivity(
-            'INFO',
-            'AUTO',
-            `[Chống spam Facebook] Nghỉ ${pauseSec}s trước khi xuất bản bài tiếp theo (${i + 2}/${candidates.length})...`
-          );
-          await new Promise((resolve) => setTimeout(resolve, pauseSec * 1000));
+          // Tự động tạo và đăng Video 9:16 ngay khi bài vừa xuất bản thành công (nếu bật cấu hình)
+          if (pubResult.success && isAutoVideoPublishAfterPostEnabled() && candidate.id) {
+            logActivity(
+              'INFO',
+              'AUTO',
+              `${progressLabel} [Tự động tạo & đăng Video] Bắt đầu xử lý video cho xu hướng vừa xuất bản: "${candidate.title}"...`
+            );
+            try {
+              await handleAutoVideoGenerationAndPublishing(candidate.id);
+            } catch (vErr: any) {
+              logActivity('WARN', 'AUTO', `Lỗi tạo/đăng video cho [${candidate.title}]: ${vErr.message}`);
+            }
+          }
+
+          // Delay between posts to protect Facebook account from spam triggers
+          if (i < candidates.length - 1) {
+            const pauseSec = 25;
+            logActivity(
+              'INFO',
+              'AUTO',
+              `[Chống spam Facebook] Nghỉ ${pauseSec}s trước khi xuất bản bài tiếp theo (${i + 2}/${candidates.length})...`
+            );
+            await new Promise((resolve) => setTimeout(resolve, pauseSec * 1000));
+          }
+        } else {
+          logActivity('SUCCESS', 'AUTO', `${progressLabel} Đã tạo bản thảo bài viết ${post.id} thành công.`);
+          results.push({
+            success: true,
+            trend: candidate,
+            post,
+            message: 'Draft created in Post Studio awaiting approval',
+          });
         }
-      } else {
-        logActivity('SUCCESS', 'AUTO', `${progressLabel} Đã tạo bản thảo bài viết ${post.id} thành công.`);
-        results.push({
-          success: true,
-          trend: candidate,
-          post,
-          message: 'Draft created in Post Studio awaiting approval',
-        });
+      } catch (cErr: any) {
+        logActivity('WARN', 'AUTO', `${progressLabel} Bỏ qua xu hướng "${candidate.title}": ${cErr.message}`);
       }
     }
 
     const successfulCount = results.filter((r) => r.success).length;
     logActivity('SUCCESS', 'AUTO', `Hoàn thành chu kỳ tự động hóa: ${successfulCount}/${candidates.length} bài thành công.`);
-
-    // Tự động tạo và đăng Video 9:16 cho các bài vừa xuất bản thành công (nếu bật cấu hình)
-    if (shouldPublish && isAutoVideoPublishAfterPostEnabled()) {
-      const publishedTrends = results.filter((r) => r.success && r.trend?.id);
-      if (publishedTrends.length > 0) {
-        logActivity(
-          'INFO',
-          'AUTO',
-          `[Tự động tạo & đăng Video] Bắt đầu xử lý video cho ${publishedTrends.length} bài viết vừa xuất bản thành công...`
-        );
-
-        for (let idx = 0; idx < publishedTrends.length; idx++) {
-          const item = publishedTrends[idx];
-          try {
-            await handleAutoVideoGenerationAndPublishing(item.trend.id);
-          } catch (vErr: any) {
-            logActivity('WARN', 'AUTO', `Lỗi tạo/đăng video cho [${item.trend.title}]: ${vErr.message}`);
-          }
-
-          if (idx < publishedTrends.length - 1) {
-            await new Promise((resolve) => setTimeout(resolve, 15000));
-          }
-        }
-      }
-    }
 
     // Tự động kiểm tra và dọn dẹp các generated video & ảnh screenshot cũ (> 1 ngày) và temp (> 2 giờ) sau mỗi chu kỳ
     cleanOldReelsStorage(1).catch(() => {});

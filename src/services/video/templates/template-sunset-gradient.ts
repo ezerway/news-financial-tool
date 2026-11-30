@@ -1,6 +1,6 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
-import { calculateVideoDuration, paginateContentFragments } from './index';
+import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
 
 export const sunsetGradientTemplate: VideoTemplateDefinition = {
   id: 'sunset_gradient',
@@ -25,6 +25,7 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
   const width = options.width || 720;
   const height = options.height || 1280;
   const duration = options.duration || calculateVideoDuration(script);
+  const t = getTemplateStrings(options.language);
 
   const allFragments: string[] = [];
   for (const cs of script.contentSlides || []) {
@@ -35,7 +36,7 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
     }
   }
 
-  const slidePages = paginateContentFragments(allFragments);
+  const slidePages = paginateContentFragments(allFragments, options.language);
   const numPages = slidePages.length;
 
   const contentScenesHtml = slidePages
@@ -56,7 +57,7 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
         .join('');
 
       return `
-      <!-- SCENE: NỘI DUNG TRANG ${pageIdx + 1} / ${numPages} -->
+      <!-- SCENE: CONTENT PAGE ${pageIdx + 1} / ${numPages} -->
       <div id="scene-content-${pageIdx + 1}" class="scene scene-content">
         <div class="safe-area">
           <div class="content-header">
@@ -76,7 +77,7 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
     .join('');
 
   return `<!DOCTYPE html>
-<html lang="vi">
+<html lang="${t.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=${width}, height=${height}, initial-scale=1.0">
@@ -489,15 +490,15 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
     <!-- Top Sunset Bar -->
     <div class="top-sunset-bar">
       <div class="sunset-tag">
-        <span>🔥 ${script.slide1.category || 'XU HƯỚNG MỚI'}</span>
+        <span>🔥 ${script.slide1.category || t.headlineCategoryFallback}</span>
       </div>
-      <div class="sunset-time">${script.slide1.timestamp || 'CẬP NHẬT'}</div>
+      <div class="sunset-time">${script.slide1.timestamp || t.headlineTimeFallback}</div>
     </div>
 
     <!-- Bottom Sunset Bar -->
     <div class="bottom-sunset-bar">
       <div class="sunset-footer-left">SUNSET VIBRANT GENZ</div>
-      <div class="sunset-footer-right">Thả tim & Follow để cập nhật xu hướng</div>
+      <div class="sunset-footer-right">${t.tickerRightText}</div>
     </div>
 
     <!-- SCENE 1: INTRO -->
@@ -505,13 +506,13 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
       <div class="safe-area">
         <div class="intro-wrapper">
           <div class="intro-sunset-badge">
-            <span>✨ ${script.intro.categoryLabel || 'TIN NÓNG MỖI NGÀY'}</span>
+            <span>✨ ${script.intro.categoryLabel || t.introCategoryFallback}</span>
           </div>
           <h1 class="intro-headline-text">
             ${script.intro.mainTitle}
           </h1>
           <p class="intro-sub-tagline">
-            ${script.intro.tagline || 'Khám phá các chuyển động kinh tế & đời sống nổi bật nhất cùng góc nhìn giới trẻ.'}
+            ${script.intro.tagline || t.introTaglineFallback}
           </p>
         </div>
       </div>
@@ -522,14 +523,14 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
       <div class="safe-area">
         <div class="card-headline">
           <div class="headline-pill-row">
-            <span class="sunset-badge-sm">TIÊU ĐIỂM</span>
+            <span class="sunset-badge-sm">${t.headlineTag}</span>
             <span class="headline-timestamp">HOT TRENDING</span>
           </div>
           <div class="headline-main-text">
             ${script.slide1.headline}
           </div>
           <div class="headline-source-bar">
-            <span>🚀 Nội dung đang thu hút lượng quan tâm lớn nhất cộng đồng mạng</span>
+            <span>🚀 ${t.headlineFooterText}</span>
           </div>
         </div>
       </div>
@@ -544,13 +545,13 @@ export function buildSunsetGradientHtml(script: VideoSlideScript, options: Templ
         <div class="card-outro">
           <div class="outro-sunset-icon">🚀</div>
           <div class="outro-cta-heading">
-            ${script.outro.ctaText || 'Nhấn theo dõi để đón đầu xu hướng!'}
+            ${script.outro.ctaText || t.outroCtaFallback}
           </div>
           <div class="outro-subtext">
-            ${script.outro.subText || 'Cảm ơn bạn đã đồng hành cùng kênh.'}
+            ${script.outro.subText || t.outroSubFallback}
           </div>
           <div class="outro-social-pill">
-            <span>FOLLOW NGAY</span>
+            <span>${t.outroBtn}</span>
           </div>
         </div>
       </div>

@@ -97,6 +97,8 @@ export default function SettingsTab({
     fb_page_name: settings.fb_page_name || '',
     fb_target_url: settings.fb_target_url || 'https://www.facebook.com/',
     target_geo: settings.target_geo || 'VN',
+    multi_geo_native_lang: settings.multi_geo_native_lang || 'true',
+    active_geos: settings.active_geos || '["VN","US","SG","GB","JP"]',
     post_tone: settings.post_tone || 'finance_news',
     auto_mode: settings.auto_mode || 'false',
     developer_mode: settings.developer_mode || 'false',
@@ -142,6 +144,8 @@ export default function SettingsTab({
       fb_page_name: settings.fb_page_name ?? prev.fb_page_name,
       fb_target_url: settings.fb_target_url ?? prev.fb_target_url,
       target_geo: settings.target_geo ?? prev.target_geo,
+      multi_geo_native_lang: settings.multi_geo_native_lang ?? prev.multi_geo_native_lang,
+      active_geos: settings.active_geos ?? prev.active_geos,
       post_tone: settings.post_tone ?? prev.post_tone,
       auto_mode: settings.auto_mode ?? prev.auto_mode,
       developer_mode: settings.developer_mode ?? prev.developer_mode,
@@ -2088,6 +2092,87 @@ export default function SettingsTab({
                   <option value="GB">🇬🇧 {lang === 'vi' ? 'Vương quốc Anh (GB)' : 'United Kingdom (GB)'}</option>
                   <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản (JP)' : 'Japan (JP)'}</option>
                 </select>
+              </div>
+            </div>
+
+            {/* Multi-region Language Mode */}
+            <div className="p-3 rounded-lg bg-[var(--app-bg-input)] border border-[var(--app-border)] space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-inherit">
+                    {lang === 'vi' ? 'Đa ngôn ngữ bản địa theo khu vực (Multi-Region Native Language)' : 'Multi-Region Native Language'}
+                  </span>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'vi'
+                      ? 'BẬT: Viết tiếng Anh cho US, GB, SG; tiếng Nhật cho JP; tiếng Việt cho VN. TẮT: Tất cả bài viết và video dùng tiếng Việt.'
+                      : 'ON: Write English for US/GB/SG, Japanese for JP, Vietnamese for VN. OFF: All generated in Vietnamese.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      multi_geo_native_lang: form.multi_geo_native_lang === 'true' ? 'false' : 'true',
+                    })
+                  }
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                    form.multi_geo_native_lang === 'true' ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out mt-0.75 ml-0.75 ${
+                      form.multi_geo_native_lang === 'true' ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Active Geos for Auto Runner */}
+              <div className="pt-2 border-t border-[var(--app-border)]">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1.5">
+                  {lang === 'vi' ? 'Các khu vực cào tự động theo chu kỳ (Auto Crawl Regions):' : 'Auto Crawl Regions:'}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'VN', label: '🇻🇳 VN' },
+                    { id: 'US', label: '🇺🇸 US' },
+                    { id: 'SG', label: '🇸🇬 SG' },
+                    { id: 'GB', label: '🇬🇧 GB' },
+                    { id: 'JP', label: '🇯🇵 JP' },
+                  ].map((g) => {
+                    let currentList: string[] = [];
+                    try {
+                      currentList = JSON.parse(form.active_geos || '[]');
+                    } catch {
+                      currentList = ['VN', 'US', 'SG', 'GB', 'JP'];
+                    }
+                    const isChecked = currentList.includes(g.id);
+
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => {
+                          const nextList = isChecked
+                            ? currentList.filter((x) => x !== g.id)
+                            : [...currentList, g.id];
+                          setForm({
+                            ...form,
+                            active_geos: JSON.stringify(nextList.length > 0 ? nextList : [g.id]),
+                          });
+                        }}
+                        className={`text-xs px-2.5 py-1 rounded-md font-semibold border transition-all ${
+                          isChecked
+                            ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700'
+                            : 'bg-transparent text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                        }`}
+                      >
+                        {g.label} {isChecked ? '✓' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

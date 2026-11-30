@@ -1,6 +1,6 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
-import { calculateVideoDuration, paginateContentFragments } from './index';
+import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
 
 export const crimsonBreakingTemplate: VideoTemplateDefinition = {
   id: 'crimson_breaking',
@@ -25,6 +25,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
   const width = options.width || 720;
   const height = options.height || 1280;
   const duration = options.duration || calculateVideoDuration(script);
+  const t = getTemplateStrings(options.language);
 
   const allFragments: string[] = [];
   for (const cs of script.contentSlides || []) {
@@ -35,7 +36,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
     }
   }
 
-  const slidePages = paginateContentFragments(allFragments);
+  const slidePages = paginateContentFragments(allFragments, options.language);
   const numPages = slidePages.length;
 
   const contentScenesHtml = slidePages
@@ -57,13 +58,13 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
         .join('');
 
       return `
-      <!-- SCENE: NỘI DUNG TRANG ${pageIdx + 1} / ${numPages} -->
+      <!-- SCENE: CONTENT PAGE ${pageIdx + 1} / ${numPages} -->
       <div id="scene-content-${pageIdx + 1}" class="scene scene-content">
         <div class="safe-area">
           <div class="content-header">
             <span class="breaking-pulse-badge">
               <span class="pulse-circle"></span>
-              DIỄN BIẾN MỚI
+              ${t.contentBadge}
             </span>
             <div class="content-header-title">${script.slide1.headline || script.intro.mainTitle}</div>
           </div>
@@ -77,7 +78,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
     .join('');
 
   return `<!DOCTYPE html>
-<html lang="vi">
+<html lang="${t.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=${width}, height=${height}, initial-scale=1.0">
@@ -514,15 +515,15 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
     <div class="top-breaking-bar">
       <div class="breaking-tag">
         <span class="pulse-dot"></span>
-        <span>${script.slide1.category || 'TIN NÓNG'}</span>
+        <span>${script.slide1.category || t.headlineCategoryFallback}</span>
       </div>
-      <div class="live-time">${script.slide1.timestamp || 'CẬP NHẬT MỚI NHẤT'}</div>
+      <div class="live-time">${script.slide1.timestamp || t.headlineTimeFallback}</div>
     </div>
 
     <!-- Bottom Ticker Bar -->
     <div class="bottom-ticker-bar">
       <div class="ticker-left">FINANCIAL NEWS ALERT</div>
-      <div class="ticker-right">Theo dõi để nhận tin tức mới nhất</div>
+      <div class="ticker-right">${t.tickerRightText}</div>
     </div>
 
     <!-- SCENE 1: INTRO -->
@@ -530,13 +531,13 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
       <div class="safe-area">
         <div class="intro-wrapper">
           <div class="intro-badge-top">
-            <span>🔥 ${script.intro.categoryLabel || 'BẢN TIN KHẨN CẤP'}</span>
+            <span>🔥 ${script.intro.categoryLabel || t.introCategoryFallback}</span>
           </div>
           <h1 class="intro-headline-text">
             ${script.intro.mainTitle}
           </h1>
           <p class="intro-sub-tagline">
-            ${script.intro.tagline || 'Cập nhật những diễn biến kinh tế và chuyển động thị trường chấn động nhất.'}
+            ${script.intro.tagline || t.introTaglineFallback}
           </p>
         </div>
       </div>
@@ -547,14 +548,14 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
       <div class="safe-area">
         <div class="card-headline">
           <div class="headline-pill-row">
-            <span class="breaking-tag-sm">BREAKING</span>
-            <span class="headline-timestamp">THỜI SỰ 24H</span>
+            <span class="breaking-tag-sm">${t.headlineTag}</span>
+            <span class="headline-timestamp">${t.headlineTimestamp}</span>
           </div>
           <div class="headline-main-text">
             ${script.slide1.headline}
           </div>
           <div class="headline-source-bar">
-            <span>⚡ Diễn biến trọng điểm được ghi nhận trong phiên giao dịch hôm nay</span>
+            <span>⚡ ${t.headlineFooterText}</span>
           </div>
         </div>
       </div>
@@ -569,13 +570,13 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
         <div class="card-outro">
           <div class="outro-alert-icon">🔔</div>
           <div class="outro-cta-heading">
-            ${script.outro.ctaText || 'Đăng ký kênh để không bỏ lỡ tin nóng!'}
+            ${script.outro.ctaText || t.outroCtaFallback}
           </div>
           <div class="outro-subtext">
-            ${script.outro.subText || 'Cập nhật tin tức tài chính, kinh tế & thị trường mỗi ngày.'}
+            ${script.outro.subText || t.outroSubFallback}
           </div>
           <div class="outro-social-pill">
-            <span>FOLLOW NGAY</span>
+            <span>${t.outroBtn}</span>
           </div>
         </div>
       </div>

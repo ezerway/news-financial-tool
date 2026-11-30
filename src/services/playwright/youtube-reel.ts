@@ -232,6 +232,7 @@ export async function uploadYouTubeShortVideo(options: {
   filePath: string;
   content: string;
   comment?: string;
+  geo?: string;
   scheduledAt?: string | null;
   headless?: boolean;
 }): Promise<PostYouTubeResult> {
@@ -467,6 +468,16 @@ export async function uploadYouTubeShortVideo(options: {
     await notForKidsRadio.scrollIntoViewIfNeeded().catch(() => { });
     await notForKidsRadio.click({ timeout: 10000 });
     await page.waitForTimeout(1000);
+
+    // 7.5 aria-label="Show advanced settings"
+    const showMore = page.locator(
+      '[aria-label="Show advanced settings"]'
+    ).first();
+
+    await showMore.scrollIntoViewIfNeeded().catch(() => { });
+    await showMore.click({ timeout: 10000 });
+    await page.waitForTimeout(1000);
+
 
     // 8. Bấm Tiếp (Next) qua các bước Video elements -> Checks -> Visibility
     notify('Chuyển qua các bước kiểm tra (Next)...');
