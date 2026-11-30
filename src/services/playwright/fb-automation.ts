@@ -221,24 +221,7 @@ async function handleAccountChooserOrLogin(
 export function resolveTargetUrl(): { targetType: string; targetUrl: string; pageName: string } {
   const targetType = getSetting('fb_target_type', 'page');
   const pageName = getSetting('fb_page_name', '').trim() || 'Financial News';
-  const pageUrlSetting = getSetting('fb_page_url', '').trim();
-  const targetUrlSetting = getSetting('fb_target_url', '').trim();
-
-  const isGenericRoot = (u: string) => !u || /^https?:\/\/(www\.)?facebook\.com\/?$/i.test(u);
-
-  let targetUrl = 'https://www.facebook.com/';
-  if (targetType === 'page') {
-    if (!isGenericRoot(pageUrlSetting)) {
-      targetUrl = pageUrlSetting;
-    } else if (!isGenericRoot(targetUrlSetting)) {
-      targetUrl = targetUrlSetting;
-    } else {
-      targetUrl = pageUrlSetting || targetUrlSetting || 'https://www.facebook.com/';
-    }
-  } else {
-    targetUrl = !isGenericRoot(targetUrlSetting) ? targetUrlSetting : (!isGenericRoot(pageUrlSetting) ? pageUrlSetting : 'https://www.facebook.com/');
-  }
-
+  const targetUrl = 'https://business.facebook.com/latest/composer';
   return { targetType, targetUrl, pageName };
 }
 
@@ -261,17 +244,6 @@ export async function executePublishAndComment(
 
   const { targetType, targetUrl, pageName } = resolveTargetUrl();
 
-  if (targetType === 'page') {
-    const isGenericRoot = /^https?:\/\/(www\.)?facebook\.com\/?$/i.test(targetUrl);
-    if (!targetUrl || isGenericRoot) {
-      const errorMsg =
-        'Bạn đã chọn chế độ "Đăng lên Fanpage" nhưng chưa cấu hình "Đường dẫn Fanpage" hợp lệ trong tab Cài đặt.';
-      db.prepare(`UPDATE posts SET status = 'failed', error_message = ? WHERE id = ?`).run(errorMsg, post.id);
-      logActivity('ERROR', 'PUBLISH', errorMsg);
-      return { success: false, postId: post.id, error: errorMsg };
-    }
-  }
-
   // DEDUPLICATION GUARD: Check if post or topic was already published (bypass if force is true)
   if (!force) {
     const dupCheck = checkDuplicatePublish(post);
@@ -285,7 +257,7 @@ export async function executePublishAndComment(
   logActivity(
     'INFO',
     'PUBLISH',
-    `Starting publish process for post ${post.id}: "${post.trend_title}" (Target: ${targetType === 'page' ? 'Fanpage (' + targetUrl + ')' : 'Trang cá nhân'})`
+    `Starting publish process for post ${post.id}: "${post.trend_title}" (Target: Meta Business Suite Composer)`
   );
 
   // Update status to publishing
@@ -337,249 +309,134 @@ export async function executePublishAndComment(
     // Only abort actual video streaming files (avoids proxying hundreds of normal requests through DevTools Protocol)
     await page.route(/\.(mp4|webm|avi|mov)($|\?)/i, (route: any) => route.abort().catch(() => { }));
 
-    logActivity('INFO', 'PUBLISH', `Đang điều hướng đến trang đích Facebook: ${targetUrl}`);
-    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    const composerUrl = 'https://business.facebook.com/latest/composer';
+    logActivity('INFO', 'PUBLISH', `[Bước 1] Đang điều hướng đến Meta Business Suite Composer: ${composerUrl}`);
+    await page.goto(composerUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(3000);
 
     // Bypass Account Chooser / Continue splash screen if present
-    await handleAccountChooserOrLogin(page, context, targetUrl);
+    await handleAccountChooserOrLogin(page, context, composerUrl);
     await handleProfileSwitcherModal(page, pageName);
 
-    // BƯỚC 0: Vào trang đích (mặc định https://www.facebook.com/pages/?category=your_pages&ref=bookmarks)
-    // (Đã điều hướng ở trên tới targetUrl)
-
-    // BƯỚC 1: Tìm và click vào trigger tạo bài viết ("Create post" / "Tạo bài viết")
-    logActivity('INFO', 'PUBLISH', '[Bước 1] Tìm và click vào thẻ "Create post"...');
-    const createPostSelectors = [
-      'a[aria-label="Create post"]',
-      'a[aria-label*="Create post" i]',
-      'a[aria-label*="Tạo bài viết" i]',
-      'div[role="button"][aria-label*="Create post" i]',
-      'div[role="button"][aria-label*="Tạo bài viết" i]',
-      'div[role="button"]:has-text("Create post")',
-      'div[role="button"]:has-text("Tạo bài viết")',
-      'div[role="button"]:has-text("What\'s on your mind")',
-      'div[role="button"]:has-text("Bạn đang nghĩ gì")',
-    ];
-
-    let postTrigger = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      for (const sel of createPostSelectors) {
-        const loc = page.locator(sel).first();
-        if ((await loc.count()) > 0 && (await loc.isVisible({ timeout: 1500 }).catch(() => false))) {
-          postTrigger = loc;
-          break;
-        }
+    // BƯỚC 1: Điền nội dung vào selector [contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."]
+    // Nhớ thêm 1 hashtag là ID trong DB
+    logActivity('INFO', 'PUBLISH', '[Bước 1] Chờ ô nhập nội dung bài viết...');
+    const editorSelector = '[contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."]';
+    let editor = page.locator(editorSelector).first();
+    const isEditorFound = await editor.isVisible({ timeout: 15000 }).catch(() => false);
+    if (!isEditorFound) {
+      const fallbackEditor = page.locator('[contenteditable="true"][role="textbox"], [contenteditable="true"]').first();
+      if (await fallbackEditor.isVisible({ timeout: 10000 }).catch(() => false)) {
+        editor = fallbackEditor;
       }
-      if (postTrigger) break;
-      await handleProfileSwitcherModal(page, pageName);
-      await page.evaluate(() => window.scrollBy(0, 300));
-      await page.waitForTimeout(1500);
     }
+    await editor.waitFor({ state: 'visible', timeout: 35000 });
 
-    if (!postTrigger) {
-      throw new Error(
-        `Không tìm thấy nút tạo bài viết "Create post" trên ${targetType === 'page' ? 'Fanpage (' + targetUrl + ')' : 'Facebook'
-        }. Hãy vào tab Cài đặt -> bấm "Mở trình duyệt" để chuyển đổi sang tư cách Fanpage trước.`
-      );
-    }
+    const hashtag = `#${post.id}`;
+    const cleanContent = replaceDateWildcards(post.post_content).trim();
+    const fullPostContent = cleanContent ? `${cleanContent}\n\n${hashtag}` : hashtag;
 
-    logActivity('INFO', 'PUBLISH', 'Clicking post creation trigger ("Create post")...');
-    await postTrigger.click();
-    await page.waitForTimeout(4000);
-
-    // BƯỚC 2: Modal tạo bài viết mở ra, tìm div có contenteditable="true" để nhập nội dung
-    logActivity('INFO', 'PUBLISH', '[Bước 2] Modal tạo bài viết mở ra, tìm div có contenteditable="true" để nhập nội dung...');
-    const textboxSelectors = [
-      'div[role="dialog"] div[contenteditable="true"][role="textbox"]',
-      'div[role="dialog"] div[contenteditable="true"]',
-      'div[role="dialog"] div[role="textbox"]',
-      'div[contenteditable="true"][role="textbox"]',
-      'div[contenteditable="true"]',
-    ];
-
-    let textbox = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      for (const sel of textboxSelectors) {
-        const el = page.locator(sel).first();
-        if ((await el.count()) > 0 && (await el.isVisible({ timeout: 2000 }).catch(() => false))) {
-          textbox = el;
-          break;
-        }
-      }
-      if (textbox) break;
-      await page.waitForTimeout(1500);
-    }
-
-    if (!textbox) {
-      throw new Error('Không tìm thấy ô nhập nội dung (div contenteditable="true") trong modal.');
-    }
-
-    logActivity('INFO', 'PUBLISH', 'Đang điền nội dung bài viết...');
-    await textbox.click();
-    await page.waitForTimeout(500);
-
-    // Điền nội dung bằng insertText tương thích Lexical editor của Facebook
-    await page.keyboard.insertText(post.post_content);
+    logActivity('INFO', 'PUBLISH', `Đang điền nội dung bài viết kèm hashtag ${hashtag}...`);
+    await editor.click();
+    await page.waitForTimeout(600);
+    await page.keyboard.insertText(fullPostContent);
     await page.waitForTimeout(1500);
 
-    // Kiểm tra và dismiss [aria-label="Mentions suggestions"] nếu xuất hiện
-    logActivity('INFO', 'PUBLISH', 'Kiểm tra popup [aria-label="Mentions suggestions"]...');
+    // Đóng gợi ý mention nếu có
     const mentionsSuggestions = page.locator('[aria-label="Mentions suggestions"]');
-    try {
-      const isMentionsVisible = await mentionsSuggestions
-        .first()
-        .isVisible({ timeout: 1500 })
-        .catch(() => false);
-
-      if (isMentionsVisible) {
-        logActivity('INFO', 'PUBLISH', 'Phát hiện [aria-label="Mentions suggestions"], đang đóng popup gợi ý...');
-        const suggestionCount = await mentionsSuggestions.first().locator('ul li').count();
-
-        if (suggestionCount > 1) {
-          await mentionsSuggestions.first().locator('ul li div').nth(1).click().catch(() => { });
-        } else {
-          await mentionsSuggestions.first().locator('ul li div').first().click().catch(() => { });
-        }
-        await page.waitForTimeout(500);
-        await mentionsSuggestions.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => { });
-        logActivity('INFO', 'PUBLISH', 'Đã đóng popup Mentions suggestions thành công.');
-      }
-    } catch {
-      // Bỏ qua nếu không có popup
+    if (await mentionsSuggestions.first().isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.waitForTimeout(500);
     }
+
+    // BƯỚC 2: Click vào input[type="radio"][value="false"]
+    logActivity('INFO', 'PUBLISH', '[Bước 2] Click vào input[type="radio"][value="false"]...');
+    const radio = page.locator('input[type="radio"][value="false"]').first();
+    await radio.waitFor({ state: 'attached', timeout: 15000 });
+    await radio.scrollIntoViewIfNeeded().catch(() => {});
+    await radio.click({ force: true });
+    await page.waitForTimeout(1000);
+
+    // BƯỚC 3: Chờ input có placeholder="Search locations" xuất hiện, thì nhập target country vào, xong chờ 2 giây, ấn enter
+    logActivity('INFO', 'PUBLISH', '[Bước 3] Chờ input placeholder="Search locations"...');
+    const locationInput = page.locator('input[placeholder="Search locations"]').first();
+    await locationInput.waitFor({ state: 'visible', timeout: 20000 });
+    await locationInput.click();
+    await page.waitForTimeout(500);
+
+    const mapCountries: Record<string, string> = {
+      VN: 'Vietnam',
+      US: 'United States',
+      GB: 'United Kingdom',
+      SG: 'Singapore',
+      JP: 'Japan',
+    };
+    const targetCountry = (post.geo && mapCountries[post.geo.toUpperCase()]) || post.geo || 'Vietnam';
+    logActivity('INFO', 'PUBLISH', `Đang nhập target country "${targetCountry}"...`);
+    await page.keyboard.type(targetCountry, { delay: 40 });
+    logActivity('INFO', 'PUBLISH', 'Chờ 2 giây...');
+    await page.waitForTimeout(2000);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1500);
+
+    // BƯỚC 4: Click [role="button"]:has-text("Save")
+    logActivity('INFO', 'PUBLISH', '[Bước 4] Click [role="button"]:has-text("Save")...');
+    const saveBtn = page.locator('[role="button"]:has-text("Save")').first();
+    await saveBtn.waitFor({ state: 'visible', timeout: 15000 });
+    await saveBtn.click();
     await page.waitForTimeout(2000);
 
-    // BƯỚC 3: Ấn Next (nếu có trong wizard tạo bài của Fanpage), sau đó ấn Post
-    logActivity('INFO', 'PUBLISH', '[Bước 3] Kiểm tra nút Next và nút Post để xuất bản bài viết...');
+    // BƯỚC 5: Click [role="button"]:has-text("Publish")
+    logActivity('INFO', 'PUBLISH', '[Bước 5] Click [role="button"]:has-text("Publish")...');
+    const publishBtn = page.locator('[role="button"]:has-text("Publish")').first();
+    await publishBtn.waitFor({ state: 'visible', timeout: 20000 });
+    await publishBtn.click();
 
-    // 3a. Tìm nút Next (nếu có trong wizard tạo bài của Fanpage)
-    const nextBtnSelectors = [
-      'div[role="dialog"] div[role="button"][aria-label="Next"]',
-      'div[role="dialog"] div[role="button"][aria-label="Tiếp"]',
-      'div[role="dialog"] div[role="button"]:has-text("Next")',
-      'div[role="dialog"] div[role="button"]:has-text("Tiếp")',
-      'div[role="button"][aria-label="Next"]',
-      'div[role="button"][aria-label="Tiếp"]',
-    ];
-
-    let nextBtn = null;
-    for (const sel of nextBtnSelectors) {
-      const el = page.locator(sel).first();
-      if ((await el.count()) > 0 && (await el.isVisible({ timeout: 1500 }).catch(() => false))) {
-        nextBtn = el;
-        break;
-      }
-    }
-
-    if (nextBtn) {
-      logActivity('INFO', 'PUBLISH', 'Phát hiện bước chuyển tiếp, đang bấm nút "Next" / "Tiếp"...');
-      await nextBtn.click().catch(() => nextBtn.click({ force: true }));
-      await page.waitForTimeout(3000);
-    }
-
-    // 3b. Tìm nút Post với cơ chế chờ linh hoạt và kiểm tra disabled
-    const postBtnSelectors = [
-      'div[role="dialog"] div[role="button"][aria-label="Post"]',
-      'div[role="dialog"] div[role="button"][aria-label="Đăng"]',
-      'div[role="dialog"] div[role="button"]:has-text("Post")',
-      'div[role="dialog"] div[role="button"]:has-text("Đăng")',
-      'div[role="button"][aria-label="Post"]',
-      'div[role="button"][aria-label="Đăng"]',
-    ];
-
-    let submitBtn = null;
-    const postWaitStart = Date.now();
-    while (Date.now() - postWaitStart < 15000) {
-      for (const sel of postBtnSelectors) {
-        const candidates = page.locator(sel);
-        const count = await candidates.count();
-        for (let i = 0; i < count; i++) {
-          const el = candidates.nth(i);
-          const isVis = await el.isVisible().catch(() => false);
-          if (isVis) {
-            const ariaDisabled = await el.getAttribute('aria-disabled').catch(() => null);
-            if (ariaDisabled !== 'true') {
-              submitBtn = el;
-              break;
-            }
-          }
-        }
-        if (submitBtn) break;
-      }
-      if (submitBtn) break;
-      await page.waitForTimeout(1000);
-    }
-
-    if (submitBtn) {
-      logActivity('INFO', 'PUBLISH', `Kích hoạt nút Đăng (Post) lên ${targetType === 'page' ? 'Fanpage' : 'Facebook'}...`);
-      await submitBtn.click().catch(() => submitBtn.click({ force: true }));
-      await page.waitForTimeout(4000);
-    } else {
-      throw new Error('Không tìm thấy nút Đăng (Post) hợp lệ trên giao diện Facebook.');
-    }
-
-    // Giám sát tiến trình đăng bài
-    logActivity('INFO', 'PUBLISH', 'Đang giám sát tiến trình xuất bản và tự động xử lý popup...');
-    await dismissBlockingPagePopups(page);
+    // BƯỚC 6: Chờ 5s nếu có [role="button"]:has-text("Maybe later"), thì click vào nó
+    logActivity('INFO', 'PUBLISH', '[Bước 6] Chờ 5 giây kiểm tra nút "Maybe later"...');
     await page.waitForTimeout(5000);
-
-    // BƯỚC 4: Sau khi post thành công, vào Content Library tìm bài đã post
-    logActivity('INFO', 'PUBLISH', '[Bước 4] Điều hướng đến Content Library để tìm bài viết vừa post...');
-    let exactPostUrl = targetUrl;
-    let postInsightsUrl = '';
-
-    try {
-      await page.goto('https://www.facebook.com/professional_dashboard/content/content_library/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await page.waitForTimeout(3000);
-
-      await handleAccountChooserOrLogin(page, context);
-      await handleProfileSwitcherModal(page, pageName);
-      await dismissBlockingPagePopups(page);
-
-      // Đợi hàng bài viết mới nhất xuất hiện (hàng 1 sau header)
-      let postRow = page.locator('[role="row"]').nth(1);
-      let postLink = postRow.locator('a[href*="content_id"]').first();
-
-      if (!(await postLink.isVisible({ timeout: 5000 }).catch(() => false))) {
-        postLink = page.locator('div[role="grid"] [role="row"] a[href*="content_id"], a[href*="/content/insights/?content_id="]').first();
-      }
-
-      if (await postLink.isVisible({ timeout: 5000 }).catch(() => false)) {
-        const linkHref = await postLink.getAttribute('href');
-        if (linkHref) {
-          postInsightsUrl = linkHref.startsWith('http') ? linkHref : `https://www.facebook.com${linkHref}`;
-          logActivity('INFO', 'PUBLISH', `Đang mở trang chi tiết bài viết: ${postInsightsUrl}`);
-          await page.goto(postInsightsUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-          await page.waitForTimeout(3000);
-
-          // Trích xuất link công khai bằng nút "Actions for this post" -> "Copy link"
-          const actionsBtn = page.locator('[aria-label*="Actions for this post" i], [aria-label*="Hành động cho bài viết" i]').first();
-          if (await actionsBtn.isVisible({ timeout: 4000 }).catch(() => false)) {
-            await actionsBtn.click();
-            await page.waitForTimeout(1000);
-
-            const copyLinkItem = page.locator('[role="menuitem"]:has-text("Copy link"), [role="menuitem"]:has-text("Sao chép liên kết")').first();
-            if (await copyLinkItem.isVisible({ timeout: 3000 }).catch(() => false)) {
-              await copyLinkItem.click();
-              await page.waitForTimeout(500);
-
-              const copiedUrl = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-              if (copiedUrl && copiedUrl.includes('facebook.com')) {
-                exactPostUrl = copiedUrl;
-                logActivity('SUCCESS', 'PUBLISH', `Đã lấy link Facebook bài viết công khai thành công: ${exactPostUrl}`);
-              }
-            }
-          }
-
-          if (exactPostUrl === targetUrl && postInsightsUrl) {
-            exactPostUrl = postInsightsUrl;
-          }
-        }
-      }
-    } catch (feedNavErr: any) {
-      logActivity('WARN', 'PUBLISH', `Lỗi khi lấy thông tin bài viết từ Content Library: ${feedNavErr.message}`);
+    const maybeLaterBtn = page.locator('[role="button"]:has-text("Maybe later")').first();
+    if (await maybeLaterBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      logActivity('INFO', 'PUBLISH', 'Phát hiện nút "Maybe later", đang click...');
+      await maybeLaterBtn.click().catch(() => {});
+      await page.waitForTimeout(2000);
     }
+
+    // BƯỚC 7: Vào https://business.facebook.com/latest/posts/published_posts/
+    // gõ ID vào thanh search có placeholder="Search by ID or caption", chờ 2s,
+    // sau đó lấy value của attribute aria-label của element [aria-label*="Select item with id"],
+    // post id chính là value đó split(" ").at(-1)
+    logActivity('INFO', 'PUBLISH', '[Bước 7] Điều hướng đến https://business.facebook.com/latest/posts/published_posts/ để lấy Facebook Post ID...');
+    const publishedPostsUrl = 'https://business.facebook.com/latest/posts/published_posts/';
+    await page.goto(publishedPostsUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(3000);
+
+    const searchInput = page.locator('input[placeholder="Search by ID or caption"]').first();
+    await searchInput.waitFor({ state: 'visible', timeout: 30000 });
+    await searchInput.click();
+    await page.waitForTimeout(500);
+
+    logActivity('INFO', 'PUBLISH', `Nhập ID "${post.id}" vào ô tìm kiếm...`);
+    await searchInput.fill(post.id);
+    logActivity('INFO', 'PUBLISH', 'Chờ 2 giây...');
+    await page.waitForTimeout(2000);
+
+    const itemCheckbox = page.locator('[aria-label*="Select item with id"]').first();
+    await itemCheckbox.waitFor({ state: 'visible', timeout: 25000 });
+    const ariaLabelVal = await itemCheckbox.getAttribute('aria-label');
+    logActivity('INFO', 'PUBLISH', `Lấy được attribute aria-label: "${ariaLabelVal}"`);
+
+    let realFbPostId = '';
+    if (ariaLabelVal) {
+      realFbPostId = ariaLabelVal.trim().split(' ').at(-1) || '';
+    }
+
+    if (!realFbPostId) {
+      throw new Error(`Không trích xuất được Facebook Post ID từ attribute aria-label: "${ariaLabelVal}"`);
+    }
+
+    const exactPostUrl = `https://www.facebook.com/${realFbPostId}`;
+    logActivity('SUCCESS', 'PUBLISH', `Trích xuất Facebook Post ID thành công: ${realFbPostId} | Link: ${exactPostUrl}`);
 
     // BƯỚC 5: Tự động bình luận bài viết (thực hiện ngay trên trang insights bài viết hoặc link công khai)
     let commentSuccess = false;
@@ -595,9 +452,9 @@ export async function executePublishAndComment(
       } else {
         logActivity('INFO', 'COMMENT', `Bắt đầu gửi ${comments.length} bình luận cho bài viết ${post.id}...`);
 
-        // Đảm bảo đang ở trang có thể bình luận (ưu tiên postInsightsUrl)
-        if (!page.url().includes('content/insights') && postInsightsUrl) {
-          await page.goto(postInsightsUrl, { waitUntil: 'domcontentloaded', timeout: 35000 }).catch(() => { });
+        // Điều hướng trực tiếp đến bài viết công khai để bình luận
+        if (exactPostUrl) {
+          await page.goto(exactPostUrl, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => { });
           await page.waitForTimeout(2500);
         }
 
@@ -732,16 +589,16 @@ export async function executePublishAndComment(
       } catch { }
     }
 
-    // Update database with exact post URL and video_path (lưu video_path nếu developer mode bật)
+    // Update database with exact post URL, fb_post_id and video_path
     db.prepare(`
       UPDATE posts 
-      SET status = 'published', published_at = CURRENT_TIMESTAMP, screenshot_path = ?, video_path = ?, fb_post_url = ?, error_message = NULL
+      SET status = 'published', published_at = CURRENT_TIMESTAMP, screenshot_path = ?, video_path = ?, fb_post_url = ?, fb_post_id = ?, error_message = NULL
       WHERE id = ?
-    `).run(screenshotFileName, savedVideoFileName || null, exactPostUrl, post.id);
+    `).run(screenshotFileName, savedVideoFileName || null, exactPostUrl, realFbPostId || null, post.id);
 
     markTrendAsPublished({ trend_id: post.trend_id, trend_title: post.trend_title });
 
-    logActivity('SUCCESS', 'PUBLISH', `Post ${post.id} successfully published to ${targetType === 'page' ? 'Fanpage' : 'Facebook'}!`);
+    logActivity('SUCCESS', 'PUBLISH', `Post ${post.id} successfully published to Facebook (${exactPostUrl})!`);
 
     // Gửi push notification khi post thành công
     await sendServerPushNotification({
@@ -749,7 +606,7 @@ export async function executePublishAndComment(
       status: 'success',
       title: post.trend_title,
       url: exactPostUrl,
-      details: targetType === 'page' ? `Đã đăng lên Fanpage (${pageName || targetUrl})` : 'Đã đăng lên Trang cá nhân',
+      details: `Đã đăng lên Facebook (${exactPostUrl})`,
     }).catch(() => { });
 
     return {

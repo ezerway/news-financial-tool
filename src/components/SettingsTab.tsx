@@ -626,7 +626,7 @@ export default function SettingsTab({
     await onSaveSettings({
       ...form,
       fb_target_type: 'page',
-      fb_target_url: form.fb_page_url || form.fb_target_url || 'https://www.facebook.com/',
+      fb_target_url: 'https://business.facebook.com/latest/composer',
     });
     setIsSaving(false);
     setIsSaved(true);
@@ -637,7 +637,7 @@ export default function SettingsTab({
     setIsOpeningBrowser(true);
     setBrowserMsg(null);
     try {
-      const target = form.fb_page_url?.trim() || undefined;
+      const target = 'https://business.facebook.com/latest/composer';
       const res = await fetch('/api/fb-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -652,7 +652,7 @@ export default function SettingsTab({
         onConnectFb(target);
       }
     } catch {
-      onConnectFb(form.fb_page_url?.trim() || undefined);
+      onConnectFb('https://business.facebook.com/latest/composer');
     } finally {
       setIsOpeningBrowser(false);
     }
@@ -816,26 +816,6 @@ export default function SettingsTab({
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-inherit mb-1 flex items-center justify-between">
-                  <span>{lang === 'vi' ? 'Đường dẫn Fanpage URL *' : 'Fanpage URL *'}</span>
-                  <span className="text-[10px] text-blue-500 font-semibold">{lang === 'vi' ? 'Bắt buộc' : 'Required'}</span>
-                </label>
-                <input
-                  type="text"
-                  value={form.fb_page_url}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setForm({ ...form, fb_page_url: val, fb_target_url: val });
-                  }}
-                  placeholder="https://www.facebook.com/ten-fanpage-cua-ban"
-                  className="w-full h-9 px-3 app-input rounded-lg text-xs font-mono placeholder-slate-400 focus:outline-hidden focus:border-indigo-500"
-                />
-                <p className="text-[10px] text-slate-400 mt-1">
-                  💡 {lang === 'vi' ? 'Dán link Fanpage bạn làm quản trị viên (Ví dụ: https://www.facebook.com/tintuc247)' : 'Paste your Fanpage link where you are admin'}
-                </p>
-              </div>
-
               {/* Auto Post Facebook Reel toggle */}
               <div className="flex items-center justify-between p-3 rounded-xl app-tag">
                 <div className="space-y-0.5">
@@ -870,7 +850,7 @@ export default function SettingsTab({
                   <span>
                     {isOpeningBrowser
                       ? (lang === 'vi' ? 'Đang mở trình duyệt...' : 'Opening browser...')
-                      : (lang === 'vi' ? 'Mở trình duyệt Fanpage' : 'Open Fanpage Browser')}
+                      : (lang === 'vi' ? 'Mở trình duyệt Facebook' : 'Open Facebook Browser')}
                   </span>
                 </button>
 

@@ -187,8 +187,8 @@ export const translations = {
     no_logs_desc: 'Các hoạt động cào tin, viết bài AI và tự động đăng sẽ được ghi nhận tại đây.',
 
     // Settings Tab
-    settings_target_title: 'Cấu hình Fanpage Facebook',
-    settings_target_desc: 'Nhập đường dẫn Fanpage và mở trình duyệt để lưu phiên đăng nhập tự động xuất bản bài viết.',
+    settings_target_title: 'Cấu hình Facebook',
+    settings_target_desc: 'Mở trình duyệt để lưu phiên đăng nhập Facebook / Meta Business Suite tự động xuất bản bài viết.',
     target_page_btn: 'Đăng lên Fanpage (Facebook Page)',
     target_page_desc: 'Tự động đăng bài và bình luận link nguồn dưới tư cách Trang / Fanpage bạn làm quản trị viên. Tối ưu thương hiệu & bảo vệ tài khoản cá nhân.',
     target_profile_btn: 'Đăng lên Trang cá nhân (Timeline)',
@@ -479,8 +479,8 @@ export const translations = {
     no_logs_desc: 'Crawling, AI generation, and publishing events will appear here.',
 
     // Settings Tab
-    settings_target_title: 'Facebook Fanpage Configuration',
-    settings_target_desc: 'Configure Fanpage URL and open browser to manage login session for automated publishing.',
+    settings_target_title: 'Facebook Configuration',
+    settings_target_desc: 'Open browser to manage Facebook / Meta Business Suite login session for automated publishing.',
     target_page_btn: 'Post to Fanpage (Facebook Page)',
     target_page_desc: 'Automatically publish posts and comments as Page Admin. Enhances brand authority & protects personal account.',
     target_profile_btn: 'Post to Personal Profile (Timeline)',

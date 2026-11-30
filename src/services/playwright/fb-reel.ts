@@ -36,8 +36,8 @@ export interface PostReelResult {
   debugVideoPath?: string;
 }
 
-const FB_CONTENT_LIBRARY_URL =
-  'https://www.facebook.com/professional_dashboard/content/content_library/';
+const FB_REELS_COMPOSER_URL = 'https://business.facebook.com/latest/reels_composer';
+const FB_PUBLISHED_POSTS_URL = 'https://business.facebook.com/latest/posts/published_posts/';
 
 const VIDEOS_DIR = path.join(process.cwd(), 'storage', 'videos');
 const SCREENSHOTS_DIR = path.join(process.cwd(), 'storage', 'screenshots');
@@ -50,11 +50,20 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
 }
 
 /**
- * Automate Facebook Reel posting:
- * 1. Open https://www.facebook.com/professional_dashboard/content/content_library/
- * 2. Click [aria-label="Create"]
- * 3. Click [role="menuitem"] with text "Reel"
- * 4. Use page.waitForEvent('filechooser') to put the file into the file chooser.
+ * Automate Facebook Reel posting qua Meta Business Suite Reels Composer:
+ * 1. Mở https://business.facebook.com/latest/reels_composer
+ * 2. Click [role="button"]:has-text("Add Video") để mở file uploader
+ * 3. Điền nội dung vào [contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."] kèm hashtag ID trong DB
+ * 4. Chờ [role="button"]:has-text("Next") và click
+ * 5. Chờ element li[tabindex="-1"] xuất hiện, click random 1 element li[tabindex="-1"] để thêm nhạc
+ * 6. Click near left / start edge của div has-text("Original audio volume") để tắt âm gốc
+ * 7. Click [role="button"]:has-text("Next")
+ * 8. Click vào input[type="radio"][value="false"]
+ * 9. Chờ input có placeholder="Search locations" xuất hiện, nhập target country, chờ 2s, ấn Enter
+ * 10. Click [role="button"]:has-text("Save")
+ * 11. Click [role="button"]:has-text("Share")
+ * 12. Chờ 5s nếu có [role="button"]:has-text("Done") thì click
+ * 13. Vào https://business.facebook.com/latest/posts/published_posts/ tìm ID tại ô Search by ID or caption, lấy reel ID từ [aria-label*="Select item with id"]
  */
 export async function uploadFacebookReel(
   options: PostReelOptions
@@ -165,9 +174,11 @@ export async function uploadFacebookReel(
     page = context.pages().length > 0 ? context.pages()[0] : await context.newPage();
     video = page.video();
 
-    // Step 2: Open Professional Dashboard Content Library URL
-    notify(`Đang mở: ${FB_CONTENT_LIBRARY_URL}`);
-    await page.goto(FB_CONTENT_LIBRARY_URL, {
+    const dbId = options.reelId || `reel_${Date.now()}`;
+
+    // Step 2: Open Reels Composer URL (https://business.facebook.com/latest/reels_composer)
+    notify(`Đang mở: ${FB_REELS_COMPOSER_URL}`);
+    await page.goto(FB_REELS_COMPOSER_URL, {
       waitUntil: 'domcontentloaded',
       timeout: 60000,
     });
@@ -176,514 +187,266 @@ export async function uploadFacebookReel(
     // Check if redirected to login
     if (page.url().includes('login') || page.url().includes('checkpoint')) {
       notify('Facebook yêu cầu đăng nhập. Vui lòng đăng nhập tài khoản trên cửa sổ trình duyệt...', 'WARN');
-      // Give user time if not headless
       if (!headless) {
         await page.waitForURL((url) => !url.toString().includes('login'), { timeout: 120000 }).catch(() => { });
         await page.waitForTimeout(3000);
       }
     }
 
-    // Step 3: Click [aria-label="Create"]
-    notify('Đang tìm nút [aria-label="Create"]...');
-    const createSelector = '[aria-label="Create"]';
-    let createBtn = page.locator(createSelector).first();
+    await dismissBlockingPagePopups(page);
 
-    const isCreateVisible = await createBtn.isVisible({ timeout: 5000 }).catch(() => false);
-    if (!isCreateVisible) {
-      // Fallback selector if Facebook language is Vietnamese or aria-label differs
-      const fallbackBtn = page
-        .locator('#prodash-create-button, [aria-label="Create" i], [aria-label="Tạo" i], div[role="button"]:has-text("Create"), div[role="button"]:has-text("Tạo")')
-        .first();
-      if ((await fallbackBtn.count()) > 0) {
-        notify('Tìm thấy nút Tạo qua selector bổ trợ.');
-        createBtn = fallbackBtn;
-      }
-    }
+    // Step 3: click [role="button"]:has-text("Add Video") để mở file uploader
+    notify('Đang tìm nút [role="button"]:has-text("Add Video") để mở file uploader...');
+    const addVideoBtn = page.locator(
+      '[role="button"]:has-text("Add Video"), [role="button"]:has-text("Add video"), [role="button"]:has-text("Thêm video")'
+    ).first();
+    await addVideoBtn.waitFor({ state: 'visible', timeout: 35000 });
 
-    await createBtn.waitFor({ state: 'visible', timeout: 30000 });
-    notify('Đã tìm thấy nút Create. Đang click...');
-    await createBtn.click();
-    await page.waitForTimeout(1500);
-
-    // Step 4: Click [role="menuitem"] có text là "Reel"
-    notify('Đang tìm menuitem [role="menuitem"] có text là "Reel"...');
-    let targetMenuItem = page.locator('[role="menuitem"]:has-text("Reel")').first();
-
-    try {
-      await targetMenuItem.waitFor({ state: 'visible', timeout: 15000 });
-    } catch {
-      notify('Chưa thấy [role="menuitem"]:has-text("Reel"), thử tìm theo regex hoặc tiếng Việt...', 'WARN');
-      const fallbackItem = page
-        .locator('[role="menuitem"]')
-        .filter({ hasText: /reel|thước phim/i })
-        .first();
-      if ((await fallbackItem.count()) > 0) {
-        targetMenuItem = fallbackItem;
-      }
-      await targetMenuItem.waitFor({ state: 'visible', timeout: 10000 });
-    }
-
-    notify('Đã tìm thấy menuitem Reel.');
-
-    // Step 5: Sử dụng page.waitForEvent('filechooser') để put file
-    notify('Đang thiết lập lắng nghe sự kiện page.waitForEvent("filechooser")...');
+    notify(`Kích hoạt file chooser để nạp video: ${resolvedPath}...`);
     const fileChooserPromise = page.waitForEvent('filechooser', { timeout: 30000 });
-
-    notify('Đang click [role="menuitem"] có text là "Reel"...');
-    await targetMenuItem.scrollIntoViewIfNeeded().catch(() => { });
-    await targetMenuItem.click();
-
-    notify('Đang đợi sự kiện filechooser để put file...');
+    await addVideoBtn.click();
     let fileChooser;
     try {
       fileChooser = await fileChooserPromise;
-    } catch (err: any) {
-      notify(`Chưa bắt được filechooser trực tiếp sau khi click menuitem (${err.message}). Đang kiểm tra dialog tải video...`, 'WARN');
-      const uploadTrigger = page
-        .locator('div[role="dialog"] div[role="button"]:has-text("video"), div[role="dialog"] button:has-text("video"), div[role="dialog"] [aria-label*="video" i], input[type="file"]')
-        .first();
-      if ((await uploadTrigger.count()) > 0) {
-        const retryFileChooser = page.waitForEvent('filechooser', { timeout: 15000 });
-        await uploadTrigger.click({ force: true }).catch(() => { });
-        fileChooser = await retryFileChooser.catch(() => null);
+      await fileChooser.setFiles(resolvedPath);
+      notify('Đã nạp file video thành công qua file chooser!', 'SUCCESS');
+    } catch (fcErr: any) {
+      notify(`Không bắt được sự kiện filechooser (${fcErr.message}), thử nạp trực tiếp qua input[type="file"]...`, 'WARN');
+      const fileInput = page.locator('input[type="file"]').first();
+      if ((await fileInput.count()) > 0) {
+        await fileInput.setInputFiles(resolvedPath).catch(() => {});
       }
     }
-
-    if (!fileChooser) {
-      throw new Error('Không bắt được sự kiện filechooser từ Facebook để put file.');
-    }
-
-    notify(`Đã bắt được filechooser! Đang put file: ${resolvedPath}...`);
-    await fileChooser.setFiles(resolvedPath);
-    notify('Đã put file thành công qua filechooser!', 'SUCCESS');
     await page.waitForTimeout(3000);
 
-    // Kiểm tra và đảm bảo video đã được nạp vào form Create Reel
-    const ensureVideoLoaded = async (activePage: Page) => {
-      const fileInput = activePage.locator('input[type="file"]').first();
-      if ((await fileInput.count()) > 0) {
-        notify('Nạp file bổ sung vào input[type="file"] của form...');
-        await fileInput.setInputFiles(resolvedPath).catch(() => { });
-        await activePage.waitForTimeout(2000);
-      }
-
-      const addVideoPrompt = activePage
-        .locator('div:has-text("Add video"), div:has-text("Thêm video")')
-        .filter({ hasText: /drag and drop|kéo và thả/i })
-        .first();
-
-      if (await addVideoPrompt.isVisible({ timeout: 3000 }).catch(() => false)) {
-        notify('Phát hiện ô "Add video" vẫn hiển thị, kích hoạt filechooser trực tiếp từ nút...');
-        try {
-          const fcPromise = activePage.waitForEvent('filechooser', { timeout: 10000 });
-          await addVideoPrompt.click({ force: true });
-          const fc = await fcPromise.catch(() => null);
-          if (fc) {
-            await fc.setFiles(resolvedPath);
-            notify('Đã setFiles thành công qua nút Add video!', 'SUCCESS');
-          }
-        } catch (e: any) {
-          notify(`Lỗi khi click ô Add video: ${e.message}`, 'WARN');
-        }
-        await activePage.waitForTimeout(3000);
-      }
-    };
-    if (page) {
-      await ensureVideoLoaded(page);
-    }
-
-    try {
-      // Select country
-      if (options.geo && options.geo !== 'VN') {
-        const mapCountries: any = {
-          'US': 'United States',
-          'GB': 'United Kingdom',
-          'SG': 'Singapore',
-          'JP': 'Japan',
-        };
-
-
-        const locationBtn = page.locator(
-          `[role="button"]:has-text("Location")`
-        ).first();
-
-        await locationBtn.scrollIntoViewIfNeeded().catch(() => { });
-        await locationBtn.click({ timeout: 10000 });
-        await page.waitForTimeout(1000);
-
-        //aria-label="Where are you?"
-        const countryInput = page.locator(
-          `input[aria-label="Where are you?"]`
-        ).first();
-
-        await countryInput.scrollIntoViewIfNeeded().catch(() => { });
-        await countryInput.click({ timeout: 10000 });
-        await page.waitForTimeout(1000);
-
-        const targetCountry = mapCountries[options.geo] ?? 'Vietnam';
-
-        //insertText
-        await page.keyboard.type(targetCountry, { delay: 25 });
-
-        const languageSelection = page.locator(
-          `[role="presentation"] li:has-text("${targetCountry}")`
-        ).first();
-
-        await languageSelection.scrollIntoViewIfNeeded().catch(() => { });
-        await languageSelection.click({ timeout: 10000 });
-        await page.waitForTimeout(1000);
-      }
-    } catch (err: any) {
-      const errorMsg = err.message || String(err);
-      notify(`Lỗi chọn country FB Reel: ${errorMsg}`, 'ERROR');
-    }
-
-    // Bước 6: Nhập content vào '[aria-label="Posts"] [contenteditable="true"]'
-    notify('Đang chờ khung nhập nội dung bài viết [aria-label="Posts"] [contenteditable="true"]...');
-    const editor = page.locator('[aria-label="Posts"] [contenteditable="true"]').first();
+    // Step 4: điền nội dung vào selector [contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."], nhớ thêm 1 hashtag là ID trong DB
+    notify('Đang tìm ô nhập nội dung [contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."]...');
+    const editor = page.locator(
+      '[contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."], [contenteditable="true"][aria-label*="dialogue box" i], [contenteditable="true"]'
+    ).first();
     await editor.waitFor({ state: 'visible', timeout: 45000 });
 
     const finalContent = replaceDateWildcards(content);
-    if (finalContent && finalContent.trim()) {
-      notify(`Đang điền nội dung bài viết (${finalContent.length} ký tự, đã xử lý wildcard %%DATE%%)...`);
-      await editor.click();
-      await page.waitForTimeout(500);
-      await page.keyboard.insertText(finalContent);
-      await page.waitForTimeout(1000);
-      notify('Đã điền nội dung bài viết thành công!');
+    const hashtag = `#${dbId}`;
+    let postText = finalContent ? finalContent.trim() : '';
+    if (!postText.includes(hashtag)) {
+      postText = postText ? `${postText}\n\n${hashtag}` : hashtag;
     }
 
-    // Bước 6b: Kiểm tra và dismiss [aria-label="Mentions suggestions"] nếu xuất hiện
-    notify('Kiểm tra popup [aria-label="Mentions suggestions"]...');
-    const mentionsSuggestions = page.locator('[aria-label="Mentions suggestions"]');
-    try {
-      const isMentionsVisible = await mentionsSuggestions
-        .first()
-        .isVisible({ timeout: 1500 })
-        .catch(() => false);
-
-      if (isMentionsVisible) {
-        notify('Phát hiện [aria-label="Mentions suggestions"], đang đóng popup gợi ý...');
-        // Nhấn phím Escape để đóng popup suggestions mà không mất text đã nhập
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(600);
-
-        // Nếu vẫn còn hiển thị, thử nhấn Escape lần nữa
-        if (await mentionsSuggestions.first().isVisible({ timeout: 500 }).catch(() => false)) {
-          await page.keyboard.press('Escape');
-          await page.waitForTimeout(500);
-        }
-
-        await mentionsSuggestions.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => { });
-        notify('Đã đóng popup Mentions suggestions thành công.');
-      }
-    } catch {
-      // Bỏ qua nếu không có popup
-    }
+    notify(`Đang nhập nội dung bài viết vào editor (kèm hashtag ID: ${hashtag})...`);
+    await editor.click();
+    await page.waitForTimeout(500);
+    await page.keyboard.insertText(postText);
+    await page.waitForTimeout(1000);
+    // Đóng gợi ý mentions/hashtags nếu xuất hiện
+    await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(500);
 
-    // Bước 7: Click vào thẻ có text là "Audio"
-    notify('Đang tìm và click vào thẻ có text "Audio"...');
-    let audioTab = page
-      .locator(
-        'div[role="tab"]:has-text("Audio"), div[role="button"]:has-text("Audio"), button:has-text("Audio")'
-      )
-      .first();
+    // Step 5: chờ [role="button"]:has-text("Next") có aria-disabled="true" thì click
+    notify('Đang chờ nút [role="button"]:has-text("Next")...');
+    const nextBtn1 = page.locator('[role="button"]:has-text("Next"), [role="button"]:has-text("Tiếp")').first();
+    await nextBtn1.waitFor({ state: 'visible', timeout: 45000 });
 
-    if ((await audioTab.count()) === 0 || !(await audioTab.isVisible().catch(() => false))) {
-      audioTab = page.locator(':text-is("Audio"), [aria-label="Audio"], div:has-text("Audio")').filter({ hasText: /^Audio$/i }).first();
-    }
-
-    await audioTab.waitFor({ state: 'visible', timeout: 25000 });
-    await audioTab.scrollIntoViewIfNeeded().catch(() => { });
-
-    // Chờ cho video xử lý xong và Audio tab được enable
-    try {
-      const handle = await audioTab.elementHandle();
-      if (handle) {
-        await page.waitForFunction(
-          (el) => el && el.getAttribute('aria-disabled') !== 'true' && !el.hasAttribute('disabled'),
-          handle,
-          { timeout: 35000 }
-        );
-      }
-    } catch {
-      notify('Audio tab vẫn aria-disabled hoặc timeout, tiếp tục click với force...');
-    }
-
-    await audioTab.click({ force: true });
-    notify('Đã click vào thẻ Audio.');
+    notify('Thực hiện click nút Next bước 1...');
+    await nextBtn1.click().catch(() => nextBtn1.click({ force: true }));
     await page.waitForTimeout(2000);
 
-    // Bước 8: Chọn nhạc trong Music Library nếu có
-    try {
-      notify('Đang tìm danh sách bài hát [aria-label="Music Library Song List"][role="list"]...');
-      const musicList = page.locator('[aria-label="Music Library Song List"][role="list"]');
-      await musicList.waitFor({ state: 'visible', timeout: 10000 });
+    // Kiểm tra xem đã chuyển sang bước chọn nhạc (xuất hiện li[tabindex="-1"]) chưa
+    const musicIndicator = page.locator('li[tabindex="-1"]').first();
+    let hasReachedMusic = await musicIndicator.isVisible({ timeout: 4000 }).catch(() => false);
 
-      const songItems = page.locator('[aria-label="Music Library Song List"][role="list"] [role="listitem"]');
-      await songItems.first().waitFor({ state: 'visible', timeout: 10000 });
-      const songCount = await songItems.count();
-      notify(`Tìm thấy ${songCount} bài hát trong Music Library Song List.`);
-
-      if (songCount > 0) {
-        const randomIndex = Math.floor(Math.random() * songCount);
-        const targetSong = songItems.nth(randomIndex);
-        notify(`Đang chọn bài hát số ${randomIndex + 1}...`);
-        await targetSong.scrollIntoViewIfNeeded().catch(() => { });
-        await targetSong.click();
-        await page.waitForTimeout(2000);
+    if (!hasReachedMusic) {
+      notify('Video đang tải lên hoặc xử lý, chờ trạng thái nút Next hoàn tất...');
+      try {
+        await page.waitForFunction(
+          (el) => el && el.getAttribute('aria-disabled') !== 'true' && !el.hasAttribute('disabled'),
+          await nextBtn1.elementHandle(),
+          { timeout: 90000 }
+        );
+      } catch {
+        notify('Hết thời gian chờ trạng thái Next, click force để tiếp tục...');
       }
-    } catch (musicErr: any) {
-      notify(`Bỏ qua chọn nhạc thư viện (${musicErr.message}), tiếp tục quy trình đăng Reel...`, 'WARN');
+      await nextBtn1.click({ force: true }).catch(() => {});
+      await page.waitForTimeout(2500);
     }
 
-    // Helper tắt âm thanh gốc cho Reel Facebook:
-    // Click vào [aria-label="Change volume"] sau đó click 20 lần vào [aria-label="Decrease volume"]
-    const muteOriginalAudioIfPresent = async (stageDescription: string): Promise<boolean> => {
-      if (!page) return false;
-      const activePage = page;
+    // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element li[tabindex="-1"] để thêm nhạc
+    notify('Đang chờ element li[tabindex="-1"] xuất hiện để chọn nhạc...');
+    const musicListItems = page.locator('li[tabindex="-1"]');
+    await musicListItems.first().waitFor({ state: 'visible', timeout: 40000 });
+    await page.waitForTimeout(1000);
 
-      try {
-        notify(`Kiểm tra nút [aria-label="Change volume"] (${stageDescription})...`);
-
-        // Ưu tiên tìm Change volume trong vùng Original audio / Âm thanh gốc nếu có, hoặc lấy phần tử đầu tiên
-        let changeVolBtn = activePage.locator('div:has-text("Original audio"), div:has-text("Âm thanh gốc")')
-          .locator('[aria-label="Change volume"]')
-          .first();
-
-        if ((await changeVolBtn.count()) === 0 || !(await changeVolBtn.isVisible().catch(() => false))) {
-          changeVolBtn = activePage.locator('[aria-label="Change volume"]').first();
-        }
-
-        const isChangeVolVisible = await changeVolBtn.isVisible({ timeout: 4000 }).catch(() => false);
-        if (!isChangeVolVisible) {
-          return false;
-        }
-
-        notify('Tìm thấy [aria-label="Change volume"]. Đang click để mở thanh âm lượng...');
-        await changeVolBtn.scrollIntoViewIfNeeded().catch(() => { });
-        await changeVolBtn.click();
-        await activePage.waitForTimeout(600);
-
-        // Tìm nút Decrease volume
-        const decreaseVolBtn = activePage.locator('[aria-label="Decrease volume"]').first();
-        const isDecreaseVisible = await decreaseVolBtn.isVisible({ timeout: 5000 }).catch(() => false);
-
-        if (!isDecreaseVisible) {
-          notify('Không tìm thấy nút [aria-label="Decrease volume"] sau khi click Change volume.', 'WARN');
-          return false;
-        }
-
-        notify('Bắt đầu click 20 lần vào [aria-label="Decrease volume"] để tắt âm gốc...');
-        for (let i = 1; i <= 20; i++) {
-          await decreaseVolBtn.click().catch(() => { });
-          await activePage.waitForTimeout(80);
-        }
-        notify('Đã click 20 lần vào [aria-label="Decrease volume"] (đã tắt âm gốc hoàn toàn)!', 'SUCCESS');
-        await activePage.waitForTimeout(500);
-        return true;
-      } catch (err: any) {
-        notify(`Lỗi khi tắt âm gốc (${stageDescription}): ${err.message}`, 'WARN');
-        return false;
-      }
-    };
-
-    // Thử tắt âm gốc ngay sau khi chọn bài hát
-    let isOriginalMuted = await muteOriginalAudioIfPresent('sau khi chọn bài hát');
-
-    // Bước 9: Sau đó click '[aria-label="Done"][role="button"]' nếu có
-    notify('Đang kiểm tra nút [aria-label="Done"][role="button"]...');
-    const doneBtn = page.locator('[aria-label="Done"][role="button"]').first();
-    if (await doneBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await doneBtn.click();
-      notify('Đã click nút Done.');
+    const musicCount = await musicListItems.count();
+    notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
+    if (musicCount > 0) {
+      const randomIndex = Math.floor(Math.random() * musicCount);
+      const chosenMusic = musicListItems.nth(randomIndex);
+      await chosenMusic.scrollIntoViewIfNeeded().catch(() => {});
+      await chosenMusic.click({ force: true });
+      notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (li[tabindex="-1"]).`, 'SUCCESS');
       await page.waitForTimeout(2000);
     }
 
-    // Nếu trước khi bấm Done chưa tắt được âm gốc thì thử lại sau khi bấm Done
-    if (!isOriginalMuted) {
-      await muteOriginalAudioIfPresent('sau khi click Done');
+    // Step 7: Click near the left / start edge của div has-text("Original audio volume"), để tắt âm gốc
+    notify('Đang tìm div has-text("Original audio volume") để tắt âm gốc...');
+    const origAudioDiv = page.locator(
+      'div:has-text("Original audio volume"), div:has-text("Âm thanh gốc")'
+    ).first();
+    await origAudioDiv.waitFor({ state: 'visible', timeout: 20000 });
+
+    const origBox = await origAudioDiv.boundingBox();
+    if (origBox) {
+      const innerSlider = origAudioDiv.locator('[role="slider"], input[type="range"]').first();
+      if (await innerSlider.isVisible({ timeout: 1500 }).catch(() => false)) {
+        const sBox = await innerSlider.boundingBox();
+        if (sBox) {
+          await page.mouse.click(sBox.x + 3, sBox.y + sBox.height / 2);
+          notify('Đã click sát mép trái slider Original audio volume để tắt âm gốc.', 'SUCCESS');
+        }
+      } else {
+        await page.mouse.click(origBox.x + 8, origBox.y + origBox.height / 2);
+        notify('Đã click near the left / start edge của div has-text("Original audio volume").', 'SUCCESS');
+      }
     }
 
-    // Bước 10: Sau đó click '[aria-label="Next"][role="button"]'
-    notify('Đang tìm và click nút [aria-label="Next"][role="button"]...');
-    const nextBtn = page.locator('[aria-label="Next"][role="button"]').first();
-    await nextBtn.waitFor({ state: 'visible', timeout: 20000 });
-    await nextBtn.click();
-    notify('Đã click nút Next.');
+    // Bổ sung: nếu có phần tử [role="slider"] trên màn hình, click mép trái để chắc chắn âm gốc = 0
+    const allSliders = page.locator('[role="slider"]');
+    if ((await allSliders.count()) > 0) {
+      const firstSlider = allSliders.first();
+      if (await firstSlider.isVisible({ timeout: 1000 }).catch(() => false)) {
+        const sBox = await firstSlider.boundingBox();
+        if (sBox) {
+          await page.mouse.click(sBox.x + 3, sBox.y + sBox.height / 2);
+        }
+      }
+    }
+    await page.waitForTimeout(1500);
+
+    // Step 8: Click [role="button"]:has-text("Next")
+    notify('Click [role="button"]:has-text("Next") sang bước tiếp theo...');
+    const nextBtn2 = page.locator('[role="button"]:has-text("Next"), [role="button"]:has-text("Tiếp")').first();
+    await nextBtn2.waitFor({ state: 'visible', timeout: 25000 });
+    await nextBtn2.click();
+    notify('Đã click Next sang màn hình Share / Cài đặt chia sẻ.');
     await page.waitForTimeout(2500);
 
-    // Bỏ qua popup nếu hiện sau Next
-    await dismissBlockingPagePopups(page);
+    // Step 9: click vào input[type="radio"][value="false"]
+    notify('Đang tìm và click vào input[type="radio"][value="false"]...');
+    const radioFalse = page.locator('input[type="radio"][value="false"]').first();
+    await radioFalse.waitFor({ state: 'attached', timeout: 25000 });
+    await radioFalse.scrollIntoViewIfNeeded().catch(() => {});
+    await radioFalse.click({ force: true });
+    notify('Đã click input[type="radio"][value="false"].', 'SUCCESS');
+    await page.waitForTimeout(1500);
 
-    // Bước 11: Sau đó click '[aria-label="Post"][role="button"]'
-    notify('Đang tìm và click nút [aria-label="Post"][role="button"]...');
-    const postBtn = page.locator('[aria-label="Post"][role="button"]').first();
-    await postBtn.waitFor({ state: 'visible', timeout: 25000 });
-    await postBtn.click();
-    notify('Đã click nút Post để xuất bản Reel!', 'SUCCESS');
+    // Step 10: chờ input có placeholder="Search locations" xuất hiện, thì nhập target country vào, xong chờ 2 giây, ấn enter
+    notify('Chờ input có placeholder="Search locations" xuất hiện...');
+    const searchLocationInput = page.locator(
+      'input[placeholder="Search locations"], input[placeholder*="Search locations" i]'
+    ).first();
+    await searchLocationInput.waitFor({ state: 'visible', timeout: 25000 });
+
+    const mapCountries: Record<string, string> = {
+      'US': 'United States',
+      'GB': 'United Kingdom',
+      'SG': 'Singapore',
+      'JP': 'Japan',
+      'VN': 'Vietnam',
+      'CA': 'Canada',
+      'AU': 'Australia',
+      'DE': 'Germany',
+      'FR': 'France',
+      'KR': 'South Korea',
+    };
+    const targetCountry = (options.geo && mapCountries[options.geo.toUpperCase()])
+      ? mapCountries[options.geo.toUpperCase()]
+      : (options.geo || 'United States');
+
+    notify(`Nhập target country: "${targetCountry}" vào Search locations...`);
+    await searchLocationInput.click();
+    await page.keyboard.type(targetCountry, { delay: 50 });
+    notify('Chờ 2 giây...');
+    await page.waitForTimeout(2000);
+    notify('Ấn Enter...');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(2000);
+
+    // Step 11: click [role="button"]:has-text("Save")
+    notify('Đang kiểm tra và click [role="button"]:has-text("Save")...');
+    const saveBtn = page.locator('[role="button"]:has-text("Save"), [role="button"]:has-text("Lưu")').first();
+    if (await saveBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
+      await saveBtn.click();
+      notify('Đã click nút Save vị trí.', 'SUCCESS');
+      await page.waitForTimeout(2000);
+    }
+
+    // Step 12: click [role="button"]:has-text("Share")
+    notify('Đang tìm và click [role="button"]:has-text("Share")...');
+    const shareBtn = page.locator('[role="button"]:has-text("Share"), [role="button"]:has-text("Chia sẻ")').first();
+    await shareBtn.waitFor({ state: 'visible', timeout: 25000 });
+    await shareBtn.click();
+    notify('Đã click nút Share để xuất bản Reel!', 'SUCCESS');
+
+    // Step 13: chờ 5s nếu có [role="button"]:has-text("Done"), thì click vào nó
+    notify('Chờ 5 giây kiểm tra nút [role="button"]:has-text("Done")...');
+    await page.waitForTimeout(5000);
+    const doneBtn = page.locator('[role="button"]:has-text("Done"), [role="button"]:has-text("Xong")').first();
+    if (await doneBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await doneBtn.click();
+      notify('Đã click nút Done.', 'SUCCESS');
+      await page.waitForTimeout(2000);
+    }
+
+    // Step 14: sau đó vào https://business.facebook.com/latest/posts/published_posts/ gõ ID vào thanh search có placeholder="Search by ID or caption", chờ 2s, sau đó lấy value của attribute aria-label của element [aria-label*="Select item with id"], reel id chính là value đó split(" ").at(-1)
+    notify(`Điều hướng sang ${FB_PUBLISHED_POSTS_URL} để lấy Reel ID...`);
+    await page.goto(FB_PUBLISHED_POSTS_URL, {
+      waitUntil: 'domcontentloaded',
+      timeout: 45000,
+    });
     await page.waitForTimeout(3000);
 
-    // Bỏ qua popup nếu hiện sau Next
-    await dismissBlockingPagePopups(page);
-
-    // Bước 13: Đợi khoảng 30 giây để Facebook xử lý video và xuất bản vào bảng tin
-    notify('Đang đợi khoảng 30 giây để Facebook xử lý video và xuất bản Reel...');
-    await page.waitForTimeout(30000);
-
-    // Bước 14: Lấy link Reel thực tế từ Content Library hoặc Thông báo
+    let extractedReelId: string | undefined;
     let reelUrl: string | undefined;
-    try {
-      notify('Đang tìm link Reel vừa xuất bản từ Content Library / Insights...');
 
-      await page.addInitScript(() => {
-        (window as any).__copiedReelUrl = '';
-        if (navigator.clipboard) {
-          const origWrite = navigator.clipboard.writeText;
-          navigator.clipboard.writeText = function (text: string) {
-            (window as any).__copiedReelUrl = text;
-            return origWrite ? origWrite.apply(this, arguments as any) : Promise.resolve();
-          };
-        }
-        const origExec = document.execCommand;
-        document.execCommand = function (cmd: string) {
-          if (cmd === 'copy') {
-            const active = document.activeElement;
-            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-              const val = (active as any).value;
-              if (val && typeof val === 'string' && val.includes('facebook.com')) {
-                (window as any).__copiedReelUrl = val.trim();
-              }
-            }
-          }
-          return origExec ? origExec.apply(this, arguments as any) : true;
-        };
-      });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        notify(`Tìm kiếm bài viết với ID "${dbId}" trên Published Posts (lần ${attempt + 1}/5)...`);
+        const searchPostInput = page.locator(
+          'input[placeholder="Search by ID or caption"], input[placeholder*="Search by ID or caption" i]'
+        ).first();
+        await searchPostInput.waitFor({ state: 'visible', timeout: 20000 });
+        await searchPostInput.click();
+        await searchPostInput.fill('');
+        await searchPostInput.fill(dbId);
+        await page.keyboard.press('Enter').catch(() => {});
 
-      let insightsUrl: string | undefined;
-      const cleanCaption = content
-        ? content.replace(/#\S+/g, '').replace(/\n+/g, ' ').trim().toLowerCase().slice(0, 30)
-        : '';
+        notify('Đã gõ ID vào ô search, chờ 2 giây...');
+        await page.waitForTimeout(2000);
 
-      // Polling tối đa 6 lần (khoảng 35s) để Facebook xử lý video và xuất hiện thông báo / insights link
-      for (let poll = 0; poll < 6; poll++) {
-        // 1. Kiểm tra Content Library (Ưu tiên cao nhất vì sắp xếp chuẩn theo ngày hôm nay)
-        await page.goto(
-          'https://www.facebook.com/professional_dashboard/content/content_library/?date_range=TODAY&placement_type=ALL&post_type=ALL_CONTENT&post_types[0]=REELS&sort_by=DATE&sorting_method=METRICS_DESCENDING',
-          { waitUntil: 'domcontentloaded', timeout: 35000 }
-        ).catch(() => { });
-        await page.waitForTimeout(3000);
-
-        const contentLinks = page.locator('a[href*="/content/insights/?content_id="]');
-        const contentCount = await contentLinks.count().catch(() => 0);
-        if (contentCount > 0) {
-          let matchedHref: string | null = null;
-          for (let i = 0; i < contentCount; i++) {
-            const item = contentLinks.nth(i);
-            const itemText = (await item.innerText().catch(() => '')).toLowerCase();
-            const href = await item.getAttribute('href').catch(() => null);
-            if (href && cleanCaption && itemText.includes(cleanCaption)) {
-              matchedHref = href;
+        const selectItemEl = page.locator('[aria-label*="Select item with id"]').first();
+        if (await selectItemEl.isVisible({ timeout: 6000 }).catch(() => false)) {
+          const ariaLabelVal = await selectItemEl.getAttribute('aria-label');
+          if (ariaLabelVal) {
+            const parts = ariaLabelVal.trim().split(' ');
+            extractedReelId = parts.at(-1) || parts[parts.length - 1];
+            notify(`Đã lấy giá trị aria-label="${ariaLabelVal}" -> Reel ID: ${extractedReelId}`, 'SUCCESS');
+            if (extractedReelId) {
+              reelUrl = `https://www.facebook.com/reel/${extractedReelId}`;
               break;
             }
           }
-          // Nếu không khớp caption chính xác, lấy hàng đầu tiên (bài mới nhất)
-          if (!matchedHref) {
-            const firstHref = await contentLinks.first().getAttribute('href').catch(() => null);
-            if (firstHref) matchedHref = firstHref;
-          }
-          if (matchedHref) {
-            insightsUrl = matchedHref.startsWith('http') ? matchedHref : `https://www.facebook.com${matchedHref}`;
-            notify(`Đã tìm thấy link insights từ Content Library: ${insightsUrl}`, 'SUCCESS');
-            break;
-          }
+        } else {
+          notify('Chưa tìm thấy [aria-label*="Select item with id"], chờ thêm 5 giây và thử lại...');
+          await page.waitForTimeout(5000);
         }
-
-        // 2. Kiểm tra trang thông báo Notifications (bỏ qua thông báo cột mốc lượt xem fb_shorts_video_views)
-        await page.goto('https://www.facebook.com/notifications/', {
-          waitUntil: 'domcontentloaded',
-          timeout: 30000,
-        }).catch(() => { });
-        await page.waitForTimeout(2500);
-
-        const notifLinks = page.locator('a[href*="/content/insights/?content_id="]');
-        const notifCount = await notifLinks.count().catch(() => 0);
-        for (let i = 0; i < notifCount; i++) {
-          const item = notifLinks.nth(i);
-          const href = await item.getAttribute('href').catch(() => null);
-          if (!href) continue;
-          if (href.includes('notif_t=fb_shorts_video_views')) continue; // Bỏ qua milestone thông báo lượt xem
-          const text = (await item.innerText().catch(() => '')).toLowerCase();
-          if (text.includes('play') || text.includes('lượt phát') || text.includes('lượt xem')) continue;
-          if (href.includes('fb_shorts_video_processed') || text.includes('ready to view') || text.includes('sẵn sàng')) {
-            insightsUrl = href.startsWith('http') ? href : `https://www.facebook.com${href}`;
-            notify(`Đã tìm thấy link insights từ Thông báo: ${insightsUrl}`, 'SUCCESS');
-            break;
-          }
-        }
-        if (insightsUrl) break;
-
-        notify(`Đang chờ Facebook xử lý Reel và sinh link insights (lần ${poll + 1}/6)...`);
-        await page.waitForTimeout(5000);
-      }
-
-      if (insightsUrl) {
-        notify(`Điều hướng đến trang Post Insights: ${insightsUrl}`);
-        await page.goto(insightsUrl, {
-          waitUntil: 'domcontentloaded',
-          timeout: 35000,
-        }).catch(() => { });
+      } catch (searchErr: any) {
+        notify(`Lỗi khi tìm kiếm bài đăng trên published_posts: ${searchErr.message}`, 'WARN');
         await page.waitForTimeout(3000);
-
-        // Click nút 3 chấm Actions for this post để Copy link chia sẻ công khai
-        try {
-          const actionBtn = page.locator('[aria-label*="Actions for this post" i], [aria-label*="Hành động cho bài viết" i]').first();
-          if (await actionBtn.isVisible({ timeout: 4000 }).catch(() => false)) {
-            await actionBtn.click();
-            await page.waitForTimeout(1000);
-
-            const copyBtn = page.locator([
-              '[role="menuitem"]:has-text("Copy link")',
-              'div:has-text("Copy link")',
-              '[role="button"]:has-text("Copy link")',
-              '[role="menuitem"]:has-text("Sao chép liên kết")',
-              'div:has-text("Sao chép liên kết")',
-              '[role="button"]:has-text("Sao chép liên kết")'
-            ].join(', ')).first();
-
-            if (await copyBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-              await copyBtn.click();
-              await page.waitForTimeout(1000);
-
-              const copied = await page.evaluate(async () => {
-                try {
-                  return (await navigator.clipboard.readText()) || (window as any).__copiedReelUrl;
-                } catch {
-                  return (window as any).__copiedReelUrl || null;
-                }
-              });
-
-              if (copied && typeof copied === 'string' && copied.includes('facebook.com')) {
-                reelUrl = copied.trim();
-                notify(`Đã lấy link Reel công khai từ nút Copy link: ${reelUrl}`, 'SUCCESS');
-              }
-            }
-          }
-        } catch (copyErr: any) {
-          notify(`Không thể copy link qua menu Actions: ${copyErr.message}`, 'WARN');
-        }
-
-        // Nếu không copy được link share thì dùng chính link insights (vẫn có thể comment trực tiếp)
-        if (!reelUrl) {
-          reelUrl = insightsUrl;
-          notify(`Sử dụng link insights làm link Reel: ${reelUrl}`, 'INFO');
-        }
-      } else {
-        notify('Chưa tìm thấy link insights của Reel vừa đăng (Facebook có thể đang xử lý nền chậm).', 'WARN');
       }
-    } catch (fetchErr: any) {
-      notify(`Không thể lấy link Reel sau khi đăng: ${fetchErr.message}`, 'WARN');
+    }
+
+    if (!reelUrl) {
+      notify(`Chưa lấy được Reel ID từ Published Posts sau 5 lần tìm kiếm. Sử dụng ID DB: ${dbId}`, 'WARN');
     }
 
     // Bước 15: Tự động bình luận (Auto-comment) vào Reel nếu có nội dung bình luận
