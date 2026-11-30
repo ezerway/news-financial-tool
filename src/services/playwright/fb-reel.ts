@@ -214,7 +214,7 @@ export async function uploadFacebookReel(
       notify(`Không bắt được sự kiện filechooser (${fcErr.message}), thử nạp trực tiếp qua input[type="file"]...`, 'WARN');
       const fileInput = page.locator('input[type="file"]').first();
       if ((await fileInput.count()) > 0) {
-        await fileInput.setInputFiles(resolvedPath).catch(() => {});
+        await fileInput.setInputFiles(resolvedPath).catch(() => { });
       }
     }
     await page.waitForTimeout(3000);
@@ -239,7 +239,7 @@ export async function uploadFacebookReel(
     await page.keyboard.insertText(postText);
     await page.waitForTimeout(1000);
     // Đóng gợi ý mentions/hashtags nếu xuất hiện
-    await page.keyboard.press('Escape').catch(() => {});
+    await page.keyboard.press('Escape').catch(() => { });
     await page.waitForTimeout(500);
 
     // Step 5: chờ [role="button"]:has-text("Next") có aria-disabled="true" thì click
@@ -266,7 +266,7 @@ export async function uploadFacebookReel(
       } catch {
         notify('Hết thời gian chờ trạng thái Next, click force để tiếp tục...');
       }
-      await nextBtn1.click({ force: true }).catch(() => {});
+      await nextBtn1.click({ force: true }).catch(() => { });
       await page.waitForTimeout(2500);
     }
 
@@ -281,7 +281,7 @@ export async function uploadFacebookReel(
     if (musicCount > 0) {
       const randomIndex = Math.floor(Math.random() * musicCount);
       const chosenMusic = musicListItems.nth(randomIndex);
-      await chosenMusic.scrollIntoViewIfNeeded().catch(() => {});
+      await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
       await chosenMusic.click({ force: true });
       notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (li[tabindex="-1"]).`, 'SUCCESS');
       await page.waitForTimeout(2000);
@@ -296,37 +296,19 @@ export async function uploadFacebookReel(
 
     const origBox = await origAudioDiv.boundingBox();
     if (origBox) {
-      const innerSlider = origAudioDiv.locator('[role="slider"], input[type="range"]').first();
-      if (await innerSlider.isVisible({ timeout: 1500 }).catch(() => false)) {
-        const sBox = await innerSlider.boundingBox();
-        if (sBox) {
-          await page.mouse.click(sBox.x + 3, sBox.y + sBox.height / 2);
-          notify('Đã click sát mép trái slider Original audio volume để tắt âm gốc.', 'SUCCESS');
+      await origAudioDiv.click({
+        position: {
+          x: Math.min(2, origBox.width / 4),
+          y: origBox.height / 2
         }
-      } else {
-        await page.mouse.click(origBox.x + 8, origBox.y + origBox.height / 2);
-        notify('Đã click near the left / start edge của div has-text("Original audio volume").', 'SUCCESS');
-      }
-    }
-
-    // Bổ sung: nếu có phần tử [role="slider"] trên màn hình, click mép trái để chắc chắn âm gốc = 0
-    const allSliders = page.locator('[role="slider"]');
-    if ((await allSliders.count()) > 0) {
-      const firstSlider = allSliders.first();
-      if (await firstSlider.isVisible({ timeout: 1000 }).catch(() => false)) {
-        const sBox = await firstSlider.boundingBox();
-        if (sBox) {
-          await page.mouse.click(sBox.x + 3, sBox.y + sBox.height / 2);
-        }
-      }
+      });
+      notify('Đã click near the left / start edge của div has-text("Original audio volume"). + origBox: ' + JSON.stringify(origBox), 'SUCCESS');
     }
     await page.waitForTimeout(1500);
 
     // Step 8: Click [role="button"]:has-text("Next")
     notify('Click [role="button"]:has-text("Next") sang bước tiếp theo...');
-    const nextBtn2 = page.locator('[role="button"]:has-text("Next"), [role="button"]:has-text("Tiếp")').first();
-    await nextBtn2.waitFor({ state: 'visible', timeout: 25000 });
-    await nextBtn2.click();
+    await nextBtn1.click();
     notify('Đã click Next sang màn hình Share / Cài đặt chia sẻ.');
     await page.waitForTimeout(2500);
 
@@ -334,7 +316,7 @@ export async function uploadFacebookReel(
     notify('Đang tìm và click vào input[type="radio"][value="false"]...');
     const radioFalse = page.locator('input[type="radio"][value="false"]').first();
     await radioFalse.waitFor({ state: 'attached', timeout: 25000 });
-    await radioFalse.scrollIntoViewIfNeeded().catch(() => {});
+    await radioFalse.scrollIntoViewIfNeeded().catch(() => { });
     await radioFalse.click({ force: true });
     notify('Đã click input[type="radio"][value="false"].', 'SUCCESS');
     await page.waitForTimeout(1500);
@@ -418,7 +400,7 @@ export async function uploadFacebookReel(
         await searchPostInput.click();
         await searchPostInput.fill('');
         await searchPostInput.fill(dbId);
-        await page.keyboard.press('Enter').catch(() => {});
+        await page.keyboard.press('Enter').catch(() => { });
 
         notify('Đã gõ ID vào ô search, chờ 2 giây...');
         await page.waitForTimeout(2000);
