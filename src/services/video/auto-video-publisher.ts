@@ -82,19 +82,25 @@ export async function handleAutoVideoGenerationAndPublishing(
       logActivity('INFO', 'AUTO_VIDEO', '[Facebook Reel] Bỏ qua đăng Facebook Reel vì cấu hình đã tắt.');
     }
 
-    // 3. Xuất bản lên TikTok (nếu bật cấu hình)
+    // 3. Xuất bản lên TikTok (nếu bật cấu hình và video thuộc khu vực VN)
     reel = getReelById(reelId) || reel;
+    const isVnGeo = ((reel.geo || trend.geo || 'VN').toUpperCase() === 'VN');
+
     if (isTikTokAutoPostEnabled() && reel.tiktok_status !== 'published') {
-      try {
-        logActivity('INFO', 'AUTO_VIDEO', `[TikTok] Đang tự động đăng video ngắn [${reelId}]...`);
-        const ttRes = await publishTikTokReelById(reelId, { headless });
-        if (ttRes.success) {
-          logActivity('SUCCESS', 'AUTO_VIDEO', `[TikTok] Đăng thành công! Link: ${ttRes.tiktokUrl || 'N/A'}`);
-        } else {
-          logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Không thể đăng: ${ttRes.error || ttRes.message}`);
+      if (!isVnGeo) {
+        logActivity('INFO', 'AUTO_VIDEO', `[TikTok] Tạm thời bỏ qua tự động đăng TikTok cho video không phải khu vực VN (${reel.geo || trend.geo || 'N/A'}) [${reelId}].`);
+      } else {
+        try {
+          logActivity('INFO', 'AUTO_VIDEO', `[TikTok] Đang tự động đăng video ngắn [${reelId}]...`);
+          const ttRes = await publishTikTokReelById(reelId, { headless });
+          if (ttRes.success) {
+            logActivity('SUCCESS', 'AUTO_VIDEO', `[TikTok] Đăng thành công! Link: ${ttRes.tiktokUrl || 'N/A'}`);
+          } else {
+            logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Không thể đăng: ${ttRes.error || ttRes.message}`);
+          }
+        } catch (ttErr: any) {
+          logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Lỗi ngoại lệ: ${ttErr.message}`);
         }
-      } catch (ttErr: any) {
-        logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Lỗi ngoại lệ: ${ttErr.message}`);
       }
     }
 
@@ -114,19 +120,23 @@ export async function handleAutoVideoGenerationAndPublishing(
       }
     }
 
-    // 5. Xuất bản lên Zalo Video (nếu bật cấu hình)
+    // 5. Xuất bản lên Zalo Video (nếu bật cấu hình và video thuộc khu vực VN)
     reel = getReelById(reelId) || reel;
     if (isZaloAutoPostEnabled() && reel.zalo_status !== 'published') {
-      try {
-        logActivity('INFO', 'AUTO_VIDEO', `[Zalo Video] Đang tự động đăng video [${reelId}]...`);
-        const zaloRes = await publishZaloReelById(reelId, { headless });
-        if (zaloRes.success) {
-          logActivity('SUCCESS', 'AUTO_VIDEO', `[Zalo Video] Đăng thành công! Link: ${zaloRes.zaloUrl || 'N/A'}`);
-        } else {
-          logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Không thể đăng: ${zaloRes.error || zaloRes.message}`);
+      if (!isVnGeo) {
+        logActivity('INFO', 'AUTO_VIDEO', `[Zalo Video] Tạm thời bỏ qua tự động đăng Zalo Video cho video không phải khu vực VN (${reel.geo || trend.geo || 'N/A'}) [${reelId}].`);
+      } else {
+        try {
+          logActivity('INFO', 'AUTO_VIDEO', `[Zalo Video] Đang tự động đăng video [${reelId}]...`);
+          const zaloRes = await publishZaloReelById(reelId, { headless });
+          if (zaloRes.success) {
+            logActivity('SUCCESS', 'AUTO_VIDEO', `[Zalo Video] Đăng thành công! Link: ${zaloRes.zaloUrl || 'N/A'}`);
+          } else {
+            logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Không thể đăng: ${zaloRes.error || zaloRes.message}`);
+          }
+        } catch (zaloErr: any) {
+          logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Lỗi ngoại lệ: ${zaloErr.message}`);
         }
-      } catch (zaloErr: any) {
-        logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Lỗi ngoại lệ: ${zaloErr.message}`);
       }
     }
 

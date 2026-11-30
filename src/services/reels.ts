@@ -463,15 +463,21 @@ export async function publishReelById(
 
   // ==========================================
   // BƯỚC 2: XUẤT BẢN LÊN TIKTOK THEO THỨ TỰ
-  // (Chỉ đồng bộ khi có cờ syncOtherPlatforms: true, ví dụ Scheduled Reels)
+  // (Chỉ đồng bộ khi có cờ syncOtherPlatforms: true, ví dụ Scheduled Reels, và video thuộc khu vực VN)
   // ==========================================
+  const isVnGeo = (reel.geo || 'VN').toUpperCase() === 'VN';
+
   if (options?.syncOtherPlatforms && isTikTokAutoPostEnabled()) {
-    try {
-      logActivity('INFO', 'POST_TIKTOK', `[TikTok] Bắt đầu đồng bộ đăng video lên TikTok cho Reel ${id}...`);
-      await publishTikTokReelById(id, { headless });
-    } catch (ttErr: any) {
-      const ttErrMsg = ttErr?.message || String(ttErr);
-      logActivity('WARN', 'POST_TIKTOK', `[TikTok] Lỗi ngoại lệ khi đồng bộ TikTok: ${ttErrMsg}`);
+    if (!isVnGeo) {
+      logActivity('INFO', 'POST_TIKTOK', `[TikTok] Tạm thời bỏ qua tự động đăng TikTok cho video không phải khu vực VN (${reel.geo || 'N/A'}) [${id}].`);
+    } else {
+      try {
+        logActivity('INFO', 'POST_TIKTOK', `[TikTok] Bắt đầu đồng bộ đăng video lên TikTok cho Reel ${id}...`);
+        await publishTikTokReelById(id, { headless });
+      } catch (ttErr: any) {
+        const ttErrMsg = ttErr?.message || String(ttErr);
+        logActivity('WARN', 'POST_TIKTOK', `[TikTok] Lỗi ngoại lệ khi đồng bộ TikTok: ${ttErrMsg}`);
+      }
     }
   }
 
@@ -490,14 +496,19 @@ export async function publishReelById(
 
   // ==========================================
   // BƯỚC 4: XUẤT BẢN LÊN ZALO VIDEO THEO THỨ TỰ
+  // (Chỉ đồng bộ cho video thuộc khu vực VN)
   // ==========================================
   if (options?.syncOtherPlatforms && isZaloAutoPostEnabled()) {
-    try {
-      logActivity('INFO', 'POST_ZALO_VIDEO', `[Zalo Video] Bắt đầu đồng bộ đăng video lên Zalo cho Reel ${id}...`);
-      await publishZaloReelById(id, { headless });
-    } catch (zlErr: any) {
-      const zlErrMsg = zlErr?.message || String(zlErr);
-      logActivity('WARN', 'POST_ZALO_VIDEO', `[Zalo Video] Lỗi ngoại lệ khi đồng bộ Zalo Video: ${zlErrMsg}`);
+    if (!isVnGeo) {
+      logActivity('INFO', 'POST_ZALO_VIDEO', `[Zalo Video] Tạm thời bỏ qua tự động đăng Zalo Video cho video không phải khu vực VN (${reel.geo || 'N/A'}) [${id}].`);
+    } else {
+      try {
+        logActivity('INFO', 'POST_ZALO_VIDEO', `[Zalo Video] Bắt đầu đồng bộ đăng video lên Zalo cho Reel ${id}...`);
+        await publishZaloReelById(id, { headless });
+      } catch (zlErr: any) {
+        const zlErrMsg = zlErr?.message || String(zlErr);
+        logActivity('WARN', 'POST_ZALO_VIDEO', `[Zalo Video] Lỗi ngoại lệ khi đồng bộ Zalo Video: ${zlErrMsg}`);
+      }
     }
   }
 
