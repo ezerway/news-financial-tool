@@ -65,8 +65,7 @@ export default function PostsTab({
   const { t, lang } = useI18n();
 
   const isRecordingVideo = (post: PostItem): boolean => {
-    if (post.record_video === 0 || post.record_video === false) return false;
-    return true;
+    return Boolean(post.record_video);
   };
   const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'failed'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -533,15 +532,52 @@ export default function PostsTab({
                 )}
 
                 {/* Footer Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-[var(--app-border)] text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--app-border)] text-xs">
                   {/* Left: Meta links & options */}
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                    <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar">
+                      {post.fb_post_url && (
+                        <a
+                          href={post.fb_post_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 hover:underline shrink-0"
+                        >
+                          <FacebookIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t('open_fb')} ↗</span>
+                        </a>
+                      )}
+
+                      {post.screenshot_path && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewScreenshot(post.screenshot_path || null)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                          <span>{t('screenshot')}</span>
+                        </button>
+                      )}
+
+                      {post.video_path && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewVideo(post.video_path || null)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 shrink-0 cursor-pointer"
+                          title={lang === 'vi' ? 'Xem video quay lại toàn bộ quá trình thực tế' : 'Watch recorded execution video'}
+                        >
+                          <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                          <span>{lang === 'vi' ? 'Video quá trình' : 'Execution Video'}</span>
+                        </button>
+                      )}
+                    </div>
+
                     {onToggleRecordVideo && (
                       <button
                         type="button"
                         onClick={() => onToggleRecordVideo(post.id, !isRecordingVideo(post))}
                         disabled={isPublishing}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer select-none ${
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer select-none shrink-0 ${
                           isRecordingVideo(post)
                             ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15'
                             : 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-400'
@@ -553,55 +589,20 @@ export default function PostsTab({
                         }
                       >
                         <Video className={`w-3.5 h-3.5 shrink-0 ${isRecordingVideo(post) ? 'text-rose-500' : 'text-slate-400'}`} />
-                        <span>{lang === 'vi' ? 'Quay video' : 'Record'}</span>
+                        <span className="hidden xs:inline">{lang === 'vi' ? 'Quay video' : 'Record'}</span>
                         <div
-                          className={`w-6 h-3.5 flex items-center rounded-full p-0.5 transition-colors ${
+                          className={`w-5 h-3 flex items-center rounded-full p-0.5 transition-colors ${
                             isRecordingVideo(post) ? 'bg-rose-500 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
                           }`}
                         >
-                          <div className="w-2.5 h-2.5 rounded-full bg-white shadow-xs"></div>
+                          <div className="w-2 h-2 rounded-full bg-white shadow-xs"></div>
                         </div>
-                      </button>
-                    )}
-
-                    {post.fb_post_url && (
-                      <a
-                        href={post.fb_post_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold hover:underline"
-                      >
-                        <FacebookIcon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('open_fb')} ↗</span>
-                      </a>
-                    )}
-
-                    {post.screenshot_path && (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewScreenshot(post.screenshot_path || null)}
-                        className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
-                      >
-                        <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                        <span>{t('screenshot')}</span>
-                      </button>
-                    )}
-
-                    {post.video_path && (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewVideo(post.video_path || null)}
-                        className="inline-flex items-center gap-1.5 text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 font-semibold cursor-pointer"
-                        title={lang === 'vi' ? 'Xem video quay lại toàn bộ quá trình thực tế' : 'Watch recorded execution video'}
-                      >
-                        <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                        <span>{lang === 'vi' ? 'Video quá trình' : 'Execution Video'}</span>
                       </button>
                     )}
                   </div>
 
                   {/* Right: Actions */}
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto sm:ml-auto justify-start sm:justify-end">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
                     {isEditing ? (
                       <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                         <button
@@ -622,103 +623,106 @@ export default function PostsTab({
                       </div>
                     ) : (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => handleStartEdit(post)}
-                          className="btn btn-sm btn-secondary cursor-pointer"
-                        >
-                          {t('btn_edit')}
-                        </button>
-
-                        {/* Regenerate AI Post Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleLocalRegenerate(post.id)}
-                          disabled={isPublishing || isCommenting || regeneratingId === post.id || localRegeneratingId === post.id}
-                          className="btn btn-sm btn-secondary inline-flex items-center gap-1.5 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
-                          title={lang === 'vi' ? 'Yêu cầu AI viết lại nội dung bài đăng này' : 'Regenerate post content with AI'}
-                        >
-                          <Sparkles className={`w-3.5 h-3.5 text-indigo-500 ${(regeneratingId === post.id || localRegeneratingId === post.id) ? 'animate-spin' : ''}`} />
-                          <span>
-                            {(regeneratingId === post.id || localRegeneratingId === post.id)
-                              ? (lang === 'vi' ? 'Đang viết lại...' : 'Regenerating...')
-                              : (lang === 'vi' ? 'Viết lại' : 'Regenerate')}
-                          </span>
-                        </button>
-
-                        {/* Manual Link Correction Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleStartCorrectLink(post)}
-                          disabled={isPublishing || isCommenting}
-                          className="btn btn-sm btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-                          title={lang === 'vi' ? 'Chỉnh sửa liên kết Facebook bài viết thủ công' : 'Correct Facebook post link manually'}
-                        >
-                          <Link2 className="w-3.5 h-3.5 text-blue-500" />
-                          <span>{lang === 'vi' ? 'Sửa link' : 'Edit link'}</span>
-                        </button>
-
-                        {onComment && (
+                        {/* Secondary Toolbar: Edit, Regenerate, Comment, Edit link, Delete */}
+                        <div className="flex items-center gap-1.5 w-full sm:w-auto">
                           <button
                             type="button"
-                            onClick={() => {
-                              setCommentModalPost(post);
-                              setCustomPostUrl(post.fb_post_url || '');
-                            }}
+                            onClick={() => handleStartEdit(post)}
+                            className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center cursor-pointer h-8"
+                          >
+                            {t('btn_edit')}
+                          </button>
+
+                          {/* Regenerate AI Post Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleLocalRegenerate(post.id)}
+                            disabled={isPublishing || isCommenting || regeneratingId === post.id || localRegeneratingId === post.id}
+                            className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 h-8 whitespace-nowrap"
+                            title={lang === 'vi' ? 'Yêu cầu AI viết lại nội dung bài đăng này' : 'Regenerate post content with AI'}
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 text-indigo-500 ${(regeneratingId === post.id || localRegeneratingId === post.id) ? 'animate-spin' : ''}`} />
+                            <span>
+                              {(regeneratingId === post.id || localRegeneratingId === post.id)
+                                ? (lang === 'vi' ? 'Đang viết...' : 'Regenerating...')
+                                : (lang === 'vi' ? 'Viết lại' : 'Regenerate')}
+                            </span>
+                          </button>
+
+                          {/* Manual Link Correction Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleStartCorrectLink(post)}
                             disabled={isPublishing || isCommenting}
-                            className="btn btn-sm btn-secondary"
-                            title={t('btn_comment')}
+                            className="btn btn-sm btn-secondary px-2 sm:px-2.5 inline-flex items-center gap-1 cursor-pointer h-8 shrink-0"
+                            title={lang === 'vi' ? 'Chỉnh sửa liên kết Facebook bài viết thủ công' : 'Correct Facebook post link manually'}
                           >
-                            <MessageSquare className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isCommenting ? 'animate-spin' : ''}`} />
-                            <span>{t('btn_comment')}</span>
+                            <Link2 className="w-3.5 h-3.5 text-blue-500" />
+                            <span className="hidden sm:inline">{lang === 'vi' ? 'Sửa link' : 'Edit link'}</span>
                           </button>
-                        )}
 
-                        {/* Delete confirmation */}
-                        {confirmDeleteId === post.id ? (
-                          <div className="flex items-center gap-1.5">
+                          {onComment && (
                             <button
                               type="button"
-                              onClick={async () => {
-                                setIsDeletingId(post.id);
-                                try {
-                                  await onDelete(post.id);
-                                } finally {
-                                  setIsDeletingId(null);
-                                  setConfirmDeleteId(null);
-                                }
+                              onClick={() => {
+                                setCommentModalPost(post);
+                                setCustomPostUrl(post.fb_post_url || '');
                               }}
-                              disabled={isDeletingId === post.id}
-                              className="btn btn-sm btn-danger"
+                              disabled={isPublishing || isCommenting}
+                              className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 h-8"
+                              title={t('btn_comment')}
                             >
-                              {isDeletingId === post.id ? '...' : t('btn_delete')}
+                              <MessageSquare className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isCommenting ? 'animate-spin' : ''}`} />
+                              <span>{t('btn_comment')}</span>
                             </button>
+                          )}
+
+                          {/* Delete confirmation */}
+                          {confirmDeleteId === post.id ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setIsDeletingId(post.id);
+                                  try {
+                                    await onDelete(post.id);
+                                  } finally {
+                                    setIsDeletingId(null);
+                                    setConfirmDeleteId(null);
+                                  }
+                                }}
+                                disabled={isDeletingId === post.id}
+                                className="btn btn-sm btn-danger px-2 text-[11px] h-8"
+                              >
+                                {isDeletingId === post.id ? '...' : t('btn_delete')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="btn btn-sm btn-secondary px-2 text-[11px] h-8"
+                              >
+                                {t('btn_cancel')}
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="btn btn-sm btn-secondary"
+                              onClick={() => setConfirmDeleteId(post.id)}
+                              className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0"
+                              title={t('btn_delete')}
                             >
-                              {t('btn_cancel')}
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(post.id)}
-                            className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                            title={t('btn_delete')}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                          )}
+                        </div>
 
-                        {/* Publish / Republish CTA */}
+                        {/* Primary Publish / Republish Button */}
                         {post.status === 'published' ? (
                           <button
                             type="button"
                             onClick={() => onPublish(post.id, true)}
                             disabled={isPublishing || isCommenting}
-                            className="btn btn-sm btn-secondary text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 hover:border-indigo-400 dark:hover:border-indigo-600 w-full sm:w-auto justify-center order-last sm:order-none"
+                            className="btn btn-sm btn-secondary text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 hover:border-indigo-400 dark:hover:border-indigo-600 w-full sm:w-auto justify-center font-semibold h-9 sm:h-8"
                             title={lang === 'vi' ? 'Đăng lại bài viết này lên Facebook' : 'Republish this post to Facebook'}
                           >
                             <RotateCcw className={`w-3.5 h-3.5 ${isPublishing ? 'animate-spin' : ''}`} />
@@ -733,7 +737,7 @@ export default function PostsTab({
                             type="button"
                             onClick={() => onPublish(post.id, post.status === 'failed')}
                             disabled={isPublishing || isCommenting}
-                            className="btn btn-sm btn-primary w-full sm:w-auto justify-center order-last sm:order-none"
+                            className="btn btn-sm btn-primary w-full sm:w-auto justify-center font-semibold h-9 sm:h-8"
                           >
                             <Send className={`w-3.5 h-3.5 ${isPublishing ? 'animate-spin' : ''}`} />
                             <span>

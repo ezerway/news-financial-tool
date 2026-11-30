@@ -257,9 +257,7 @@ export async function executePublishAndComment(
   const shouldRecordVideo =
     options?.recordVideo !== undefined
       ? Boolean(options.recordVideo)
-      : post.record_video !== undefined && post.record_video !== null
-        ? Boolean(post.record_video)
-        : true;
+      : Boolean(post.record_video);
 
   const { targetType, targetUrl, pageName } = resolveTargetUrl();
 
@@ -832,10 +830,7 @@ export async function executeCommentOnly(
   }
 
   const headless = resolveHeadless(options?.headless ?? true);
-  const shouldRecordVideo =
-    post.record_video !== undefined && post.record_video !== null
-      ? Boolean(post.record_video)
-      : true;
+  const shouldRecordVideo = Boolean(post.record_video);
   const { pageName } = resolveTargetUrl();
   const targetUrl = directPostUrl;
 

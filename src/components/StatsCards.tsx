@@ -1,14 +1,14 @@
 'use client';
 
 import React from 'react';
-import { TrendingUp, FileText, CheckCircle2, Activity, Film } from 'lucide-react';
+import { TrendingUp, FileText, CheckCircle2, Film } from 'lucide-react';
 import { TrendItem, PostItem, ActivityLog, ReelItem } from '@/types';
 import { useI18n } from '@/context/I18nThemeContext';
 
 interface StatsCardsProps {
   trends: TrendItem[];
   posts: PostItem[];
-  logs: ActivityLog[];
+  logs?: ActivityLog[];
   reels?: ReelItem[];
 }
 
@@ -51,18 +51,10 @@ export default function StatsCards({ trends, posts, logs, reels = [] }: StatsCar
       accentColor: 'text-emerald-600 dark:text-emerald-400',
       iconBg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400',
     },
-    {
-      title: t('stat_logs'),
-      value: logs.length.toString(),
-      icon: Activity,
-      subtitle: lang === 'vi' ? 'Nhật ký thời gian thực' : 'Real-time Events',
-      accentColor: 'text-blue-600 dark:text-blue-400',
-      iconBg: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400',
-    },
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {cards.map((c, i) => {
         const Icon = c.icon;
         return (

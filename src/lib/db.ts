@@ -72,7 +72,7 @@ export function initSchema(database: Database.Database) {
         error_message TEXT,
         screenshot_path TEXT,
         video_path TEXT,
-        record_video INTEGER DEFAULT 1,
+        record_video INTEGER DEFAULT 0,
         scheduled_at DATETIME,
         published_at DATETIME,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -129,7 +129,7 @@ export function initSchema(database: Database.Database) {
     database.exec(`ALTER TABLE posts ADD COLUMN video_path TEXT`);
   } catch { }
   try {
-    database.exec(`ALTER TABLE posts ADD COLUMN record_video INTEGER DEFAULT 1`);
+    database.exec(`ALTER TABLE posts ADD COLUMN record_video INTEGER DEFAULT 0`);
   } catch { }
   try {
     database.exec(`ALTER TABLE reels ADD COLUMN fb_post_url TEXT`);

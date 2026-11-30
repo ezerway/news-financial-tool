@@ -448,104 +448,157 @@ export default function TrendsTab({
                     </div>
                   </div>
 
-                  {/* Right: Actions (Full-width on mobile, top-aligned on desktop) */}
-                  <div className="w-full sm:w-auto shrink-0 sm:self-start pt-1 sm:pt-0">
-                    <div className="flex items-center gap-1.5 w-full sm:w-auto justify-end">
-                      {isTrulyPublished ? (
-                        <button
-                          type="button"
-                          onClick={() => setViewingTrend(trend)}
-                          className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 rounded-lg text-xs font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition cursor-pointer"
-                          title={lang === 'vi' ? 'Bấm để xem bài viết' : 'Click to view post'}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{t('status_published')} • {lang === 'vi' ? 'Xem bài' : 'View'}</span>
-                        </button>
-                      ) : hasSourceLinks ? (
-                        <button
-                          onClick={() => onGenerate(trend.id)}
-                          disabled={isGenerating || isRetryingThis}
-                          className="btn btn-md sm:btn-sm btn-primary flex-1 sm:flex-initial justify-center font-semibold text-xs shadow-xs active:scale-[0.98]"
-                        >
-                          <Sparkles className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
-                          <span>
-                            {isGenerating
-                              ? t('generating_post')
-                              : trend.status === 'drafted'
-                              ? (lang === 'vi' ? 'Xem / Viết lại' : 'View / Rewrite')
-                              : t('generate_post_btn')}
-                          </span>
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
-                          {onRetryAndPublish && (
-                            <button
-                              onClick={() => onRetryAndPublish(trend.id)}
-                              disabled={isRetryingThis || isGenerating}
-                              className="btn btn-md sm:btn-sm btn-primary flex-1 sm:flex-initial justify-center font-semibold text-xs bg-amber-600 hover:bg-amber-700 text-white border-amber-500 shadow-xs active:scale-[0.98]"
-                              title={lang === 'vi' ? 'Tự động tìm kiếm nguồn báo chí chính thống và xuất bản lên Facebook Fanpage' : 'Find sources and publish to Facebook'}
-                            >
-                              <Zap className={`w-3.5 h-3.5 ${isRetryingThis ? 'animate-spin' : ''}`} />
-                              <span>{isRetryingThis ? t('retrying_sources_and_publish') : t('find_sources_and_publish_btn')}</span>
-                            </button>
-                          )}
-                          {onFindSources && (
-                            <button
-                              onClick={async () => {
-                                setSearchingSourceId(trend.id);
-                                try {
-                                  await onFindSources(trend.id);
-                                } finally {
-                                  setSearchingSourceId(null);
-                                }
-                              }}
-                              disabled={isSearchingSource || isRetryingThis}
-                              className="btn btn-md sm:btn-sm btn-secondary justify-center font-semibold text-xs shadow-xs active:scale-[0.98]"
-                              title={lang === 'vi' ? 'Chỉ tìm kiếm link bài báo nguồn' : 'Only find sources'}
-                            >
-                              <Search className={`w-3.5 h-3.5 ${isSearchingSource ? 'animate-spin' : ''}`} />
-                              <span className="hidden sm:inline">{isSearchingSource ? t('searching_sources') : t('find_sources_btn')}</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
+                  {/* Right: Actions (Clean 2-row on mobile, single-row on desktop) */}
+                  <div className="w-full sm:w-auto shrink-0 sm:self-start pt-1.5 sm:pt-0">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
+                      
+                      {/* Row 1 on mobile: Primary Post Action + Delete Button */}
+                      <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                        {isTrulyPublished ? (
+                          <button
+                            type="button"
+                            onClick={() => setViewingTrend(trend)}
+                            className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 rounded-lg text-xs font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition cursor-pointer whitespace-nowrap"
+                            title={lang === 'vi' ? 'Bấm để xem bài viết' : 'Click to view post'}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>{lang === 'vi' ? 'Xem bài viết' : 'View Post'}</span>
+                          </button>
+                        ) : hasSourceLinks ? (
+                          <button
+                            onClick={() => onGenerate(trend.id)}
+                            disabled={isGenerating || isRetryingThis}
+                            className="btn btn-md sm:btn-sm btn-primary flex-1 sm:flex-initial justify-center font-semibold text-xs shadow-xs active:scale-[0.98] whitespace-nowrap"
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 shrink-0 ${isGenerating ? 'animate-spin' : ''}`} />
+                            <span>
+                              {isGenerating
+                                ? t('generating_post')
+                                : trend.status === 'drafted'
+                                ? (lang === 'vi' ? 'Xem / Viết lại' : 'View / Rewrite')
+                                : t('generate_post_btn')}
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                            {onRetryAndPublish && (
+                              <button
+                                onClick={() => onRetryAndPublish(trend.id)}
+                                disabled={isRetryingThis || isGenerating}
+                                className="btn btn-md sm:btn-sm btn-primary flex-1 sm:flex-initial justify-center font-semibold text-xs bg-amber-600 hover:bg-amber-700 text-white border-amber-500 shadow-xs active:scale-[0.98] whitespace-nowrap"
+                                title={lang === 'vi' ? 'Tự động tìm kiếm nguồn báo chí chính thống và xuất bản lên Facebook Fanpage' : 'Find sources and publish to Facebook'}
+                              >
+                                <Zap className={`w-3.5 h-3.5 shrink-0 ${isRetryingThis ? 'animate-spin' : ''}`} />
+                                <span>{isRetryingThis ? t('retrying_sources_and_publish') : t('find_sources_and_publish_btn')}</span>
+                              </button>
+                            )}
+                            {onFindSources && (
+                              <button
+                                onClick={async () => {
+                                  setSearchingSourceId(trend.id);
+                                  try {
+                                    await onFindSources(trend.id);
+                                  } finally {
+                                    setSearchingSourceId(null);
+                                  }
+                                }}
+                                disabled={isSearchingSource || isRetryingThis}
+                                className="btn btn-md sm:btn-sm btn-secondary justify-center font-semibold text-xs shadow-xs active:scale-[0.98] whitespace-nowrap"
+                                title={lang === 'vi' ? 'Chỉ tìm kiếm link bài báo nguồn' : 'Only find sources'}
+                              >
+                                <Search className={`w-3.5 h-3.5 shrink-0 ${isSearchingSource ? 'animate-spin' : ''}`} />
+                                <span className="hidden sm:inline">{isSearchingSource ? t('searching_sources') : t('find_sources_btn')}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
 
-                      {/* 9:16 Video Action Button with Template Selector & Slide Preview */}
+                        {/* Delete button (Mobile only - placed next to primary action) */}
+                        {onDeleteTrend && (
+                          <div className="sm:hidden shrink-0">
+                            {confirmDeleteId === trend.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    setIsDeletingId(trend.id);
+                                    try {
+                                      await onDeleteTrend(trend.id);
+                                    } finally {
+                                      setIsDeletingId(null);
+                                      setConfirmDeleteId(null);
+                                    }
+                                  }}
+                                  disabled={isDeletingId === trend.id}
+                                  className="btn btn-sm btn-danger px-2 text-[11px] h-9"
+                                >
+                                  {isDeletingId === trend.id ? '...' : (t('btn_delete') || 'Xóa')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setConfirmDeleteId(null);
+                                  }}
+                                  className="btn btn-sm btn-secondary px-2 text-[11px] h-9"
+                                >
+                                  {t('btn_cancel') || 'Hủy'}
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteId(trend.id);
+                                }}
+                                className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-800 transition-colors"
+                                title={lang === 'vi' ? 'Xóa bản ghi xu hướng này' : 'Delete this trend'}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Row 2 on mobile: 9:16 Video Action Buttons */}
                       {onGenerateVideo && (
                         trend.video_generated === 1 && trend.video_path ? (
-                          <div className="flex items-center gap-1 relative">
+                          <div className="flex items-center gap-1.5 w-full sm:w-auto relative">
                             <button
                               type="button"
                               onClick={() => setPlayingVideoPath(trend.video_path || null)}
-                              className="btn btn-md sm:btn-sm btn-secondary justify-center font-semibold text-xs shadow-xs text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                              className="btn btn-md sm:btn-sm btn-secondary flex-1 sm:flex-initial justify-center font-semibold text-xs shadow-xs text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40 whitespace-nowrap h-8"
                               title={lang === 'vi' ? 'Xem video dọc 9:16' : 'Watch 9:16 video'}
                             >
                               <Play className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">{lang === 'vi' ? 'Xem Video' : 'Watch'}</span>
+                              <span>{lang === 'vi' ? 'Xem Video' : 'Watch'}</span>
                             </button>
 
                             {/* Nút Xem trước Slide kịch bản */}
                             <button
                               type="button"
                               onClick={() => setPreviewSlideTrend(trend)}
-                              className="btn btn-md sm:btn-sm btn-secondary justify-center font-semibold text-xs shadow-xs text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                              className="btn btn-md sm:btn-sm btn-secondary px-2.5 sm:px-3 justify-center font-semibold text-xs shadow-xs text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40 whitespace-nowrap h-8 shrink-0"
                               title={lang === 'vi' ? 'Xem trước & chỉnh sửa kịch bản Slide trước khi tạo lại video' : 'Preview & edit slide script before regenerating video'}
                             >
                               <Eye className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                              <span className="hidden xl:inline">{lang === 'vi' ? 'Xem Slide' : 'Slides'}</span>
+                              <span>{lang === 'vi' ? 'Slide' : 'Slides'}</span>
                             </button>
                             
                             {/* Split-button Tạo lại Video */}
-                            <div className="inline-flex items-stretch rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/40 shadow-xs overflow-hidden shrink-0">
+                            <div className="inline-flex items-stretch rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/40 shadow-xs overflow-hidden shrink-0 h-8">
                               <button
                                 type="button"
                                 onClick={() => onGenerateVideo(trend.id, true)}
                                 disabled={generatingVideoId === trend.id}
-                                className="h-8 px-2.5 inline-flex items-center justify-center gap-1.5 font-semibold text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 transition cursor-pointer border-r border-amber-300 dark:border-amber-700/80 disabled:opacity-50 active:scale-[0.98]"
+                                className="h-8 px-2.5 inline-flex items-center justify-center gap-1.5 font-semibold text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 transition cursor-pointer border-r border-amber-300 dark:border-amber-700/80 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap"
                                 title={lang === 'vi' ? 'Tạo lại video mới cho xu hướng này (dùng mẫu mặc định)' : 'Re-create video'}
                               >
                                 <RotateCcw className={`w-3.5 h-3.5 ${generatingVideoId === trend.id ? 'animate-spin' : ''}`} />
-                                <span className="hidden sm:inline">
+                                <span>
                                    {generatingVideoId === trend.id
                                     ? (lang === 'vi' ? 'Đang tạo...' : 'Creating...')
                                     : (lang === 'vi' ? 'Tạo lại' : 'Re-create')}
@@ -562,10 +615,10 @@ export default function TrendsTab({
                                   }
                                 }}
                                 disabled={generatingVideoId === trend.id}
-                                className="h-8 px-1.5 inline-flex items-center justify-center text-amber-700 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 transition cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+                                className="h-8 px-2 inline-flex items-center justify-center text-amber-700 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 transition cursor-pointer disabled:opacity-50 active:scale-[0.98]"
                                 title={lang === 'vi' ? 'Chọn mẫu giao diện cụ thể hoặc xem trước slide' : 'Select template or preview slides'}
                               >
-                                <ChevronDown className="w-3 h-3" />
+                                <ChevronDown className="w-3.5 h-3.5" />
                               </button>
                             </div>
 
@@ -608,28 +661,28 @@ export default function TrendsTab({
                             )}
                           </div>
                         ) : (
-                          <div className="flex items-center gap-1 relative">
+                          <div className="flex items-center gap-1.5 w-full sm:w-auto relative">
                             {/* Nút Xem trước Slide kịch bản */}
                             <button
                               type="button"
                               onClick={() => setPreviewSlideTrend(trend)}
-                              className="btn btn-md sm:btn-sm btn-secondary justify-center font-semibold text-xs shadow-xs text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                              className="btn btn-md sm:btn-sm btn-secondary flex-1 sm:flex-initial px-3 justify-center font-semibold text-xs shadow-xs text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40 whitespace-nowrap h-8"
                               title={lang === 'vi' ? 'Xem trước & chỉnh sửa kịch bản Slide trước khi tạo video' : 'Preview & edit slide script before generating video'}
                             >
                               <Eye className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                              <span className="hidden xl:inline">{lang === 'vi' ? 'Xem Slide' : 'Slides'}</span>
+                              <span>{lang === 'vi' ? 'Xem slide' : 'Slides'}</span>
                             </button>
 
-                            <div className="inline-flex items-stretch rounded-lg border border-purple-300 dark:border-purple-700/80 bg-purple-50/70 dark:bg-purple-950/40 shadow-xs overflow-hidden shrink-0">
+                            <div className="flex-1 sm:flex-initial inline-flex items-stretch rounded-lg border border-purple-300 dark:border-purple-700/80 bg-purple-50/70 dark:bg-purple-950/40 shadow-xs overflow-hidden shrink-0 h-8">
                               <button
                                 type="button"
                                 onClick={() => onGenerateVideo(trend.id)}
                                 disabled={generatingVideoId === trend.id}
-                                className="h-8 px-2.5 inline-flex items-center justify-center gap-1.5 font-semibold text-xs text-purple-700 dark:text-purple-300 hover:bg-purple-100/80 dark:hover:bg-purple-900/50 transition cursor-pointer border-r border-purple-300 dark:border-purple-700/80 disabled:opacity-50 active:scale-[0.98]"
+                                className="flex-1 sm:flex-initial h-8 px-2.5 inline-flex items-center justify-center gap-1.5 font-semibold text-xs text-purple-700 dark:text-purple-300 hover:bg-purple-100/80 dark:hover:bg-purple-900/50 transition cursor-pointer border-r border-purple-300 dark:border-purple-700/80 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap"
                                 title={lang === 'vi' ? 'Tạo video ngắn 9:16 (15-30s) từ xu hướng này' : 'Create 9:16 short video'}
                               >
                                 <Film className={`w-3.5 h-3.5 ${generatingVideoId === trend.id ? 'animate-spin' : ''}`} />
-                                <span className="hidden sm:inline">
+                                <span>
                                   {generatingVideoId === trend.id
                                     ? (lang === 'vi' ? 'Đang tạo...' : 'Creating...')
                                     : (lang === 'vi' ? 'Tạo Video' : 'Create Video')}
@@ -646,10 +699,10 @@ export default function TrendsTab({
                                   }
                                 }}
                                 disabled={generatingVideoId === trend.id}
-                                className="h-8 px-1.5 inline-flex items-center justify-center text-purple-700 dark:text-purple-300 hover:bg-purple-100/80 dark:hover:bg-purple-900/50 transition cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+                                className="h-8 px-2 inline-flex items-center justify-center text-purple-700 dark:text-purple-300 hover:bg-purple-100/80 dark:hover:bg-purple-900/50 transition cursor-pointer disabled:opacity-50 active:scale-[0.98]"
                                 title={lang === 'vi' ? 'Chọn mẫu video cụ thể hoặc xem trước slide' : 'Select template or preview slides'}
                               >
-                                <ChevronDown className="w-3 h-3" />
+                                <ChevronDown className="w-3.5 h-3.5" />
                               </button>
                             </div>
 
@@ -694,51 +747,53 @@ export default function TrendsTab({
                         )
                       )}
 
-                      {/* Delete Trend Button */}
+                      {/* Delete Trend Button (Desktop only - sits at the end of toolbar) */}
                       {onDeleteTrend && (
-                        confirmDeleteId === trend.id ? (
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                setIsDeletingId(trend.id);
-                                try {
-                                  await onDeleteTrend(trend.id);
-                                } finally {
-                                  setIsDeletingId(null);
+                        <div className="hidden sm:block shrink-0">
+                          {confirmDeleteId === trend.id ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  setIsDeletingId(trend.id);
+                                  try {
+                                    await onDeleteTrend(trend.id);
+                                  } finally {
+                                    setIsDeletingId(null);
+                                    setConfirmDeleteId(null);
+                                  }
+                                }}
+                                disabled={isDeletingId === trend.id}
+                                className="btn btn-sm btn-danger px-2 text-[11px] h-8"
+                              >
+                                {isDeletingId === trend.id ? '...' : (t('btn_delete') || 'Xóa')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   setConfirmDeleteId(null);
-                                }
-                              }}
-                              disabled={isDeletingId === trend.id}
-                              className="btn btn-sm btn-danger px-2 text-[11px] h-9 sm:h-8"
-                            >
-                              {isDeletingId === trend.id ? '...' : (t('btn_delete') || 'Xóa')}
-                            </button>
+                                }}
+                                className="btn btn-sm btn-secondary px-2 text-[11px] h-8"
+                              >
+                                {t('btn_cancel') || 'Hủy'}
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setConfirmDeleteId(null);
+                                setConfirmDeleteId(trend.id);
                               }}
-                              className="btn btn-sm btn-secondary px-2 text-[11px] h-9 sm:h-8"
+                              className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-800 transition-colors"
+                              title={lang === 'vi' ? 'Xóa bản ghi xu hướng này' : 'Delete this trend'}
                             >
-                              {t('btn_cancel') || 'Hủy'}
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setConfirmDeleteId(trend.id);
-                            }}
-                            className="h-9 w-9 sm:h-8 sm:w-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0"
-                            title={lang === 'vi' ? 'Xóa bản ghi xu hướng này' : 'Delete this trend'}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
