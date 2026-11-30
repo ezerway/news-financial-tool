@@ -432,16 +432,44 @@ export async function renderTrendVideo(
 
   // 8. Tự động tạo hoặc cập nhật bản ghi trong bảng reels
   const cleanTitle = cleanForbiddenWords(trend.title);
-  const caption = `🔥 [BẢN TIN THỊ TRƯỜNG] ${cleanTitle}\n\n${script.slide1.headline}\n\n👉 Đăng ký kênh để cập nhật tin tức kinh tế & tài chính mỗi ngày!\n\n#FinancialNews #TinTuc #TaiChinh #KinhTe #ThiTruong`;
 
-  const articlesList = (trend.articles || [])
-    .filter((a) => a.url && !a.url.includes('google.com'))
-    .map((a, i) => `${i + 1}. [${a.source || 'Báo chí'}]: ${convertToRedirectUrl(a.url)}`)
-    .join('\n');
+  let caption = '';
+  let commentContent = '';
 
-  const commentContent = articlesList
-    ? `🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:\n${articlesList}\n\n#NguonTin #BaoChi #ThongTinChinhXac`
-    : `🔗 Nguồn tin tham khảo từ các cơ quan báo chí chính thống.`;
+  if (targetLang === 'ja') {
+    caption = `🔥【マーケット速報】${cleanTitle}\n\n${script.slide1.headline}\n\n👉 毎日の最新の経済・金融トレンドをフォロー！\n\n#FinancialNews #経済 #金融 #株式 #マーケット #速報`;
+
+    const articlesList = (trend.articles || [])
+      .filter((a) => a.url && !a.url.includes('google.com'))
+      .map((a, i) => `${i + 1}. 【${a.source || '報道'}】: ${convertToRedirectUrl(a.url)}`)
+      .join('\n');
+
+    commentContent = articlesList
+      ? `🔗 記事の詳細・出典元リンク一覧：\n${articlesList}\n\n#出典 #一次情報 #公式報道`
+      : `🔗 公式報道機関からの最新情報を更新中。`;
+  } else if (targetLang === 'en') {
+    caption = `🔥 [MARKET NEWS] ${cleanTitle}\n\n${script.slide1.headline}\n\n👉 Follow for daily financial & market insights!\n\n#FinancialNews #MarketNews #Finance #Economy #Trading #Stocks`;
+
+    const articlesList = (trend.articles || [])
+      .filter((a) => a.url && !a.url.includes('google.com'))
+      .map((a, i) => `${i + 1}. [${a.source || 'News'}]: ${convertToRedirectUrl(a.url)}`)
+      .join('\n');
+
+    commentContent = articlesList
+      ? `🔗 Verified news sources and reference articles:\n${articlesList}\n\n#NewsSources #FactCheck #OfficialNews`
+      : `🔗 Sourced from official financial and business news outlets.`;
+  } else {
+    caption = `🔥 [BẢN TIN THỊ TRƯỜNG] ${cleanTitle}\n\n${script.slide1.headline}\n\n👉 Đăng ký kênh để cập nhật tin tức kinh tế & tài chính mỗi ngày!\n\n#FinancialNews #TinTuc #TaiChinh #KinhTe #ThiTruong`;
+
+    const articlesList = (trend.articles || [])
+      .filter((a) => a.url && !a.url.includes('google.com'))
+      .map((a, i) => `${i + 1}. [${a.source || 'Báo chí'}]: ${convertToRedirectUrl(a.url)}`)
+      .join('\n');
+
+    commentContent = articlesList
+      ? `🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:\n${articlesList}\n\n#NguonTin #BaoChi #ThongTinChinhXac`
+      : `🔗 Nguồn tin tham khảo từ các cơ quan báo chí chính thống.`;
+  }
 
   const existingReel = trend.id
     ? (db.prepare('SELECT id FROM reels WHERE trend_id = ?').get(trend.id) as { id: string } | undefined)

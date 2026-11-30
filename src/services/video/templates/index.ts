@@ -145,6 +145,7 @@ export function removeEllipsisAndCleanText(text: string): string {
     .replace(/\.{2,}|…/g, '.') // Thay ... hoặc … bằng dấu chấm
     .replace(/\s*\.\s*\./g, '.')
     .replace(/^(?:[\s•\-\*]*(?:(?:ý\s*chính|ý|điểm|luận\s*điểm|mục)\s*\d+|ý\s*chính)[\s:.\-\/–—,]*\s*)+/i, '')
+    .replace(/^(?:[\s•\-\*]*(?:nội\s*dung\s*(?:chi\s*tiết)?|tiêu\s*đề|tóm\s*tắt|detailed\s*content|summary|content)[\s:.\-\/–—,]*\s*)+/gi, '')
     .replace(/^[•\-\*]*\s*\d+[\.\:\)\-]\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();

@@ -223,24 +223,24 @@ export async function generateFacebookPostWithOllama(
   factsContext: string,
   sourceUrls: string[],
   tone = 'chuyên gia, sắc sảo, khách quan',
-  customModel?: string
+  customModel?: string,
+  regionHashtags?: string
 ): Promise<{ postContent: string; commentContent: string }> {
   const config = getOllamaConfig();
   const targetModel = customModel || config.postModel || config.model;
 
   const system = `Bạn là một chuyên gia sáng tạo nội dung mạng xã hội hàng đầu về tài chính, kinh tế và tin tức xã hội tại Việt Nam.
-Nhiệm vụ của bạn là viết một bài đăng Facebook hấp dẫn, sâu sắc dựa trên các dữ kiện được cung cấp.
+Nhiệm vụ của bạn là viết một bài đăng Facebook hấp dẫn, sâu sắc bằng TIẾNG VIỆT (Việt hóa toàn bộ nội dung tin tức nếu dữ liệu là tin quốc tế) dựa trên các dữ kiện được cung cấp.
 
 QUY CÁCH BÀI VIẾT:
 1. Hook mở đầu thu hút, có emoji phù hợp chủ đề.
 2. Thân bài gồm 3-4 ý chính có số liệu thực tế, sự kiện từ dữ liệu cung cấp (gạch đầu dòng rõ ràng, không sao chép nguyên văn).
 3. 1 câu hỏi tương tác văn minh kích thích thảo luận.
-4. 3-5 hashtag phù hợp (#TinTuc #XuHuong #KinhTe).
+4. Bắt buộc có các hashtag phù hợp (#TinTuc #XuHuong #KinhTe ${regionHashtags || ''}).
 5. TUYỆT ĐỐI KHÔNG chèn link bài báo vào bài viết (để không bị bóp tương tác). Cuối bài ghi: "👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!".
 6. Định dạng đầu ra JSON duy nhất:
 {
-  "post_content": "nội dung bài đăng...",
-  "comment_content": "bình luận chứa link nguồn..."
+  "post_content": "nội dung bài đăng Facebook ở đây"
 }`;
 
   // Cắt gọn ngữ cảnh dữ kiện tối đa ~2.400 ký tự để prompt gọn nhẹ, tốc độ sinh trên VPS CPU nhanh gấp 4 lần
@@ -252,10 +252,7 @@ Phong cách: ${tone}
 Dữ kiện và số liệu báo chí:
 ${trimmedFacts}
 
-Danh sách link nguồn báo chí:
-${sourceUrls.slice(0, 3).map((u, i) => `${i + 1}. ${u}`).join('\n')}
-
-Hãy tạo bài viết Facebook và bình luận nguồn theo định dạng JSON yêu cầu:`;
+Hãy tạo bài viết Facebook theo định dạng JSON yêu cầu:`;
 
   logActivity('INFO', 'OLLAMA', `Đang gọi Ollama (${targetModel}) để tạo bài viết cho: "${trendTitle}" (timeout: ${Math.round(Math.max(config.timeoutMs, 90000) / 1000)}s)...`);
 
@@ -263,23 +260,18 @@ Hãy tạo bài viết Facebook và bình luận nguồn theo định dạng JSO
     model: targetModel,
     system,
     temperature: 0.4,
-    numPredict: 550,
+    numPredict: 500,
     timeoutMs: Math.max(config.timeoutMs, 90000),
   });
 
   // Trích xuất an toàn JSON từ phản hồi của Ollama
   const parsed = parseAiJsonPostResponse(response);
   let postContent = parsed.postContent;
-  let commentContent = parsed.commentContent;
 
   if (!postContent) {
     postContent = `🔥 XU HƯỚNG MỚI: ${trendTitle}\n\nThông tin cập nhật chi tiết về sự việc đang thu hút sự chú ý của dư luận.\n\n👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!`;
   }
 
-  if (!commentContent && sourceUrls.length > 0) {
-    commentContent = `🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:\n${sourceUrls.map((u, i) => `${i + 1}. ${u}`).join('\n')}`;
-  }
-
   logActivity('SUCCESS', 'OLLAMA', `Ollama (${targetModel}) đã tạo bài viết thành công cho "${trendTitle}".`);
-  return { postContent, commentContent };
+  return { postContent, commentContent: '' };
 }

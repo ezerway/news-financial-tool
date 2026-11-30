@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import db, { logActivity } from '@/lib/db';
+import db, { logActivity, resolveTargetLanguage } from '@/lib/db';
 import { TrendItem } from '@/types';
 import { generateVideoSlideScript, sanitizeAndFormatScript } from '@/services/video-script-generator';
 
@@ -26,12 +26,14 @@ export async function GET(
       trendRow = db.prepare('SELECT * FROM trends WHERE video_path = ?').get(reel.video_path);
     }
 
+    const targetLang = resolveTargetLanguage(trendRow?.geo || reel.geo || 'VN');
+
     // Nếu tìm thấy xu hướng có kịch bản đã lưu
     if (trendRow?.slide_script_json) {
       try {
         const parsed = JSON.parse(trendRow.slide_script_json);
         if (parsed && parsed.intro && parsed.slide1) {
-          const sanitized = sanitizeAndFormatScript(parsed);
+          const sanitized = sanitizeAndFormatScript(parsed, targetLang);
           return NextResponse.json({
             success: true,
             script: sanitized,
@@ -52,7 +54,7 @@ export async function GET(
       try {
         const parsed = JSON.parse(reel.slide_script_json);
         if (parsed && parsed.intro && parsed.slide1) {
-          const sanitized = sanitizeAndFormatScript(parsed);
+          const sanitized = sanitizeAndFormatScript(parsed, targetLang);
           return NextResponse.json({
             success: true,
             script: sanitized,

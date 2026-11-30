@@ -586,10 +586,9 @@ export async function executePublishAndComment(
 
     try {
       const comments = convertCommentLinks(post.comment_content || '')
-        .split(/\r?\n|\|/)
+        .split('|')
         .map((c) => replaceDateWildcards(c.trim()))
-        .filter(Boolean)
-        .reverse();
+        .filter(Boolean);
 
       if (comments.length === 0) {
         logActivity('INFO', 'COMMENT', 'Không có nội dung bình luận để gửi.');
@@ -880,10 +879,9 @@ export async function executeCommentOnly(
     await handleProfileSwitcherModal(page, pageName);
 
     const comments = convertCommentLinks(post.comment_content || '')
-      .split(/\r?\n|\|/)
+      .split('|')
       .map((c) => replaceDateWildcards(c.trim()))
-      .filter(Boolean)
-      .reverse();
+      .filter(Boolean);
 
     if (comments.length === 0) {
       logActivity('INFO', 'COMMENT', '[Comment Only] Không có nội dung bình luận để gửi.');

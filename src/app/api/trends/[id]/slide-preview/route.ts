@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import db, { logActivity } from '@/lib/db';
+import db, { logActivity, resolveTargetLanguage } from '@/lib/db';
 import { TrendItem } from '@/types';
 import { generateVideoSlideScript, sanitizeAndFormatScript } from '@/services/video-script-generator';
 
@@ -22,12 +22,14 @@ export async function GET(
       articles: row.articles_json ? JSON.parse(row.articles_json) : [],
     };
 
+    const targetLang = resolveTargetLanguage(trend.geo || 'VN');
+
     // 1. ƯU TIÊN TRẢ VỀ NGAY NẾU ĐÃ CÓ KỊCH BẢN SLIDE TRONG CSDL (từ lần tạo video trước hoặc preview trước)
     if (row.slide_script_json) {
       try {
         const existingScript = JSON.parse(row.slide_script_json);
         if (existingScript && existingScript.intro && existingScript.slide1) {
-          const sanitized = sanitizeAndFormatScript(existingScript);
+          const sanitized = sanitizeAndFormatScript(existingScript, targetLang);
           return NextResponse.json({
             success: true,
             script: sanitized,

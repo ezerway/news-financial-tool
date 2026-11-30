@@ -93,8 +93,8 @@ export async function generateVideoSlideScript(trend: TrendItem): Promise<VideoS
   const ollamaConfig = getOllamaConfig();
   if (ollamaConfig.enabled && ollamaConfig.videoMode === 'primary') {
     try {
-      logActivity('INFO', 'VIDEO_SCRIPT', `Chế độ Ollama Primary đang sinh kịch bản Slide (${ollamaConfig.videoModel}) cho: "${trend.title}"...`);
-      const ollamaScript = await generateVideoSlideScriptWithOllama(trend, exactArticles, ollamaConfig.videoModel);
+      logActivity('INFO', 'VIDEO_SCRIPT', `Chế độ Ollama Primary đang sinh kịch bản Slide (${ollamaConfig.videoModel}) cho: "${trend.title}" [${targetLang}]...`);
+      const ollamaScript = await generateVideoSlideScriptWithOllama(trend, exactArticles, ollamaConfig.videoModel, targetLang);
       if (ollamaScript && ollamaScript.slide1?.headline) {
         logActivity('SUCCESS', 'VIDEO_SCRIPT', `Đã tạo kịch bản slide thành công qua Ollama Primary (${ollamaConfig.videoModel})`);
         return sanitizeAndFormatScript(ollamaScript, targetLang);
@@ -296,8 +296,8 @@ Trả về DUY NHẤT một JSON hợp lệ dạng:
   // 3. Tầng 3: Ollama Local AI Fallback (VPS) - kích hoạt khi videoMode !== 'disabled' hoặc khi không có/hết quota Gemini
   if (ollamaConfig.enabled && ollamaConfig.videoMode !== 'disabled') {
     try {
-      logActivity('INFO', 'VIDEO_SCRIPT', `Đang sinh kịch bản Slide dự phòng bằng Ollama Local AI (${ollamaConfig.videoModel}) cho: "${trend.title}"...`);
-      const ollamaScript = await generateVideoSlideScriptWithOllama(trend, exactArticles, ollamaConfig.videoModel);
+      logActivity('INFO', 'VIDEO_SCRIPT', `Đang sinh kịch bản Slide dự phòng bằng Ollama Local AI (${ollamaConfig.videoModel}) cho: "${trend.title}" [${targetLang}]...`);
+      const ollamaScript = await generateVideoSlideScriptWithOllama(trend, exactArticles, ollamaConfig.videoModel, targetLang);
       if (ollamaScript && ollamaScript.slide1?.headline) {
         logActivity('SUCCESS', 'VIDEO_SCRIPT', `Đã tạo kịch bản slide thành công qua Ollama Local AI (${ollamaConfig.videoModel})`);
         return sanitizeAndFormatScript(ollamaScript, targetLang);
@@ -318,7 +318,8 @@ Trả về DUY NHẤT một JSON hợp lệ dạng:
 async function generateVideoSlideScriptWithOllama(
   trend: TrendItem,
   exactArticles: NewsArticle[],
-  customModel?: string
+  customModel?: string,
+  targetLang: string = 'vi'
 ): Promise<VideoSlideScript | null> {
   const config = getOllamaConfig();
   const targetModel = customModel || config.videoModel || config.model;
@@ -328,7 +329,99 @@ async function generateVideoSlideScriptWithOllama(
     .map((a, i) => `[${a.source || 'Báo chí'}] ${a.title}:\n${(a.content || a.snippet || '').slice(0, 700)}`)
     .join('\n\n');
 
-  const system = `Bạn là biên tập viên tin tức kinh tế, tài chính & xã hội chuyên nghiệp.
+  let system = '';
+  let prompt = '';
+
+  if (targetLang === 'ja') {
+    system = `あなたはプロの経済・金融ニュース編集者です。
+与えられたニュース記事を読み、9:16縦型動画スライド用の要約を作成してください（最も重要な事実と数値を3〜5個の重要ポイントにまとめる）。
+
+ルール:
+1. 各要約（fragment）は完全な日本語の1文（30〜50文字程度）、文末は句点（。）で終わること。
+2. 省略記号（…）や中途半端な文は禁止。
+3. 禁止単語：「Google」「Slide」「スライド」は使用しないこと。
+4. 文頭に「要点1:」「1.」「・」「-」などの記号・番号は付けないこと。
+5. 必ず以下の有効なJSON形式のみを返してください:
+{
+  "intro": {
+    "categoryLabel": "マーケット速報",
+    "mainTitle": "Financial News",
+    "tagline": "最新の経済・市場動向まとめ"
+  },
+  "slide1": {
+    "category": "注目ニュース",
+    "headline": "メインヘッドライン（15文字程度）",
+    "timestamp": "最新情報"
+  },
+  "contentSlides": [
+    {
+      "title": "重要ポイントと最新数値",
+      "fragments": [
+        "主要な出来事と重要数値を簡潔に述べた文。",
+        "背景や関連機関の動向を説明する文。",
+        "市場や投資家への影響についての文。"
+      ]
+    }
+  ],
+  "outro": {
+    "ctaText": "毎日のお金の情報をフォロー",
+    "subText": "経済の最新トレンドをお届け"
+  }
+}`;
+
+    prompt = `トレンドテーマ: "${trend.title}"
+地域: ${trend.geo || 'JP'}
+
+ニュース記事情報:
+${articlesContext || trend.title}
+
+上記ルールに従い、日本語のJSON形式で返してください:`;
+  } else if (targetLang === 'en') {
+    system = `You are a professional financial & business news editor.
+Your task: Read the provided articles and create a 9:16 vertical short video slide script with EXACTLY 3 TO 5 KEY HIGHLIGHTS containing facts and figures.
+
+RULES:
+1. Each key point (fragment) must be a punchy, complete English sentence (15-25 words) ending with a period.
+2. NEVER use ellipses (...) or incomplete sentences.
+3. NEVER use words like "Google", "Slide", or "Presentation".
+4. NEVER prefix lines with numbering like "Key 1:", "1.", "•", or "-". Write the direct summary sentence.
+5. You MUST return ONLY valid JSON in this exact structure:
+{
+  "intro": {
+    "categoryLabel": "MARKET BREAKING",
+    "mainTitle": "Financial News",
+    "tagline": "Top financial & market movements"
+  },
+  "slide1": {
+    "category": "BREAKING NEWS",
+    "headline": "Concise breaking news headline",
+    "timestamp": "Latest"
+  },
+  "contentSlides": [
+    {
+      "title": "Key Highlights & Market Data",
+      "fragments": [
+        "Primary market movement reported with critical numbers and percentages.",
+        "Catalysts and background driving the immediate business decision.",
+        "Expected impact on investors, industry peers, and the wider economy."
+      ]
+    }
+  ],
+  "outro": {
+    "ctaText": "Follow for daily financial updates",
+    "subText": "Market moves & insights daily"
+  }
+}`;
+
+    prompt = `Trend Topic: "${trend.title}"
+Region: ${trend.geo || 'US'}
+
+Source Articles:
+${articlesContext || trend.title}
+
+Generate the video script in English matching the JSON format:`;
+  } else {
+    system = `Bạn là biên tập viên tin tức kinh tế, tài chính & xã hội chuyên nghiệp.
 Nhiệm vụ của bạn: Đọc kỹ thông tin bài báo và tạo kịch bản video dọc 9:16 gồm ĐÚNG TỪ 3 ĐẾN 5 Ý CHÍNH quan trọng nhất chứa số liệu thực tế, mốc thời gian.
 
 NGUYÊN TẮC BẮT BUỘC:
@@ -364,13 +457,14 @@ NGUYÊN TẮC BẮT BUỘC:
   }
 }`;
 
-  const prompt = `Chủ đề xu hướng: "${trend.title}"
+    prompt = `Chủ đề xu hướng: "${trend.title}"
 Khu vực: ${trend.geo || 'VN'}
 
 Thông tin bài báo nguồn:
 ${articlesContext || trend.title}
 
 Hãy tạo kịch bản JSON theo đúng định dạng:`;
+  }
 
   const response = await queryOllama(prompt, {
     model: targetModel,
