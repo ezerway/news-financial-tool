@@ -27,10 +27,26 @@ export function resolveGeminiApiKey(): string {
 }
 
 /**
- * Tạo hashtag khu vực tương ứng cho bài viết Facebook
+ * Tạo hashtag khu vực tương ứng cho bài viết Facebook theo ngôn ngữ và vùng miền
  */
-export function getRegionHashtags(geo?: string): string {
+export function getRegionHashtags(geo?: string, language?: string): string {
   const g = (geo || 'VN').toUpperCase();
+  const lang = (language || 'vi').toLowerCase();
+
+  if (lang.startsWith('ja') || g === 'JP') {
+    return '#日本 #Japan #JP #トレンド';
+  }
+
+  if (lang.startsWith('en')) {
+    if (g === 'SG') return '#Singapore #SG #GlobalNews';
+    if (g === 'US') return '#USA #US #UnitedStates #GlobalNews';
+    if (g === 'GB' || g === 'UK') return '#UK #Britain #UnitedKingdom #GlobalNews';
+    if (g === 'CA') return '#Canada #CA #GlobalNews';
+    if (g === 'AU') return '#Australia #AU #GlobalNews';
+    return '#GlobalNews #WorldNews';
+  }
+
+  // Mặc định Tiếng Việt
   if (g === 'SG') return '#TinQuocTe #Singapore #SG';
   if (g === 'US') return '#TinQuocTe #HoaKy #My #US';
   if (g === 'GB' || g === 'UK') return '#TinQuocTe #AnhQuoc #UK';
@@ -182,28 +198,29 @@ export async function generateSocialPost(
       .join('\n\n');
 
   const targetLang = resolveTargetLanguage(trend.geo || 'VN');
-  const regionHashtags = getRegionHashtags(trend.geo);
+  const regionHashtags = getRegionHashtags(trend.geo, targetLang);
 
   // ƯU TIÊN 1: Nếu người dùng cấu hình "Ưu tiên chạy Ollama" cho bài viết (Primary Mode)
   if (ollamaConfig.enabled && ollamaConfig.postMode === 'primary') {
     try {
-      logActivity('INFO', 'GENERATE', `Chế độ Ollama Primary đang chạy (${ollamaConfig.postModel}) để tạo bài viết cho: "${trend.title}"...`);
+      logActivity('INFO', 'GENERATE', `Chế độ Ollama Primary đang chạy (${ollamaConfig.postModel}) để tạo bài viết cho: "${trend.title}" [${targetLang}]...`);
       const res = await generateFacebookPostWithOllama(
         trend.title,
         buildOllamaArticlesContext(),
         sourceUrls,
         tone,
         ollamaConfig.postModel,
-        regionHashtags
+        regionHashtags,
+        targetLang
       );
       if (res.postContent) {
         postContent = res.postContent;
         if (res.commentContent && res.commentContent.includes('http')) {
           commentContent = res.commentContent;
         } else {
-          commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, 'vi');
+          commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, targetLang);
         }
-        logActivity('SUCCESS', 'GENERATE', `Ollama Primary (${ollamaConfig.postModel}) đã tạo bài viết thành công.`);
+        logActivity('SUCCESS', 'GENERATE', `Ollama Primary (${ollamaConfig.postModel}) đã tạo bài viết thành công [${targetLang}].`);
       }
     } catch (ollamaPrimaryErr: any) {
       logActivity('WARN', 'GENERATE', `Ollama Primary gặp sự cố (${ollamaPrimaryErr?.message}), tự động chuyển sang Gemini.`);
@@ -227,12 +244,112 @@ ${bodySnippet}
         })
         .join('\n\n');
 
-      // Facebook text post phục vụ fanpage Việt Nam (chưa hỗ trợ audience location targeting),
-      // nên toàn bộ nội dung tin tức quốc tế đều được Việt hóa chuẩn mực, kèm hashtag khu vực tương ứng.
-      const prompt = `
+      // Facebook text post đã hỗ trợ target theo region của bài viết
+      // Do đó, nội dung bài viết và bình luận nguồn được tạo theo đúng ngôn ngữ bản địa của region (targetLang: en, ja, vi...)
+      let prompt = '';
+      if (targetLang === 'ja') {
+        prompt = `
+あなたは日本の経済・金融・トレンドニュースに精通したトップクラスのSNSコンテンツ編集者です。
+Facebookの地域ターゲティング機能（日本地域向け）に最適化された、深く洞察力のあるFacebook投稿を【日本語】で作成してください。
+
+■ トピック情報:
+- トピック: "${trend.title}"
+- 推定トラフィック/関心度: ${trend.approx_traffic || '多数の関心'}
+- 対象地域: ${trend.geo || 'JP'}
+- 文体・トーン: ${tone}
+
+■ 提供された公式報道・ニュース記事:
+${articlesContext}
+
+══════════════════════════════════════════════════════════════════════
+🚨 必須ルール（厳格に遵守してください）:
+══════════════════════════════════════════════════════════════════════
+1. 言語: 必ず自然で洗練された【日本語】で執筆してください。専門用語や固有名詞は正確に表記してください。
+2. 報道内容の精読とデータ抽出:
+   - 記事に記載された実際の数値、統計、パーセンテージ、関係機関・企業名、時系列、背景を的確に抽出して盛り込んでください。
+3. 剽窃の禁止・独自要約:
+   - 記事の文章をそのままコピー＆ペーストせず、自分自身の言葉で自然かつ魅力的に再構成してください。
+4. 正確性と客観性:
+   - 事実を歪曲したり誇張したりせず、公式報道に基づいた信頼性の高い内容にしてください。
+
+══════════════════════════════════════════════════════════════════════
+投稿の構成・フォーマット:
+1. Facebook投稿本文 (post_content):
+   - 読者の興味を引く魅力的なフック（関連絵文字付き）。
+   - 本文は箇条書き（3〜4項目）で、具体的な数値・ファクトを分かりやすく整理。
+   - 読者の建設的な意見を促す1つの問いかけ。
+   - 必須ハッシュタグ: #ニュース #トレンド #${trend.category === 'finance' ? '金融 #ビジネス #経済' : '社会 #最新トレンド'} ${regionHashtags}
+   - Facebookのリーチ低下を防ぐため、本文中にURLリンクは絶対に記載しないでください。投稿の末尾は必ず「👇 元記事・出典リンク一覧は最初のコメント欄に掲載しています！」で締めくくってください。
+
+2. 最初のコメント (comment_content):
+   - 読者が確認・検証できるよう、上記の公式報道リンク一覧を整理したコメント。
+   例:
+   "🔗 記事の詳細・出典元リンク一覧：
+   1. [メディア名]: [URL]
+   2. [メディア名]: [URL]
+
+   #出典 #一次情報 #公式報道"
+
+必ず有効なJSONのみを返してください（markdown \`\`\`json 等の装飾は含めないでください）:
+{
+  "post_content": "ここに日本語のFacebook投稿本文",
+  "comment_content": "ここに日本語の出典コメント"
+}
+`;
+      } else if (targetLang === 'en') {
+        prompt = `
+You are a professional social media content editor and business/finance journalist (Bloomberg / Reuters style).
+Your task is to write an engaging, insightful Facebook post in 【ENGLISH】 optimized for Facebook region audience targeting (${trend.geo || 'US/Global'}).
+
+■ Topic Information:
+- Trend Topic: "${trend.title}"
+- Estimated Traffic / Volume: ${trend.approx_traffic || 'High search volume'}
+- Target Region: ${trend.geo || 'US'}
+- Tone: ${tone}
+
+■ Source News Articles:
+${articlesContext}
+
+══════════════════════════════════════════════════════════════════════
+🚨 MANDATORY GUIDELINES (STRICT COMPLIANCE REQUIRED):
+══════════════════════════════════════════════════════════════════════
+1. LANGUAGE: Write entirely in natural, authoritative, punchy 【ENGLISH】.
+2. EXTRACT CONCRETE DATA & FACTS:
+   - Highlight key statistics, dates, figures, names of organizations/people, and verified event details mentioned in the articles above.
+3. DO NOT COPY-PASTE:
+   - Synthesize and rewrite the narrative in your own clear, engaging style. Never copy article paragraphs verbatim.
+4. ACCURACY & INTEGRITY:
+   - Maintain journalistic balance and objective analysis. Never fabricate or speculate beyond what official sources report.
+
+══════════════════════════════════════════════════════════════════════
+OUTPUT STRUCTURE:
+1. FACEBOOK POST (post_content):
+   - An attention-grabbing hook opening with relevant emojis.
+   - Body with 3-4 bullet points detailing key facts and numbers.
+   - 1 civil, engaging call-to-action question encouraging thoughtful discussion.
+   - MANDATORY hashtags: #BreakingNews #Trending #${trend.category === 'finance' ? 'Finance #Markets #Economy' : 'Headlines #WorldNews'} ${regionHashtags}
+   - NEVER put external links in the caption (to preserve Facebook Reach distribution). End the post with: "👇 Detailed source articles and official links are in the first comment below!".
+
+2. FIRST COMMENT (comment_content):
+   - A clean list of verified publisher source links for reader reference:
+   Example:
+   "🔗 Verified news sources and reference articles:
+   1. [Publisher Name]: [URL]
+   2. [Publisher Name]: [URL]
+
+   #NewsSources #FactCheck #OfficialNews"
+
+Return ONLY valid JSON (no markdown \`\`\`json wrappers):
+{
+  "post_content": "Facebook post content in English here",
+  "comment_content": "Source comment content in English here"
+}
+`;
+      } else {
+        prompt = `
 Bạn là một chuyên gia sáng tạo nội dung mạng xã hội chuyên nghiệp, có tư duy báo chí chuẩn mực, chuyên viết về tin tức thị trường, kinh tế, tài chính và các xu hướng nóng.
 
-Hãy đọc và nghiên cứu kỹ NỘI DUNG CHI TIẾT từ các bài báo chính thống dưới đây để viết 1 bài đăng Facebook tổng hợp sâu sắc:
+Hãy đọc và nghiên cứu kỹ NỘI DUNG CHI TIẾT từ các bài báo chính thống dưới đây để viết 1 bài đăng Facebook tổng hợp sâu sắc bằng 【TIẾNG VIỆT】:
 - Chủ đề xu hướng: "${trend.title}"
 - Lượt tìm kiếm ước tính: ${trend.approx_traffic || 'quan tâm lớn'}
 - Khu vực địa lý: ${trend.geo || 'VN'}
@@ -243,21 +360,14 @@ ${articlesContext}
 ══════════════════════════════════════════════════════════════════════
 🚨 NGUYÊN TẮC BẮT BUỘC KHI TỔNG HỢP NỘI DUNG (TUYỆT ĐỐI TUÂN THỦ):
 ══════════════════════════════════════════════════════════════════════
-1. BẢN TIN ĐĂNG TRÊN FANPAGE PHỤC VỤ ĐỘC GIẢ VIỆT NAM (VIỆT HÓA TOÀN BỘ NỘI DUNG QUỐC TẾ):
-   - Dù bài báo gốc bằng tiếng Anh, tiếng Nhật hay ngôn ngữ nào khác, bạn BẮT BUỘC PHẢI TỔNG HỢP, DỊCH THUẬT VÀ VIẾT TOÀN BỘ BÀI ĐĂNG BẰNG TIẾNG VIỆT tự nhiên, mạch lạc, hấp dẫn.
-   - Giữ nguyên các danh xưng, tên riêng tổ chức/nhân vật quốc tế và các mã chứng khoán/đơn vị tiền tệ chuẩn (USD, SGD, JPY, EUR).
-
+1. BẢN TIN CHUẨN TIẾNG VIỆT TỰ NHIÊN:
+   - Viết bài bằng tiếng Việt tự nhiên, mạch lạc, hấp dẫn. Giữ nguyên các danh xưng, tên riêng tổ chức/nhân vật quốc tế và các mã chứng khoán/đơn vị tiền tệ chuẩn (USD, SGD, JPY, EUR).
 2. ĐỌC HIỂU VÀ CHẮT LỌC SỐ LIỆU TỪ NỘI DUNG BÀI BÁO:
-   - Phải khai thác các SỐ LIỆU THỰC TẾ, MỐC THỜI GIAN, TÊN TỔ CHỨC / CÁ NHÂN LIÊN QUAN, BỐI CẢNH đã được đề cập trong nội dung các bài báo phía trên (ví dụ: tỷ giá, số lượng, phần trăm, giá trị hợp đồng, kết luận thanh tra, diễn biến cụ thể).
-   - Tổng hợp đa chiều từ các nguồn bài báo để người đọc có cái nhìn toàn diện, không phiến diện.
-
+   - Phải khai thác các SỐ LIỆU THỰC TẾ, MỐC THỜI GIAN, TÊN TỔ CHỨC / CÁ NHÂN LIÊN QUAN, BỐI CẢNH đã được đề cập trong nội dung các bài báo phía trên.
 3. KHÔNG COPY-PASTE NGUYÊN VĂN CÂU CHỮ:
    - Nội dung bài đăng phải do bạn TỰ TỔNG HỢP VÀ VIẾT LẠI hoàn toàn bằng văn phong tự nhiên, mạch lạc, súc tích và hấp dẫn.
-   - TUYỆT ĐỐI KHÔNG sao chép nguyên văn các câu văn hoặc đoạn văn của bài báo để tránh vi phạm bản quyền và tránh bị Facebook bóp tương tác.
-
 4. THÔNG TIN CHUẨN XÁC, KHÔNG BỊA ĐẶT / SUY DIỄN SAI LỆCH:
    - Không bóp méo sự thật, không suy diễn sai lệch so với bản tin gốc của báo chí chính thống.
-   - Bình luận, gợi mở thảo luận phải văn minh, tôn trọng pháp luật và đạo đức mạng xã hội; tuyệt đối không vu khống, xúc phạm danh dự của bất kỳ ai.
 
 ══════════════════════════════════════════════════════════════════════
 QUY CÁCH ĐỊNH DẠNG:
@@ -266,14 +376,16 @@ QUY CÁCH ĐỊNH DẠNG:
    - Thân bài gồm 3-4 ý chính được tổng hợp lại bằng tiếng Việt, chứa số liệu và dữ kiện thực tế từ bài báo (sử dụng gạch đầu dòng rõ ràng).
    - 1 câu hỏi tương tác văn minh kích thích bạn đọc chia sẻ quan điểm.
    - BẮT BUỘC có các hashtag: #TinTuc #XuHuong #${trend.category === 'finance' ? 'TaiChinh #KinhDoanh' : 'XaHoi'} ${regionHashtags}
-   - TUYỆT ĐỐI KHÔNG chèn link bài báo vào caption bài viết (nhằm giữ tối đa phân phối Reach của Facebook). Kết bài bằng câu: "👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!".
+   - TUYỆT ĐỐI KHÔNG chèn link bài báo vào caption bài viết. Kết bài bằng câu: "👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!".
 
 2. BÌNH LUẬN ĐẦU TIÊN (comment_content):
-   - Bình luận chứa đầy đủ danh sách các liên kết nguồn gốc bài báo chính thống được cung cấp ở trên để độc giả kiểm chứng (TUYỆT ĐỐI KHÔNG DÙNG LINK GOOGLE HAY GOOGLE TRENDS):
+   - Bình luận chứa đầy đủ danh sách các liên kết nguồn gốc bài báo chính thống được cung cấp ở trên:
    Ví dụ:
    "🔗 Nguồn tin và bài viết chi tiết để bạn đọc tham khảo:
    1. [Tên báo]: [URL báo chí thật]
-   2. [Tên báo]: [URL báo chí thật]"
+   2. [Tên báo]: [URL báo chí thật]
+
+   #NguonTin #BaoChi #ThongTinChinhXac"
 
 Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
 {
@@ -281,6 +393,7 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
   "comment_content": "nội dung bình luận nguồn ở đây"
 }
 `;
+      }
 
       let responseText = '';
       const modelsToTry = [
@@ -326,14 +439,16 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
   if (!postContent) {
     try {
       if (ollamaConfig.enabled && (ollamaConfig.postMode !== 'disabled' || !apiKey)) {
-        logActivity('INFO', 'GENERATE', `Kích hoạt Ollama (${ollamaConfig.postModel}) tạo bài viết thay thế cho "${trend.title}"...`);
+        logActivity('INFO', 'GENERATE', `Kích hoạt Ollama (${ollamaConfig.postModel}) tạo bài viết thay thế cho "${trend.title}" [${targetLang}]...`);
         const articlesContext = buildOllamaArticlesContext();
         const fallbackRes = await generateFacebookPostWithOllama(
           trend.title,
           articlesContext,
           sourceUrls,
           tone,
-          ollamaConfig.postModel
+          ollamaConfig.postModel,
+          regionHashtags,
+          targetLang
         );
         if (fallbackRes.postContent) {
           postContent = fallbackRes.postContent;
@@ -342,7 +457,7 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
           } else {
             commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, targetLang);
           }
-          logActivity('SUCCESS', 'GENERATE', `Ollama (${ollamaConfig.postModel}) đã tạo bài viết thành công thay thế Gemini.`);
+          logActivity('SUCCESS', 'GENERATE', `Ollama (${ollamaConfig.postModel}) đã tạo bài viết thành công thay thế Gemini [${targetLang}].`);
         }
       }
     } catch (ollamaFallbackErr: any) {
@@ -350,27 +465,76 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
     }
   }
 
-  // TẦNG 4: Mẫu định dạng dự phòng thông minh (Việt hóa bản tin cho fanpage kèm hashtag khu vực)
+  // TẦNG 4: Mẫu định dạng dự phòng thông minh theo ngôn ngữ vùng miền (targetLang)
   if (!postContent) {
     const topicUpper = trend.title.toUpperCase();
 
-    const articleSummaries = exactArticles.length > 0
-      ? exactArticles.slice(0, 3).map((a) => {
-        let summary = '';
-        if (a.content && a.content.length > 50) {
-          const firstPara = a.content
-            .replace(/^(?:[\s•\-\*]*(?:nội\s*dung\s*(?:chi\s*tiết)?|tiêu\s*đề|tóm\s*tắt|detailed\s*content|summary|content)[\s:.\-\/–—,]*\s*)+/gi, '')
-            .replace(/^Tiêu đề:.*?\n+/i, '')
-            .replace(/^Tóm tắt:.*?\n+/i, '')
-            .replace(/^Nội dung chi tiết:.*?\n+/i, '')
-            .trim();
-          summary = firstPara.slice(0, 160).replace(/\n/g, ' ') + '...';
-        }
-        return `• Theo ${a.source || 'báo chí'}: ${summary || `Ghi nhận tình hình xoay quanh "${a.title}" đang thu hút sự chú ý lớn từ dư luận.`}`;
-      }).join('\n')
-      : `• Diễn biến liên quan đến "${trend.title}" đang được các phương tiện truyền thông cập nhật liên tục.`;
+    if (targetLang === 'ja') {
+      const articleSummaries = exactArticles.length > 0
+        ? exactArticles.slice(0, 3).map((a) => {
+          let summary = '';
+          if (a.content && a.content.length > 50) {
+            summary = a.content.slice(0, 160).replace(/\n/g, ' ') + '...';
+          }
+          return `• 【${a.source || '報道'}】: ${summary || `「${a.title}」に関する動向が大きな注目を集めています。`}`;
+        }).join('\n')
+        : `• 「${trend.title}」に関する最新情報が各メディアで報じられています。`;
 
-    postContent = `🔥 [ĐIỂM TIN XU HƯỚNG] ${topicUpper} 🔥
+      postContent = `🔥【トレンド速報】${topicUpper} 🔥
+
+📈 本日大きな注目と検索数を集めている最新ニュースです（${trend.approx_traffic || '多数の関心'}）。
+
+📌 主要ポイントまとめ（公式報道より）:
+${articleSummaries}
+
+💡 客観的な視点: 信頼できる主要メディアから最新の情報が随時更新されています。詳細は出典元をご参照ください。
+
+👉 このニュースについてどう思いますか？コメント欄でご意見をお聞かせください！
+👇 元記事・出典リンク一覧は最初のコメント欄に掲載しています！
+
+#ニュース #トレンド #${trend.category === 'finance' ? '金融 #ビジネス' : '社会 #速報'} ${regionHashtags}`;
+    } else if (targetLang === 'en') {
+      const articleSummaries = exactArticles.length > 0
+        ? exactArticles.slice(0, 3).map((a) => {
+          let summary = '';
+          if (a.content && a.content.length > 50) {
+            summary = a.content.slice(0, 160).replace(/\n/g, ' ') + '...';
+          }
+          return `• According to ${a.source || 'media'}: ${summary || `Reporting on "${a.title}" is drawing major public attention.`}`;
+        }).join('\n')
+        : `• Developments regarding "${trend.title}" are being actively covered by major outlets.`;
+
+      postContent = `🔥 [TRENDING DIGEST] ${topicUpper} 🔥
+
+📈 High search volume and market attention today (${trend.approx_traffic || 'thousands of searches'}).
+
+📌 Key Highlights (compiled from verified news sources):
+${articleSummaries}
+
+💡 Objective Outlook: Authoritative news media continue to update coverage on these developments. Readers are encouraged to check official sources for comprehensive details.
+
+👉 What are your thoughts on this? Let us know in the comments below!
+👇 Detailed source articles and official links are in the first comment below!
+
+#Trending #BreakingNews #${trend.category === 'finance' ? 'Finance #Markets' : 'News #Update'} ${regionHashtags}`;
+    } else {
+      const articleSummaries = exactArticles.length > 0
+        ? exactArticles.slice(0, 3).map((a) => {
+          let summary = '';
+          if (a.content && a.content.length > 50) {
+            const firstPara = a.content
+              .replace(/^(?:[\s•\-\*]*(?:nội\s*dung\s*(?:chi\s*tiết)?|tiêu\s*đề|tóm\s*tắt|detailed\s*content|summary|content)[\s:.\-\/–—,]*\s*)+/gi, '')
+              .replace(/^Tiêu đề:.*?\n+/i, '')
+              .replace(/^Tóm tắt:.*?\n+/i, '')
+              .replace(/^Nội dung chi tiết:.*?\n+/i, '')
+              .trim();
+            summary = firstPara.slice(0, 160).replace(/\n/g, ' ') + '...';
+          }
+          return `• Theo ${a.source || 'báo chí'}: ${summary || `Ghi nhận tình hình xoay quanh "${a.title}" đang thu hút sự chú ý lớn từ dư luận.`}`;
+        }).join('\n')
+        : `• Diễn biến liên quan đến "${trend.title}" đang được các phương tiện truyền thông cập nhật liên tục.`;
+
+      postContent = `🔥 [ĐIỂM TIN XU HƯỚNG] ${topicUpper} 🔥
 
 📈 Xu hướng đang thu hút lượng tìm kiếm và quan tâm lớn hôm nay (${trend.approx_traffic || 'hàng nghìn lượt quan tâm'}).
 
@@ -383,24 +547,25 @@ ${articleSummaries}
 👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!
 
 #TinNong #XuHuong #${trend.category === 'finance' ? 'TaiChinh #KinhDoanh' : 'XaHoi #CapNhat'} ${regionHashtags}`;
+    }
 
     if (!commentContent) {
-      commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, 'vi');
+      commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, targetLang);
     }
   }
 
   // ĐẢM BẢO HASHTAG REGION:
-  // Nếu bài viết chưa có hashtag khu vực (vd: #TinQuocTe, #Singapore, #SG, #HoaKy, #TinTrongNuoc...), tự động chèn vào cuối bài
+  // Nếu bài viết chưa có hashtag khu vực, tự động chèn vào cuối bài
   const primaryRegionTag = regionHashtags.split(' ')[0];
   if (!postContent.includes(primaryRegionTag)) {
     postContent = postContent.trim() + '\n\n' + regionHashtags;
   }
 
   // ĐẢM BẢO BẢO VỆ BÌNH LUẬN NGUỒN:
-  // Nếu AI không sinh bình luận, hoặc bình luận do AI sinh ra không chứa bất kỳ liên kết URL nào (vd: Ollama tự bình luận cảm nghĩ)
+  // Nếu AI không sinh bình luận, hoặc bình luận do AI sinh ra không chứa bất kỳ liên kết URL nào
   if (!commentContent || !commentContent.includes('http')) {
-    logActivity('INFO', 'GENERATE', `Bình luận từ AI không chứa link nguồn hợp lệ. Tự động áp dụng danh sách link nguồn chuẩn cho [${trend.title}].`);
-    commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, 'vi');
+    logActivity('INFO', 'GENERATE', `Bình luận từ AI không chứa link nguồn hợp lệ. Tự động áp dụng danh sách link nguồn chuẩn cho [${trend.title}] [${targetLang}].`);
+    commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, targetLang);
   }
 
   // Tự động chuyển đổi các link nguồn sang dạng https://financial-news.ezerway.com/go/?to=[target_url]

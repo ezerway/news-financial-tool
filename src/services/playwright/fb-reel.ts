@@ -418,7 +418,7 @@ export async function uploadFacebookReel(
             extractedReelId = parts.at(-1) || parts[parts.length - 1];
             notify(`Đã lấy giá trị aria-label="${ariaLabelVal}" -> Reel ID: ${extractedReelId}`, 'SUCCESS');
             if (extractedReelId) {
-              reelUrl = `https://www.facebook.com/reel/${extractedReelId}`;
+              reelUrl = `https://www.facebook.com/${extractedReelId}`;
               break;
             }
           }

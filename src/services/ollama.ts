@@ -224,13 +224,53 @@ export async function generateFacebookPostWithOllama(
   sourceUrls: string[],
   tone = 'chuyên gia, sắc sảo, khách quan',
   customModel?: string,
-  regionHashtags?: string
+  regionHashtags?: string,
+  targetLang: string = 'vi'
 ): Promise<{ postContent: string; commentContent: string }> {
   const config = getOllamaConfig();
   const targetModel = customModel || config.postModel || config.model;
+  const lang = (targetLang || 'vi').toLowerCase();
 
-  const system = `Bạn là một chuyên gia sáng tạo nội dung mạng xã hội hàng đầu về tài chính, kinh tế và tin tức xã hội tại Việt Nam.
-Nhiệm vụ của bạn là viết một bài đăng Facebook hấp dẫn, sâu sắc bằng TIẾNG VIỆT (Việt hóa toàn bộ nội dung tin tức nếu dữ liệu là tin quốc tế) dựa trên các dữ kiện được cung cấp.
+  let system = '';
+  let defaultHashtags = '';
+  let fallbackPost = '';
+
+  if (lang.startsWith('en')) {
+    defaultHashtags = `#BreakingNews #Trending ${regionHashtags || ''}`.trim();
+    system = `You are a top social media content creator specializing in business, finance, and breaking news.
+Your task is to write an engaging, insightful Facebook post in ENGLISH based on the provided facts for a targeted region audience.
+
+POST GUIDELINES:
+1. Hook at the beginning with topic-appropriate emojis.
+2. Body consisting of 3-4 bullet points highlighting key numbers, statistics, and verifiable facts from the provided data.
+3. 1 engaging question encouraging civil discussion.
+4. Relevant hashtags: #BreakingNews #Trending ${regionHashtags || ''}.
+5. NEVER insert article links into the post body. End with: "👇 Detailed source articles and official links are in the first comment below!".
+6. Output MUST be valid JSON only:
+{
+  "post_content": "your Facebook post content here"
+}`;
+    fallbackPost = `🔥 TRENDING: ${trendTitle}\n\nLatest updates and key takeaways on this developing story.\n\n👇 Full source articles and references are in the first comment below!\n\n${defaultHashtags}`;
+  } else if (lang.startsWith('ja')) {
+    defaultHashtags = `#ニュース #トレンド ${regionHashtags || ''}`.trim();
+    system = `あなたは金融・経済・社会ニュースのトップレベルのソーシャルメディア（Facebook）コンテンツ作成者です。
+提供されたデータに基づいて、魅力的で深い洞察に満ちたFacebook投稿を【日本語】で作成してください（日本地域ターゲティング向け）。
+
+投稿ルール:
+1. トピックに適した絵文字（emoji）を交えた引き込まれるフック。
+2. 提供データからの主要な数値や事実をまとめた3〜4箇条書きの本文。
+3. 読者の建設的な議論を促す1つの問いかけ。
+4. 適切なハッシュタグ: #ニュース #トレンド ${regionHashtags || ''}。
+5. 投稿本文にURLリンクを絶対に記載しないでください。末尾には必ず「👇 元記事・出典リンク一覧は最初のコメント欄に掲載しています！」と記載すること。
+6. 出力は以下のJSON形式のみを返すこと:
+{
+  "post_content": "日本語のFacebook投稿内容"
+}`;
+    fallbackPost = `🔥 トレンド速報: ${trendTitle}\n\n現在注目を集めているニュースの最新まとめです。\n\n👇 詳細な元記事と出典リンクは最初のコメント欄をご確認ください！\n\n${defaultHashtags}`;
+  } else {
+    defaultHashtags = `#TinTuc #XuHuong #KinhTe ${regionHashtags || ''}`.trim();
+    system = `Bạn là một chuyên gia sáng tạo nội dung mạng xã hội hàng đầu về tài chính, kinh tế và tin tức xã hội tại Việt Nam.
+Nhiệm vụ của bạn là viết một bài đăng Facebook hấp dẫn, sâu sắc bằng TIẾNG VIỆT dựa trên các dữ kiện được cung cấp.
 
 QUY CÁCH BÀI VIẾT:
 1. Hook mở đầu thu hút, có emoji phù hợp chủ đề.
@@ -242,19 +282,22 @@ QUY CÁCH BÀI VIẾT:
 {
   "post_content": "nội dung bài đăng Facebook ở đây"
 }`;
+    fallbackPost = `🔥 XU HƯỚNG MỚI: ${trendTitle}\n\nThông tin cập nhật chi tiết về sự việc đang thu hút sự chú ý của dư luận.\n\n👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!\n\n${defaultHashtags}`;
+  }
 
   // Cắt gọn ngữ cảnh dữ kiện tối đa ~2.400 ký tự để prompt gọn nhẹ, tốc độ sinh trên VPS CPU nhanh gấp 4 lần
   const trimmedFacts = factsContext.length > 2400 ? factsContext.slice(0, 2400) + '...' : factsContext;
 
   const prompt = `Chủ đề xu hướng: "${trendTitle}"
-Phong cách: ${tone}
+Phong cách / Tone: ${tone}
+Ngôn ngữ / Language: ${lang}
 
 Dữ kiện và số liệu báo chí:
 ${trimmedFacts}
 
 Hãy tạo bài viết Facebook theo định dạng JSON yêu cầu:`;
 
-  logActivity('INFO', 'OLLAMA', `Đang gọi Ollama (${targetModel}) để tạo bài viết cho: "${trendTitle}" (timeout: ${Math.round(Math.max(config.timeoutMs, 90000) / 1000)}s)...`);
+  logActivity('INFO', 'OLLAMA', `Đang gọi Ollama (${targetModel}) để tạo bài viết cho: "${trendTitle}" [${lang}] (timeout: ${Math.round(Math.max(config.timeoutMs, 90000) / 1000)}s)...`);
 
   const response = await queryOllama(prompt, {
     model: targetModel,
@@ -269,9 +312,9 @@ Hãy tạo bài viết Facebook theo định dạng JSON yêu cầu:`;
   let postContent = parsed.postContent;
 
   if (!postContent) {
-    postContent = `🔥 XU HƯỚNG MỚI: ${trendTitle}\n\nThông tin cập nhật chi tiết về sự việc đang thu hút sự chú ý của dư luận.\n\n👇 Chi tiết các bài báo gốc và nguồn tin được để ở phần bình luận đầu tiên!`;
+    postContent = fallbackPost;
   }
 
-  logActivity('SUCCESS', 'OLLAMA', `Ollama (${targetModel}) đã tạo bài viết thành công cho "${trendTitle}".`);
+  logActivity('SUCCESS', 'OLLAMA', `Ollama (${targetModel}) đã tạo bài viết thành công cho "${trendTitle}" [${lang}].`);
   return { postContent, commentContent: '' };
 }
