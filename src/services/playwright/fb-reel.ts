@@ -314,7 +314,7 @@ export async function uploadFacebookReel(
 
     // Step 9: click vào input[type="radio"][value="false"]
     notify('Đang tìm và click vào input[type="radio"][value="false"]...');
-    const radioFalse = page.locator('input[type="radio"][value="false"]').first();
+    const radioFalse = page.locator('input[type="radio"][value="false"]').last();
     await radioFalse.waitFor({ state: 'attached', timeout: 25000 });
     await radioFalse.scrollIntoViewIfNeeded().catch(() => { });
     await radioFalse.click({ force: true });
@@ -350,9 +350,9 @@ export async function uploadFacebookReel(
     notify('Chờ 2 giây...');
     await page.waitForTimeout(2000);
     //role="heading"
-    const countruBtn = page.locator(`[role="heading"]:has-text("${targetCountry}")`).first();
-    if (await countruBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
-      await countruBtn.click();
+    const countryBtn = page.locator(`[role="heading"]:has-text("${targetCountry}")`).first();
+    if (await countryBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
+      await countryBtn.click();
       await page.waitForTimeout(2000);
     }
 
