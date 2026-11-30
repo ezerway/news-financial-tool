@@ -292,6 +292,51 @@ export async function uploadFacebookReel(
       await ensureVideoLoaded(page);
     }
 
+    try {
+      // Select country
+      if (options.geo && options.geo !== 'VN') {
+        const mapCountries: any = {
+          'US': 'United States',
+          'GB': 'United Kingdom',
+          'SG': 'Singapore',
+          'JP': 'Japan',
+        };
+
+
+        const locationBtn = page.locator(
+          `[role="button"]:has-text("Location")`
+        ).first();
+
+        await locationBtn.scrollIntoViewIfNeeded().catch(() => { });
+        await locationBtn.click({ timeout: 10000 });
+        await page.waitForTimeout(1000);
+
+        //aria-label="Where are you?"
+        const countryInput = page.locator(
+          `input[aria-label="Where are you?]`
+        ).first();
+
+        await countryInput.scrollIntoViewIfNeeded().catch(() => { });
+        await countryInput.click({ timeout: 10000 });
+        await page.waitForTimeout(1000);
+
+        const targetCountry = mapCountries[options.geo] ?? 'Vietnam';
+
+        await page.keyboard.type(targetCountry, { delay: 25 });
+
+        const languageSelection = page.locator(
+          `[role="presentation"] li:has-text("${targetCountry}")`
+        ).first();
+
+        await languageSelection.scrollIntoViewIfNeeded().catch(() => { });
+        await languageSelection.click({ timeout: 10000 });
+        await page.waitForTimeout(1000);
+      }
+    } catch (err: any) {
+      const errorMsg = err.message || String(err);
+      notify(`Lỗi chọn country FB Reel: ${errorMsg}`, 'ERROR');
+    }
+
     // Bước 6: Nhập content vào '[aria-label="Posts"] [contenteditable="true"]'
     notify('Đang chờ khung nhập nội dung bài viết [aria-label="Posts"] [contenteditable="true"]...');
     const editor = page.locator('[aria-label="Posts"] [contenteditable="true"]').first();

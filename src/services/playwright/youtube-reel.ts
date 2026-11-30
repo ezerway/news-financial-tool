@@ -469,15 +469,49 @@ export async function uploadYouTubeShortVideo(options: {
     await notForKidsRadio.click({ timeout: 10000 });
     await page.waitForTimeout(1000);
 
-    // 7.5 aria-label="Show advanced settings"
-    const showMore = page.locator(
-      '[aria-label="Show advanced settings"]'
-    ).first();
+    try {
 
-    await showMore.scrollIntoViewIfNeeded().catch(() => { });
-    await showMore.click({ timeout: 10000 });
-    await page.waitForTimeout(1000);
+      if (options.geo && options.geo !== 'VN') {
+        // 7.5 aria-label="Show advanced settings"
+        const showMore = page.locator(
+          'button[aria-label="Show advanced settings"]'
+        ).first();
 
+        await showMore.scrollIntoViewIfNeeded().catch(() => { });
+        await showMore.click({ timeout: 10000 });
+        await page.waitForTimeout(1000);
+
+        const languageInput = page.locator(
+          '[aria-label="Video location"]'
+        ).first();
+
+        await languageInput.scrollIntoViewIfNeeded().catch(() => { });
+        await languageInput.click({ timeout: 10000 });
+        await page.waitForTimeout(1000);
+
+        const mapCountries: any = {
+          'US': 'United States',
+          'GB': 'United Kingdom',
+          'SG': 'Singapore',
+          'JP': 'Japan',
+        };
+
+        const targetCountry = mapCountries[options.geo] ?? 'Vietnam';
+        await page.keyboard.type(targetCountry, { delay: 25 });
+        await page.waitForTimeout(1000);
+
+        const languageSelection = page.locator(
+          `#search-results tp-yt-paper-item:has-text("${targetCountry}")`
+        ).first();
+
+        await languageSelection.scrollIntoViewIfNeeded().catch(() => { });
+        await languageSelection.click({ timeout: 10000 });
+        await page.waitForTimeout(1000);
+      }
+    } catch (err: any) {
+      const errorMsg = err.message || String(err);
+      notify(`Lỗi chọn country YouTube Shorts: ${errorMsg}`, 'ERROR');
+    }
 
     // 8. Bấm Tiếp (Next) qua các bước Video elements -> Checks -> Visibility
     notify('Chuyển qua các bước kiểm tra (Next)...');
