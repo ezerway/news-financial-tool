@@ -368,7 +368,7 @@ export async function uploadFacebookReel(
 
     // Step 12: click [role="button"]:has-text("Share")
     notify('Đang tìm và click [role="button"]:has-text("Share")...');
-    const shareBtn = page.locator('[role="button"]:has-text("Share"), [role="button"]:has-text("Chia sẻ")').first();
+    const shareBtn = page.locator('[role="button"]:has-text("Share"), [role="button"]:has-text("Chia sẻ")').last();
     await shareBtn.waitFor({ state: 'visible', timeout: 25000 });
     await shareBtn.click();
     notify('Đã click nút Share để xuất bản Reel!', 'SUCCESS');
