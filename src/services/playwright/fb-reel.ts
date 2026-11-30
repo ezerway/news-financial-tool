@@ -380,8 +380,9 @@ export async function uploadFacebookReel(
     if (await doneBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await doneBtn.click();
       notify('Đã click nút Done.', 'SUCCESS');
-      await page.waitForTimeout(2000);
     }
+
+    await page.waitForTimeout(15000);
 
     // Step 14: sau đó vào https://business.facebook.com/latest/posts/published_posts/ gõ ID vào thanh search có placeholder="Search by ID or caption", chờ 2s, sau đó lấy value của attribute aria-label của element [aria-label*="Select item with id"], reel id chính là value đó split(" ").at(-1)
     notify(`Điều hướng sang ${FB_PUBLISHED_POSTS_URL} để lấy Reel ID...`);
