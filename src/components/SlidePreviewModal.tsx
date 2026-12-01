@@ -46,6 +46,9 @@ const TEMPLATE_OPTIONS = [
   { id: 'crimson_breaking', nameVi: '🚨 Thời sự & Khẩn cấp', nameEn: '🚨 Breaking News', descVi: 'Đỏ Crimson rực lửa & Báo động nóng', descEn: 'Crimson Red & Urgent alerts' },
   { id: 'emerald_wealth', nameVi: '👑 Thịnh vượng & Đầu tư', nameEn: '👑 Emerald Wealth', descVi: 'Xanh ngọc lục bảo & Vàng Gold quý phái', descEn: 'Emerald Green & Rich Gold' },
   { id: 'sunset_gradient', nameVi: '🌅 TikTok GenZ Sunset', nameEn: '🌅 TikTok GenZ Sunset', descVi: 'Cam san hô & Tím Neon sôi động bắt mắt', descEn: 'Coral Orange & Neon Purple' },
+  { id: 'kinetic_swiss', nameVi: '🗞️ Kinetic Swiss Editorial', nameEn: '🗞️ Kinetic Swiss Editorial', descVi: 'Nền giấy sáng, đỏ son & Curtain Wipe hiện đại', descEn: 'Light paper, Swiss vermilion & Curtain Wipe' },
+  { id: 'apple_spatial', nameVi: '🫧 Spatial Glass Bento', nameEn: '🫧 Spatial Glass Bento', descVi: 'Kính VisionOS, Bento Cards & 3D Depth Bokeh', descEn: 'VisionOS glass, Bento Cards & 3D Depth Bokeh' },
+  { id: 'prism_kinetic', nameVi: '⚡ Prism Slash Kinetic', nameEn: '⚡ Prism Slash Kinetic', descVi: 'Lime & Cyan, cắt chéo Shutter Slash & Whip-Slide', descEn: 'Acid Lime & Cyan, Diagonal Shutter & Whip-Slide' },
 ];
 
 export default function SlidePreviewModal({

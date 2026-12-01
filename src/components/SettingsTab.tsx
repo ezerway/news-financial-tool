@@ -1876,6 +1876,9 @@ export default function SettingsTab({
                 <option value="crimson_breaking">🚨 {lang === 'vi' ? 'Thời sự & Khẩn cấp (Breaking News)' : 'Breaking News Alert'}</option>
                 <option value="emerald_wealth">👑 {lang === 'vi' ? 'Thịnh vượng & Đầu tư (Royal Wealth)' : 'Royal Emerald & Gold'}</option>
                 <option value="sunset_gradient">🌅 {lang === 'vi' ? 'TikTok GenZ Sunset (Vibrant Glow)' : 'Sunset Vibrant GenZ'}</option>
+                <option value="kinetic_swiss">🗞️ {lang === 'vi' ? 'Kinetic Swiss Editorial (Light Curtain Wipe)' : 'Kinetic Swiss Editorial'}</option>
+                <option value="apple_spatial">🫧 {lang === 'vi' ? 'Spatial Glass Bento (3D Bokeh VisionOS)' : 'Spatial Glass Bento'}</option>
+                <option value="prism_kinetic">⚡ {lang === 'vi' ? 'Prism Slash Kinetic (Diagonal Shutter)' : 'Prism Slash Kinetic'}</option>
               </select>
             </div>
 

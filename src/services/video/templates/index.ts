@@ -7,6 +7,9 @@ import { neonCyberTemplate } from './template-neon-cyber';
 import { crimsonBreakingTemplate } from './template-crimson-breaking';
 import { emeraldWealthTemplate } from './template-emerald-wealth';
 import { sunsetGradientTemplate } from './template-sunset-gradient';
+import { kineticSwissTemplate } from './template-kinetic-swiss';
+import { appleSpatialTemplate } from './template-apple-spatial';
+import { prismKineticTemplate } from './template-prism-kinetic';
 
 export * from './types';
 export { modernDarkTemplate } from './template-modern-dark';
@@ -16,6 +19,9 @@ export { neonCyberTemplate } from './template-neon-cyber';
 export { crimsonBreakingTemplate } from './template-crimson-breaking';
 export { emeraldWealthTemplate } from './template-emerald-wealth';
 export { sunsetGradientTemplate } from './template-sunset-gradient';
+export { kineticSwissTemplate } from './template-kinetic-swiss';
+export { appleSpatialTemplate } from './template-apple-spatial';
+export { prismKineticTemplate } from './template-prism-kinetic';
 
 export interface TemplateStrings {
   htmlLang: string;
@@ -124,9 +130,15 @@ export const TEMPLATES: Record<VideoTemplateId, VideoTemplateDefinition> = {
   crimson_breaking: crimsonBreakingTemplate,
   emerald_wealth: emeraldWealthTemplate,
   sunset_gradient: sunsetGradientTemplate,
+  kinetic_swiss: kineticSwissTemplate,
+  apple_spatial: appleSpatialTemplate,
+  prism_kinetic: prismKineticTemplate,
 };
 
 export const TEMPLATE_LIST: VideoTemplateDefinition[] = [
+  kineticSwissTemplate,
+  appleSpatialTemplate,
+  prismKineticTemplate,
   modernDarkTemplate,
   bloombergTerminalTemplate,
   editorialMagazineTemplate,
@@ -270,6 +282,9 @@ export function getRandomTemplateId(): VideoTemplateId {
     'crimson_breaking',
     'emerald_wealth',
     'sunset_gradient',
+    'kinetic_swiss',
+    'apple_spatial',
+    'prism_kinetic',
   ];
   const randomIndex = Math.floor(Math.random() * ids.length);
   return ids[randomIndex];

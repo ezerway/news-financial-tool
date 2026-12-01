@@ -7,7 +7,10 @@ export type VideoTemplateId =
   | 'neon_cyber'
   | 'crimson_breaking'
   | 'emerald_wealth'
-  | 'sunset_gradient';
+  | 'sunset_gradient'
+  | 'kinetic_swiss'
+  | 'apple_spatial'
+  | 'prism_kinetic';
 
 export interface TemplateRenderOptions {
   width?: number; // 720 hoặc 1080
