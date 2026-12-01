@@ -606,13 +606,18 @@ export async function crawlGoogleTrends(geo = 'VN', method?: string): Promise<Tr
   }
 }
 
-export function getStoredTrends(options?: { geo?: string; category?: string; status?: string; limit?: number }): TrendItem[] {
+export function getStoredTrends(options?: { geo?: string; geos?: string[]; category?: string; status?: string; limit?: number }): TrendItem[] {
   let query = 'SELECT * FROM trends WHERE 1=1';
   const params: any[] = [];
 
-  if (options?.geo && options.geo !== 'all') {
-    query += ' AND geo = ?';
-    params.push(options.geo);
+  if (options?.geos && options.geos.length > 0) {
+    const normalizedGeos = options.geos.map((g) => g.toUpperCase());
+    const placeholders = normalizedGeos.map(() => '?').join(', ');
+    query += ` AND UPPER(geo) IN (${placeholders})`;
+    params.push(...normalizedGeos);
+  } else if (options?.geo && options.geo !== 'all') {
+    query += ' AND UPPER(geo) = ?';
+    params.push(options.geo.toUpperCase());
   }
 
   if (options?.category && options.category !== 'all') {

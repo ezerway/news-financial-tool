@@ -105,10 +105,12 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
 
     const candidates: TrendItem[] = [];
     const usedIds = new Set<string>();
+    const allowedGeosSet = new Set(targetGeos.map((g) => g.toUpperCase()));
 
     const tryAdd = async (t: TrendItem) => {
       if (candidates.length >= targetLimit) return false;
       if (usedIds.has(t.id)) return false;
+      if (!allowedGeosSet.has((t.geo || 'VN').toUpperCase())) return false;
       if (!hasSource(t)) {
         await ensureSources(t);
       }
@@ -128,9 +130,9 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
       await tryAdd(t);
     }
 
-    // 2. If still below targetLimit, look in stored discovered trends
+    // 2. If still below targetLimit, look in stored discovered trends (ONLY within active targetGeos)
     if (candidates.length < targetLimit) {
-      const stored = getStoredTrends({ status: 'discovered', limit: 40 });
+      const stored = getStoredTrends({ geos: targetGeos, status: 'discovered', limit: 40 });
       for (const t of stored.filter((item) => item.category === 'finance')) {
         await tryAdd(t);
       }
@@ -350,12 +352,16 @@ export async function retryTrendSourcesAndPublish(options: RetryTrendOptions): P
     }
   }
 
-  // Trường hợp 2: Chạy lại hàng loạt cho các xu hướng chưa có nguồn / chưa đăng được
+  // Trường hợp 2: Chạy lại hàng loạt cho các xu hướng chưa có nguồn / chưa đăng được (chỉ trong active_geos)
   if (options.allMissing) {
     const limit = Math.max(1, options.limit || 5);
-    logActivity('INFO', 'RETRY', `[Chạy lại hàng loạt] Bắt đầu quét tìm nguồn & đăng bài cho các xu hướng còn thiếu (Tối đa: ${limit} xu hướng)...`);
+    const activeGeos = getActiveGeos().map((g) => g.toUpperCase());
+    const geoPlaceholders = activeGeos.map(() => '?').join(', ');
+    logActivity('INFO', 'RETRY', `[Chạy lại hàng loạt] Bắt đầu quét tìm nguồn & đăng bài cho các xu hướng còn thiếu thuộc [${activeGeos.join(', ')}] (Tối đa: ${limit} xu hướng)...`);
 
-    const rows = db.prepare(`SELECT * FROM trends ORDER BY created_at DESC`).all() as any[];
+    const rows = db
+      .prepare(`SELECT * FROM trends WHERE UPPER(geo) IN (${geoPlaceholders}) ORDER BY created_at DESC`)
+      .all(...activeGeos) as any[];
     const candidates: TrendItem[] = [];
 
     for (const r of rows) {
