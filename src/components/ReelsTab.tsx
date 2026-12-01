@@ -945,8 +945,8 @@ export default function ReelsTab({
                   ) : (
                     <button
                       onClick={() => setConfirmDeleteId(reel.id)}
-                      disabled={isPublishingThis}
-                      className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1 rounded"
+                      disabled={isDeletingThis}
+                      className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1 rounded cursor-pointer"
                       title={t('delete_reel_tooltip')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -2238,8 +2238,8 @@ export default function ReelsTab({
                         ) : (
                           <button
                             onClick={() => setConfirmDeleteId(reel.id)}
-                            disabled={isPublishingThis}
-                            className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 p-1"
+                            disabled={isDeletingThis}
+                            className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
                             title={t('delete_reel_tooltip')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
