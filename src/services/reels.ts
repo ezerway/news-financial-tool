@@ -1043,6 +1043,7 @@ const PLATFORM_COMMENT_MAP: Record<ReelPlatform, PlatformCommentDef> = {
         UPDATE reels
         SET comment_content = ?,
             tiktok_comment_status = 'commented',
+            tiktok_error_message = NULL,
             tiktok_debug_video_path = COALESCE(?, tiktok_debug_video_path)
         WHERE id = ?
       `).run(comment, res.debugVideoPath || null, id);
@@ -1070,6 +1071,7 @@ const PLATFORM_COMMENT_MAP: Record<ReelPlatform, PlatformCommentDef> = {
         UPDATE reels
         SET comment_content = ?,
             youtube_comment_status = 'commented',
+            youtube_error_message = NULL,
             youtube_debug_video_path = COALESCE(?, youtube_debug_video_path)
         WHERE id = ?
       `).run(comment, res.debugVideoPath || null, id);
@@ -1097,6 +1099,7 @@ const PLATFORM_COMMENT_MAP: Record<ReelPlatform, PlatformCommentDef> = {
         UPDATE reels
         SET comment_content = ?,
             zalo_comment_status = 'commented',
+            zalo_error_message = NULL,
             zalo_debug_video_path = COALESCE(?, zalo_debug_video_path)
         WHERE id = ?
       `).run(comment, res.debugVideoPath || null, id);

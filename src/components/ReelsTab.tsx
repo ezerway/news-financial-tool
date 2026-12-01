@@ -229,11 +229,50 @@ export default function ReelsTab({
     r.youtube_status === 'published' ||
     r.zalo_status === 'published';
 
+  const isAnyFailed = (r: ReelItem) =>
+    r.status === 'failed' ||
+    r.comment_status === 'failed' ||
+    Boolean(r.error_message) ||
+    r.tiktok_status === 'failed' ||
+    r.tiktok_comment_status === 'failed' ||
+    Boolean(r.tiktok_error_message) ||
+    r.youtube_status === 'failed' ||
+    r.youtube_comment_status === 'failed' ||
+    Boolean(r.youtube_error_message) ||
+    r.zalo_status === 'failed' ||
+    r.zalo_comment_status === 'failed' ||
+    Boolean(r.zalo_error_message);
+
+  const hasAnyErrorMessage = (r: ReelItem) =>
+    Boolean(
+      r.error_message ||
+        r.tiktok_error_message ||
+        r.youtube_error_message ||
+        r.zalo_error_message
+    );
+
+  const hasAnyDebugMedia = (r: ReelItem) =>
+    Boolean(
+      r.debug_video_path ||
+        r.tiktok_debug_video_path ||
+        r.youtube_debug_video_path ||
+        r.zalo_debug_video_path ||
+        r.screenshot_path ||
+        r.tiktok_screenshot_path ||
+        r.youtube_screenshot_path ||
+        r.zalo_screenshot_path
+    );
+
+  const shouldShowErrorBanner = (r: ReelItem) =>
+    isAnyFailed(r) && (hasAnyErrorMessage(r) || hasAnyDebugMedia(r));
+
   const filteredReels = reels
     .filter((r) => {
       if (filter !== 'all') {
         if (filter === 'published') {
           if (!isAnyPublished(r)) return false;
+        } else if (filter === 'failed') {
+          if (!isAnyFailed(r)) return false;
         } else if (r.status !== filter) {
           return false;
         }
@@ -562,6 +601,175 @@ export default function ReelsTab({
     failed: t('filter_failed'),
   };
 
+  const renderDebugMediaButtons = (reel: ReelItem, variant: 'error' | 'neutral' = 'error') => {
+    if (!hasAnyDebugMedia(reel)) return null;
+
+    const isError = variant === 'error';
+    const videoBtnBase = isError
+      ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors'
+      : 'btn btn-xs btn-ghost text-[11px] px-1.5 py-0.5 rounded inline-flex items-center gap-1 cursor-pointer';
+    const imgBtnBase = isError
+      ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-300/80 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer transition-colors'
+      : 'btn btn-xs btn-ghost text-[11px] px-1.5 py-0.5 rounded inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
+
+    return (
+      <div
+        className={
+          isError
+            ? 'flex flex-wrap items-center gap-2 pt-1.5 border-t border-rose-200/60 dark:border-rose-800/40'
+            : 'flex flex-wrap items-center gap-1.5'
+        }
+      >
+        {reel.debug_video_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewDebugVideo(reel.debug_video_path || null)}
+            className={`${videoBtnBase} ${
+              isError
+                ? 'border-rose-300/80 dark:border-rose-700/70 bg-white/80 dark:bg-rose-950/60 hover:bg-rose-100/80 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-200'
+                : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+            }`}
+            title={t('debug_video_title')}
+          >
+            <Video className={`w-3.5 h-3.5 shrink-0 ${isError ? 'text-rose-500' : 'text-indigo-500'}`} />
+            <span>{isError ? t('fb_video_error') : 'Video FB'}</span>
+          </button>
+        )}
+        {reel.tiktok_debug_video_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewDebugVideo(reel.tiktok_debug_video_path || null)}
+            className={`${videoBtnBase} ${
+              isError
+                ? 'border-rose-300/80 dark:border-rose-700/70 bg-white/80 dark:bg-rose-950/60 hover:bg-rose-100/80 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-200'
+                : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+            }`}
+            title={lang === 'vi' ? 'Xem video quá trình lỗi TikTok' : 'Watch TikTok error video'}
+          >
+            <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+            <span>{isError ? t('tiktok_video_error') : 'Video TT'}</span>
+          </button>
+        )}
+        {reel.youtube_debug_video_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewDebugVideo(reel.youtube_debug_video_path || null)}
+            className={`${videoBtnBase} ${
+              isError
+                ? 'border-red-300/80 dark:border-red-700/70 bg-white/80 dark:bg-red-950/60 hover:bg-red-100/80 dark:hover:bg-red-900/60 text-red-700 dark:text-red-200'
+                : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40'
+            }`}
+            title={lang === 'vi' ? 'Xem video quá trình lỗi YouTube' : 'Watch YouTube error video'}
+          >
+            <Video className="w-3.5 h-3.5 text-red-500 shrink-0" />
+            <span>
+              {isError
+                ? (lang === 'vi' ? 'Video lỗi YouTube' : 'YouTube Error Video')
+                : 'Video YT'}
+            </span>
+          </button>
+        )}
+        {reel.zalo_debug_video_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewDebugVideo(reel.zalo_debug_video_path || null)}
+            className={`${videoBtnBase} ${
+              isError
+                ? 'border-sky-300/80 dark:border-sky-700/70 bg-white/80 dark:bg-sky-950/60 hover:bg-sky-100/80 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-200'
+                : 'text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40'
+            }`}
+            title={lang === 'vi' ? 'Xem video quá trình lỗi Zalo' : 'Watch Zalo error video'}
+          >
+            <Video className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+            <span>
+              {isError
+                ? (lang === 'vi' ? 'Video lỗi Zalo' : 'Zalo Error Video')
+                : 'Video Zalo'}
+            </span>
+          </button>
+        )}
+        {reel.screenshot_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewScreenshot(reel.screenshot_path || null)}
+            className={imgBtnBase}
+            title={t('debug_screenshot_title')}
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            <span>{lang === 'vi' ? 'Ảnh FB' : 'FB Screenshot'}</span>
+          </button>
+        )}
+        {reel.tiktok_screenshot_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewScreenshot(reel.tiktok_screenshot_path || null)}
+            className={imgBtnBase}
+            title={t('tiktok_screenshot_error')}
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+            <span>{lang === 'vi' ? 'Ảnh TikTok' : 'TikTok Screenshot'}</span>
+          </button>
+        )}
+        {reel.youtube_screenshot_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewScreenshot(reel.youtube_screenshot_path || null)}
+            className={imgBtnBase}
+            title={lang === 'vi' ? 'Xem ảnh chụp màn hình lỗi YouTube' : 'View YouTube error screenshot'}
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-red-500 shrink-0" />
+            <span>{lang === 'vi' ? 'Ảnh YouTube' : 'YouTube Screenshot'}</span>
+          </button>
+        )}
+        {reel.zalo_screenshot_path && (
+          <button
+            type="button"
+            onClick={() => setPreviewScreenshot(reel.zalo_screenshot_path || null)}
+            className={imgBtnBase}
+            title={lang === 'vi' ? 'Xem ảnh chụp màn hình lỗi Zalo' : 'View Zalo error screenshot'}
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+            <span>{lang === 'vi' ? 'Ảnh Zalo' : 'Zalo Screenshot'}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderErrorBanner = (reel: ReelItem) => {
+    if (!shouldShowErrorBanner(reel)) return null;
+
+    return (
+      <div className="p-2.5 rounded-lg bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-800/40 text-[11px] text-rose-800 dark:text-rose-300 space-y-1.5">
+        {reel.error_message && (
+          <div className="flex items-start gap-1.5" title={reel.error_message}>
+            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500 mt-0.5" />
+            <span className="line-clamp-2">[FB] {reel.error_message}</span>
+          </div>
+        )}
+        {reel.tiktok_error_message && (
+          <div className="flex items-start gap-1.5" title={reel.tiktok_error_message}>
+            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500 mt-0.5" />
+            <span className="line-clamp-2">[TikTok] {reel.tiktok_error_message}</span>
+          </div>
+        )}
+        {reel.youtube_error_message && (
+          <div className="flex items-start gap-1.5" title={reel.youtube_error_message}>
+            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-500 mt-0.5" />
+            <span className="line-clamp-2">[YouTube] {reel.youtube_error_message}</span>
+          </div>
+        )}
+        {reel.zalo_error_message && (
+          <div className="flex items-start gap-1.5" title={reel.zalo_error_message}>
+            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-sky-500 mt-0.5" />
+            <span className="line-clamp-2">[Zalo] {reel.zalo_error_message}</span>
+          </div>
+        )}
+        {renderDebugMediaButtons(reel, 'error')}
+      </div>
+    );
+  };
+
   const renderReelRow = (reel: ReelItem) => {
     const isPublishingThis = publishingReelId === reel.id || reel.status === 'publishing';
     const isPublishingTikTokThis =
@@ -634,10 +842,18 @@ export default function ReelsTab({
             <div className="flex items-center gap-2 flex-wrap min-w-0">
               {/* Status Badge */}
               {isAnyPublished(reel) ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                  {t('reel_status_published')}
-                </span>
+                <>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                    {t('reel_status_published')}
+                  </span>
+                  {isAnyFailed(reel) && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                      <AlertCircle className="w-3 h-3 text-rose-500" />
+                      {t('reel_status_failed')}
+                    </span>
+                  )}
+                </>
               ) : isPublishingAny ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse">
                   <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
@@ -648,7 +864,7 @@ export default function ReelsTab({
                   <Clock className="w-3 h-3 text-blue-500" />
                   {t('reel_status_scheduled')}
                 </span>
-              ) : reel.status === 'failed' || reel.tiktok_status === 'failed' || reel.youtube_status === 'failed' || reel.zalo_status === 'failed' ? (
+              ) : isAnyFailed(reel) ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
                   <AlertCircle className="w-3 h-3 text-rose-500" />
                   {t('reel_status_failed')}
@@ -759,61 +975,13 @@ export default function ReelsTab({
           )}
 
           {/* Error Banner if any */}
-          {((reel.status === 'failed' && (reel.error_message || reel.debug_video_path || reel.screenshot_path)) ||
-            (reel.tiktok_status === 'failed' && (reel.tiktok_error_message || reel.tiktok_debug_video_path || reel.tiktok_screenshot_path)) ||
-            (reel.tiktok_comment_status === 'failed' && (reel.tiktok_error_message || reel.tiktok_debug_video_path || reel.tiktok_screenshot_path)) ||
-            (reel.youtube_status === 'failed' && (reel.youtube_error_message || reel.youtube_debug_video_path || reel.youtube_screenshot_path)) ||
-            (reel.zalo_status === 'failed' && (reel.zalo_error_message || reel.zalo_debug_video_path || reel.zalo_screenshot_path))) && (
-              <div className="p-2 rounded-lg bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-800/40 text-[11px] text-rose-800 dark:text-rose-300 space-y-1">
-                {reel.error_message && <div className="line-clamp-1">[FB] {reel.error_message}</div>}
-                {reel.tiktok_error_message && <div className="line-clamp-1">[TikTok] {reel.tiktok_error_message}</div>}
-                {reel.youtube_error_message && <div className="line-clamp-1">[YouTube] {reel.youtube_error_message}</div>}
-                {reel.zalo_error_message && <div className="line-clamp-1">[Zalo] {reel.zalo_error_message}</div>}
-                {(reel.debug_video_path || reel.tiktok_debug_video_path || reel.youtube_debug_video_path || reel.zalo_debug_video_path || reel.screenshot_path || reel.tiktok_screenshot_path || reel.youtube_screenshot_path || reel.zalo_screenshot_path) && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-rose-200/50 dark:border-rose-800/40 text-[10px]">
-                    {reel.debug_video_path && (
-                      <button type="button" onClick={() => setPreviewDebugVideo(reel.debug_video_path || null)} className="text-rose-600 hover:underline font-semibold flex items-center gap-1">
-                        <Video className="w-3 h-3" /> Video FB
-                      </button>
-                    )}
-                    {reel.tiktok_debug_video_path && (
-                      <button type="button" onClick={() => setPreviewDebugVideo(reel.tiktok_debug_video_path || null)} className="text-rose-600 hover:underline font-semibold flex items-center gap-1">
-                        <Video className="w-3 h-3" /> Video TT
-                      </button>
-                    )}
-                    {reel.youtube_debug_video_path && (
-                      <button type="button" onClick={() => setPreviewDebugVideo(reel.youtube_debug_video_path || null)} className="text-red-600 hover:underline font-semibold flex items-center gap-1">
-                        <Video className="w-3 h-3" /> Video YT
-                      </button>
-                    )}
-                    {reel.zalo_debug_video_path && (
-                      <button type="button" onClick={() => setPreviewDebugVideo(reel.zalo_debug_video_path || null)} className="text-sky-600 hover:underline font-semibold flex items-center gap-1">
-                        <Video className="w-3 h-3" /> Video Zalo
-                      </button>
-                    )}
-                    {reel.screenshot_path && (
-                      <button type="button" onClick={() => setPreviewScreenshot(reel.screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
-                        <ImageIcon className="w-3 h-3 text-indigo-500" /> Ảnh FB
-                      </button>
-                    )}
-                    {reel.tiktok_screenshot_path && (
-                      <button type="button" onClick={() => setPreviewScreenshot(reel.tiktok_screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
-                        <ImageIcon className="w-3 h-3 text-rose-500" /> Ảnh TT
-                      </button>
-                    )}
-                    {reel.youtube_screenshot_path && (
-                      <button type="button" onClick={() => setPreviewScreenshot(reel.youtube_screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
-                        <ImageIcon className="w-3 h-3 text-red-500" /> Ảnh YT
-                      </button>
-                    )}
-                    {reel.zalo_screenshot_path && (
-                      <button type="button" onClick={() => setPreviewScreenshot(reel.zalo_screenshot_path || null)} className="text-slate-600 dark:text-slate-300 hover:underline font-semibold flex items-center gap-1">
-                        <ImageIcon className="w-3 h-3 text-sky-500" /> Ảnh Zalo
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+          {renderErrorBanner(reel)}
+
+          {/* Debug Video / Screenshot quick buttons when not in error banner */}
+          {!shouldShowErrorBanner(reel) && hasAnyDebugMedia(reel) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {renderDebugMediaButtons(reel, 'neutral')}
+            </div>
           )}
 
           {/* Caption */}
@@ -868,6 +1036,15 @@ export default function ReelsTab({
                 {reel.status === 'published' && reel.comment_status === 'commented' && (
                   <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
                 )}
+                {(reel.status === 'failed' || Boolean(reel.error_message)) && (
+                  <span
+                    className="text-[9px] text-rose-500 inline-flex items-center gap-0.5 cursor-help font-medium shrink-0"
+                    title={reel.error_message || (lang === 'vi' ? 'Đăng Facebook lỗi' : 'Facebook post failed')}
+                  >
+                    <AlertCircle className="w-2.5 h-2.5" />
+                    <span>{lang === 'vi' ? 'Lỗi' : 'Failed'}</span>
+                  </span>
+                )}
               </div>
               {reel.fb_post_url ? (
                 <a href={reel.fb_post_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 p-0.5 rounded" title="Xem Reel trên Facebook">
@@ -918,6 +1095,15 @@ export default function ReelsTab({
                 <span className="truncate text-[11px]">TikTok</span>
                 {reel.tiktok_status === 'published' && reel.tiktok_comment_status === 'commented' && (
                   <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
+                )}
+                {(reel.tiktok_status === 'failed' || Boolean(reel.tiktok_error_message)) && (
+                  <span
+                    className="text-[9px] text-rose-500 inline-flex items-center gap-0.5 cursor-help font-medium shrink-0"
+                    title={reel.tiktok_error_message || (lang === 'vi' ? 'Đăng TikTok lỗi' : 'TikTok post failed')}
+                  >
+                    <AlertCircle className="w-2.5 h-2.5" />
+                    <span>{lang === 'vi' ? 'Lỗi' : 'Failed'}</span>
+                  </span>
                 )}
               </div>
               {reel.tiktok_post_url ? (
@@ -972,6 +1158,15 @@ export default function ReelsTab({
                 {reel.youtube_status === 'published' && reel.youtube_comment_status === 'commented' && (
                   <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
                 )}
+                {(reel.youtube_status === 'failed' || Boolean(reel.youtube_error_message)) && (
+                  <span
+                    className="text-[9px] text-red-500 inline-flex items-center gap-0.5 cursor-help font-medium shrink-0"
+                    title={reel.youtube_error_message || (lang === 'vi' ? 'Đăng YouTube lỗi' : 'YouTube post failed')}
+                  >
+                    <AlertCircle className="w-2.5 h-2.5" />
+                    <span>{lang === 'vi' ? 'Lỗi' : 'Failed'}</span>
+                  </span>
+                )}
               </div>
               {reel.youtube_post_url ? (
                 <a href={reel.youtube_post_url} target="_blank" rel="noopener noreferrer" className="text-red-600 dark:text-red-400 hover:text-red-700 p-0.5 rounded" title="Xem video trên YouTube Shorts">
@@ -1024,6 +1219,15 @@ export default function ReelsTab({
                 <span className="truncate text-[11px]">Zalo</span>
                 {reel.zalo_status === 'published' && reel.zalo_comment_status === 'commented' && (
                   <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">✓ Cmt</span>
+                )}
+                {(reel.zalo_status === 'failed' || Boolean(reel.zalo_error_message)) && (
+                  <span
+                    className="text-[9px] text-sky-500 inline-flex items-center gap-0.5 cursor-help font-medium shrink-0"
+                    title={reel.zalo_error_message || (lang === 'vi' ? 'Đăng Zalo lỗi' : 'Zalo post failed')}
+                  >
+                    <AlertCircle className="w-2.5 h-2.5" />
+                    <span>{lang === 'vi' ? 'Lỗi' : 'Failed'}</span>
+                  </span>
                 )}
               </div>
               {reel.zalo_post_url ? (
@@ -1085,7 +1289,9 @@ export default function ReelsTab({
                 ? reels.length
                 : st === 'published'
                   ? reels.filter(isAnyPublished).length
-                  : reels.filter((r) => r.status === st).length;
+                  : st === 'failed'
+                    ? reels.filter(isAnyFailed).length
+                    : reels.filter((r) => r.status === st).length;
             const isActive = filter === st;
 
             return (
@@ -1330,10 +1536,18 @@ export default function ReelsTab({
                       <div className="flex items-center gap-2">
                         {/* Status Badge */}
                         {isAnyPublished(reel) ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                            {t('reel_status_published')}
-                          </span>
+                          <>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                              {t('reel_status_published')}
+                            </span>
+                            {isAnyFailed(reel) && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                <AlertCircle className="w-3 h-3 text-rose-500" />
+                                {t('reel_status_failed')}
+                              </span>
+                            )}
+                          </>
                         ) : isPublishingAny ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse">
                             <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
@@ -1344,7 +1558,7 @@ export default function ReelsTab({
                             <Clock className="w-3 h-3 text-blue-500" />
                             {t('reel_status_scheduled')}
                           </span>
-                        ) : reel.status === 'failed' || reel.tiktok_status === 'failed' || reel.youtube_status === 'failed' || reel.zalo_status === 'failed' ? (
+                        ) : isAnyFailed(reel) ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
                             <AlertCircle className="w-3 h-3 text-rose-500" />
                             {t('reel_status_failed')}
@@ -1380,130 +1594,7 @@ export default function ReelsTab({
                   )}
 
                   {/* Error Banner if Failed */}
-                  {((reel.status === 'failed' && (reel.error_message || reel.debug_video_path || reel.screenshot_path)) ||
-                    (reel.tiktok_status === 'failed' && (reel.tiktok_error_message || reel.tiktok_debug_video_path || reel.tiktok_screenshot_path)) ||
-                    (reel.tiktok_comment_status === 'failed' && (reel.tiktok_error_message || reel.tiktok_debug_video_path || reel.tiktok_screenshot_path)) ||
-                    (reel.youtube_status === 'failed' && (reel.youtube_error_message || reel.youtube_debug_video_path || reel.youtube_screenshot_path)) ||
-                    (reel.zalo_status === 'failed' && (reel.zalo_error_message || reel.zalo_debug_video_path || reel.zalo_screenshot_path))) && (
-                      <div className="p-2.5 rounded-lg bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-800/40 text-[11px] text-rose-800 dark:text-rose-300 space-y-1.5">
-                        {reel.error_message && (
-                          <div className="flex items-start gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500 mt-0.5" />
-                            <span className="line-clamp-2">[FB] {reel.error_message}</span>
-                          </div>
-                        )}
-                        {reel.tiktok_error_message && (
-                          <div className="flex items-start gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500 mt-0.5" />
-                            <span className="line-clamp-2">[TikTok] {reel.tiktok_error_message}</span>
-                          </div>
-                        )}
-                        {reel.youtube_error_message && (
-                          <div className="flex items-start gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500 mt-0.5" />
-                            <span className="line-clamp-2">[YouTube] {reel.youtube_error_message}</span>
-                          </div>
-                        )}
-                        {reel.zalo_error_message && (
-                          <div className="flex items-start gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-blue-500 mt-0.5" />
-                            <span className="line-clamp-2">[Zalo] {reel.zalo_error_message}</span>
-                          </div>
-                        )}
-                        {(reel.debug_video_path || reel.tiktok_debug_video_path || reel.youtube_debug_video_path || reel.zalo_debug_video_path || reel.screenshot_path || reel.tiktok_screenshot_path || reel.youtube_screenshot_path || reel.zalo_screenshot_path) && (
-                          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-rose-200/50 dark:border-rose-800/40">
-                            {reel.debug_video_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewDebugVideo(reel.debug_video_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100 hover:underline cursor-pointer"
-                                title={t('debug_video_title')}
-                              >
-                                <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                <span>{t('fb_video_error')}</span>
-                              </button>
-                            )}
-                            {reel.tiktok_debug_video_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewDebugVideo(reel.tiktok_debug_video_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100 hover:underline cursor-pointer"
-                                title={lang === 'vi' ? 'Xem video quá trình lỗi TikTok' : 'Watch TikTok error video'}
-                              >
-                                <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                <span>{t('tiktok_video_error')}</span>
-                              </button>
-                            )}
-                            {reel.youtube_debug_video_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewDebugVideo(reel.youtube_debug_video_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100 hover:underline cursor-pointer"
-                                title={lang === 'vi' ? 'Xem video quá trình lỗi YouTube' : 'Watch YouTube error video'}
-                              >
-                                <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                <span>{lang === 'vi' ? 'Video lỗi YouTube' : 'YouTube Error Video'}</span>
-                              </button>
-                            )}
-                            {reel.zalo_debug_video_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewDebugVideo(reel.zalo_debug_video_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100 hover:underline cursor-pointer"
-                                title={lang === 'vi' ? 'Xem video quá trình lỗi Zalo' : 'Watch Zalo error video'}
-                              >
-                                <Video className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                                <span>{lang === 'vi' ? 'Video lỗi Zalo' : 'Zalo Error Video'}</span>
-                              </button>
-                            )}
-                            {reel.screenshot_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewScreenshot(reel.screenshot_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:underline cursor-pointer"
-                                title={t('debug_screenshot_title')}
-                              >
-                                <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                <span>{lang === 'vi' ? 'Ảnh FB' : 'FB Screenshot'}</span>
-                              </button>
-                            )}
-                            {reel.tiktok_screenshot_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewScreenshot(reel.tiktok_screenshot_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:underline cursor-pointer"
-                                title={t('tiktok_screenshot_error')}
-                              >
-                                <ImageIcon className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                <span>{lang === 'vi' ? 'Ảnh TikTok' : 'TikTok Screenshot'}</span>
-                              </button>
-                            )}
-                            {reel.youtube_screenshot_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewScreenshot(reel.youtube_screenshot_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:underline cursor-pointer"
-                                title={lang === 'vi' ? 'Xem ảnh chụp màn hình lỗi YouTube' : 'View YouTube error screenshot'}
-                              >
-                                <ImageIcon className="w-3.5 h-3.5 text-red-500 shrink-0" />
-                                <span>{lang === 'vi' ? 'Ảnh YouTube' : 'YouTube Screenshot'}</span>
-                              </button>
-                            )}
-                            {reel.zalo_screenshot_path && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewScreenshot(reel.zalo_screenshot_path || null)}
-                                className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:underline cursor-pointer"
-                                title={lang === 'vi' ? 'Xem ảnh chụp màn hình lỗi Zalo' : 'View Zalo error screenshot'}
-                              >
-                                <ImageIcon className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                                <span>{lang === 'vi' ? 'Ảnh Zalo' : 'Zalo Screenshot'}</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                  {renderErrorBanner(reel)}
 
                   {/* Video Info & Thumbnail */}
                   <div className="flex items-center gap-3 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-[var(--app-border)]">
@@ -2114,57 +2205,8 @@ export default function ReelsTab({
                           )}
                         </button>
 
-                        {/* Debug Video Facebook */}
-                        {reel.debug_video_path && reel.status !== 'failed' && (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDebugVideo(reel.debug_video_path || null)}
-                            className="btn btn-xs btn-ghost text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 inline-flex items-center gap-1 cursor-pointer"
-                            title={lang === 'vi' ? 'Xem video quay lại quá trình đăng Facebook' : 'View Facebook post process video'}
-                          >
-                            <Video className="w-3 h-3 text-indigo-500" />
-                            <span>Video FB</span>
-                          </button>
-                        )}
-
-                        {/* Debug Video TikTok */}
-                        {reel.tiktok_debug_video_path && reel.tiktok_status !== 'failed' && (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDebugVideo(reel.tiktok_debug_video_path || null)}
-                            className="btn btn-xs btn-ghost text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer"
-                            title={lang === 'vi' ? 'Xem video quay lại quá trình đăng TikTok' : 'View TikTok post process video'}
-                          >
-                            <Video className="w-3 h-3 text-rose-500" />
-                            <span>Video TT</span>
-                          </button>
-                        )}
-
-                        {/* Debug Video YouTube */}
-                        {reel.youtube_debug_video_path && reel.youtube_status !== 'failed' && (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDebugVideo(reel.youtube_debug_video_path || null)}
-                            className="btn btn-xs btn-ghost text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 inline-flex items-center gap-1 cursor-pointer"
-                            title={lang === 'vi' ? 'Xem video quay lại quá trình đăng YouTube' : 'View YouTube post process video'}
-                          >
-                            <Video className="w-3 h-3 text-red-500" />
-                            <span>Video YT</span>
-                          </button>
-                        )}
-
-                        {/* Debug Video Zalo */}
-                        {reel.zalo_debug_video_path && reel.zalo_status !== 'failed' && (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDebugVideo(reel.zalo_debug_video_path || null)}
-                            className="btn btn-xs btn-ghost text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 inline-flex items-center gap-1 cursor-pointer"
-                            title={lang === 'vi' ? 'Xem video quay lại quá trình đăng Zalo Video' : 'View Zalo Video post process video'}
-                          >
-                            <Video className="w-3 h-3 text-sky-500" />
-                            <span>Video Zalo</span>
-                          </button>
-                        )}
+                        {/* Debug Videos & Screenshots when not already shown in Error Banner */}
+                        {!shouldShowErrorBanner(reel) && renderDebugMediaButtons(reel, 'neutral')}
                       </div>
 
                       {/* Delete Reel */}
