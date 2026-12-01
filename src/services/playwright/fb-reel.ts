@@ -250,27 +250,20 @@ export async function uploadFacebookReel(
     const nextBtn1 = page.locator('[role="button"]:has-text("Next"), [role="button"]:has-text("Tiếp")').first();
     await nextBtn1.waitFor({ state: 'visible', timeout: 45000 });
 
-    notify('Thực hiện click nút Next bước 1...');
-    await nextBtn1.click().catch(() => nextBtn1.click({ force: true }));
-    await page.waitForTimeout(2000);
-
-    // Kiểm tra xem đã chuyển sang bước chọn nhạc (xuất hiện li[tabindex="-1"]) chưa
-    let hasReachedMusic = await page.locator('li[tabindex="-1"]').isVisible({ timeout: 4000 }).catch(() => false);
-
-    if (!hasReachedMusic) {
-      notify('Video đang tải lên hoặc xử lý, chờ trạng thái nút Next hoàn tất...');
-      try {
-        await page.waitForFunction(
-          (el) => el && el.getAttribute('aria-disabled') !== 'true' && !el.hasAttribute('disabled'),
-          await nextBtn1.elementHandle(),
-          { timeout: 90000 }
-        );
-      } catch {
-        notify('Hết thời gian chờ trạng thái Next, click force để tiếp tục...');
-      }
-      await nextBtn1.click({ force: true }).catch(() => { });
-      await page.waitForTimeout(2500);
+    notify('Video đang tải lên hoặc xử lý, chờ trạng thái nút Next hoàn tất...');
+    try {
+      await page.waitForFunction(
+        (el) => el && el.getAttribute('aria-disabled') !== 'true' && !el.hasAttribute('disabled'),
+        await nextBtn1.elementHandle(),
+        { timeout: 90000 }
+      );
+    } catch {
+      notify('Hết thời gian chờ trạng thái Next, click force để tiếp tục...');
     }
+
+    notify('Thực hiện click nút Next bước 1...');
+    await nextBtn1.click({ force: true }).catch(() => { });
+    await page.waitForTimeout(2500);
 
     // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element li[tabindex="-1"] để thêm nhạc
     notify('Đang chờ element li[tabindex="-1"] xuất hiện để chọn nhạc...');
