@@ -263,27 +263,22 @@ export async function uploadFacebookReel(
 
     notify('Thực hiện click nút Next bước 1...');
     await nextBtn1.click({ force: true }).catch(() => { });
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(5000);
 
     // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element li[tabindex="-1"] để thêm nhạc
     notify('Đang chờ element li[tabindex="-1"] xuất hiện để chọn nhạc...');
-    let hasMusicListItems = await page.locator('li[tabindex="-1"]').isVisible({ timeout: 5000 }).catch(() => false);
 
-    if (hasMusicListItems) {
-      const musicListItems = page.locator('li[tabindex="-1"]');
-      await musicListItems.first().waitFor({ state: 'visible', timeout: 40000 });
-      await page.waitForTimeout(1000);
+    const musicListItems = page.locator('li[tabindex="-1"]');
+    const musicCount = await musicListItems.count();
 
-      const musicCount = await musicListItems.count();
-      notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
-      if (musicCount > 0) {
-        const randomIndex = Math.floor(Math.random() * musicCount);
-        const chosenMusic = musicListItems.nth(randomIndex);
-        await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
-        await chosenMusic.click({ force: true });
-        notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (li[tabindex="-1"]).`, 'SUCCESS');
-        await page.waitForTimeout(2000);
-      }
+    notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
+    if (musicCount > 0) {
+      const randomIndex = Math.floor(Math.random() * musicCount);
+      const chosenMusic = musicListItems.nth(randomIndex);
+      await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
+      await chosenMusic.click({ force: true });
+      notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (li[tabindex="-1"]).`, 'SUCCESS');
+      await page.waitForTimeout(2000);
     }
 
     // Step 7: Click near the left / start edge của div has-text("Original audio volume"), để tắt âm gốc
