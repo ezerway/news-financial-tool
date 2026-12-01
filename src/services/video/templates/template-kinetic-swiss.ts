@@ -539,7 +539,7 @@ export function buildKineticSwissHtml(
     <div class="top-bar">
       <div class="brand-lockup">
         <span class="brand-square"></span>
-        <span class="brand-name">TRENDPULSE</span>
+        <span class="brand-name">FINANCIAL NEWS</span>
       </div>
       <div class="issue-tag">${t.headlineTimestamp}</div>
     </div>

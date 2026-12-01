@@ -41,7 +41,7 @@ export function buildPrismKineticHtml(
 
   const slidePages = paginateContentFragments(allFragments, options.language);
   const numPages = slidePages.length;
-  const tickerText = `⚡ ${script.slide1.category || t.headlineCategoryFallback}  •  ${script.intro?.mainTitle || script.slide1.headline}  •  TRENDPULSE 24/7  •  ${t.tickerRightText}  `;
+  const tickerText = `⚡ ${script.slide1.category || t.headlineCategoryFallback}  •  ${script.intro?.mainTitle || script.slide1.headline}  •  FINANCIAL NEWS 24/7  •  ${t.tickerRightText}  `;
 
   const contentScenesHtml = slidePages
     .map((pageFragments, pageIdx) => {
@@ -502,7 +502,7 @@ export function buildPrismKineticHtml(
 
   <div class="frame">
     <div class="top-bar">
-      <div class="brand-chip"><span>TRENDPULSE</span></div>
+      <div class="brand-chip"><span>FINANCIAL NEWS</span></div>
       <div class="live-pill">
         <span class="live-pulse"></span>
         <span>${t.headlineTag}</span>

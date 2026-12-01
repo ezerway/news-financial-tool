@@ -535,7 +535,7 @@ export function buildAppleSpatialHtml(
       <div class="top-header">
         <div class="brand-pill">
           <span class="brand-glow-dot"></span>
-          <span>TRENDPULSE</span>
+          <span>FINANCIAL NEWS</span>
         </div>
         <div class="top-time">${t.headlineTimestamp}</div>
       </div>
