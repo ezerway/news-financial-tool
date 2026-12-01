@@ -1,6 +1,6 @@
 import { runAutomationCycle } from '../src/services/auto-runner';
 import { processScheduledReels } from '../src/services/reels';
-import { kickPlaywrightWorker } from '../src/services/playwright-queue';
+import { kickPlaywrightWorker, waitForPlaywrightIdle } from '../src/services/playwright-queue';
 import { cleanOldReelsStorage } from '../src/services/storage-cleanup';
 import { logActivity, getSetting, cleanOldActivityLogs } from '../src/lib/db';
 
@@ -138,6 +138,12 @@ async function startDaemon() {
         isFirstRun ? 'Khởi động lần đầu: Chạy ngay lập tức!' : 'Đến hẹn chu kỳ: Kích hoạt tự động hóa TrendPulse...'
       }`
     );
+
+    // Nếu đang có tiến trình Playwright đang chạy (từ đăng bài/Reel thủ công, hẹn giờ, hoặc chu kỳ trước),
+    // chờ cho chạy xong hoàn toàn thay vì cắt ngang hay kill browser.
+    await waitForPlaywrightIdle({
+      onWaitLog: (msg) => console.log(`⏳ [${formatTime(new Date())}] ${msg}`),
+    });
 
     try {
       const res = await runAutomationCycle({ limit: customLimit, forcePublish });

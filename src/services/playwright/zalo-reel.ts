@@ -6,6 +6,7 @@ import {
   getChromiumLaunchArgs,
   cleanStaleChromeLocks,
   getUserDataDir,
+  savePlaywrightDebugVideo,
 } from './session';
 import { getZaloUserDataDir } from './zalo-session';
 import { replaceDateWildcards } from '@/lib/date';
@@ -370,14 +371,10 @@ export async function uploadZaloVideo(options: PostZaloOptions): Promise<PostZal
 
     const targetVideo = video || (page && !page.isClosed() ? page.video() : null);
     if (targetVideo) {
-      if (isDev) {
-        try {
-          const finalVideoPath = path.join(VIDEOS_DIR, errVideoFileName);
-          await targetVideo.saveAs(finalVideoPath).catch(() => { });
-          savedDebugVideoFileName = errVideoFileName;
-        } catch { }
-      } else {
-        await targetVideo.delete().catch(() => { });
+      const recovered = await savePlaywrightDebugVideo(targetVideo, VIDEOS_DIR, errVideoFileName, timestamp);
+      if (recovered) {
+        savedDebugVideoFileName = recovered;
+        notify(`[Video Debug] Đã lưu video thao tác lỗi Zalo: ${recovered}`, 'SUCCESS');
       }
     }
 

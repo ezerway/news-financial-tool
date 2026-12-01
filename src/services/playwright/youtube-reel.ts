@@ -13,6 +13,7 @@ import {
   getChromiumLaunchArgs,
   cleanStaleChromeLocks,
   getUserDataDir,
+  savePlaywrightDebugVideo,
 } from './session';
 
 export interface PostYouTubeResult {
@@ -699,13 +700,12 @@ export async function uploadYouTubeShortVideo(options: {
 
     const targetVideo = video || (page && !page.isClosed() ? page.video() : null);
     if (targetVideo) {
-      try {
-        const finalVideoPath = path.join(VIDEOS_DIR, errVideoFileName);
-        await targetVideo.saveAs(finalVideoPath);
-        savedDebugVideoFileName = errVideoFileName;
-        notify(`[Video Debug] Đã lưu video thao tác lỗi YouTube: ${errVideoFileName}`, 'SUCCESS');
-      } catch (vErr: any) {
-        notify(`Lỗi lưu video debug YouTube: ${vErr?.message || vErr}`, 'WARN');
+      const recovered = await savePlaywrightDebugVideo(targetVideo, VIDEOS_DIR, errVideoFileName, timestamp);
+      if (recovered) {
+        savedDebugVideoFileName = recovered;
+        notify(`[Video Debug] Đã lưu video thao tác lỗi YouTube: ${recovered}`, 'SUCCESS');
+      } else {
+        notify(`Không thể lưu video debug YouTube.`, 'WARN');
       }
     }
 

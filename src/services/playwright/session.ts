@@ -517,4 +517,87 @@ export async function injectSessionCookies(context: { addCookies: (cookies: any[
   return 0;
 }
 
+/**
+ * Lưu video debug Playwright một cách bền vững ngay cả khi browser/context bị đóng đột ngột.
+ * 1) Thử video.saveAs(finalPath)
+ * 2) Nếu thất bại (Target page, context or browser has been closed), thử lấy video.path() rồi copy/rename
+ * 3) Nếu RPC đã ngắt hẳn, tìm file tạm Playwright (.webm bắt đầu bằng page@ hoặc 32 ký tự hex) vừa ghi từ startedAtMs trong targetDir rồi đổi tên.
+ */
+export async function savePlaywrightDebugVideo(
+  video: { saveAs: (p: string) => Promise<void>; path?: () => Promise<string> } | null | undefined,
+  targetDir: string,
+  targetFileName: string,
+  startedAtMs?: number
+): Promise<string | undefined> {
+  const finalPath = path.join(/*turbopackIgnore: true*/ targetDir, targetFileName);
+
+  // 1. Standard Playwright saveAs
+  if (video) {
+    try {
+      await video.saveAs(finalPath);
+      if (fs.existsSync(/*turbopackIgnore: true*/ finalPath) && fs.statSync(/*turbopackIgnore: true*/ finalPath).size > 0) {
+        return targetFileName;
+      }
+    } catch {
+      // Fall through to resilient recovery
+    }
+
+    // 2. Fallback via video.path() on disk
+    try {
+      if (typeof video.path === 'function') {
+        const rawPath = await video.path();
+        if (rawPath && fs.existsSync(/*turbopackIgnore: true*/ rawPath)) {
+          await new Promise((r) => setTimeout(r, 250));
+          const stat = fs.statSync(/*turbopackIgnore: true*/ rawPath);
+          if (stat.size > 0) {
+            try {
+              fs.renameSync(/*turbopackIgnore: true*/ rawPath, /*turbopackIgnore: true*/ finalPath);
+            } catch {
+              fs.copyFileSync(/*turbopackIgnore: true*/ rawPath, /*turbopackIgnore: true*/ finalPath);
+            }
+            return targetFileName;
+          }
+        }
+      }
+    } catch {
+      // Fall through to directory scan
+    }
+  }
+
+  // 3. Last-resort recovery: locate Playwright raw temp .webm (page@*.webm or 32-hex.webm) written during this run
+  try {
+    if (!fs.existsSync(/*turbopackIgnore: true*/ targetDir)) return undefined;
+    await new Promise((r) => setTimeout(r, 300));
+    const cutoffMs = (startedAtMs || Date.now() - 5 * 60 * 1000) - 5000;
+    const entries = fs.readdirSync(/*turbopackIgnore: true*/ targetDir);
+    const candidates: Array<{ fullPath: string; mtimeMs: number; size: number }> = [];
+
+    for (const name of entries) {
+      if (!name.endsWith('.webm')) continue;
+      if (!/^(page@|[0-9a-f]{32})/i.test(name)) continue;
+      const fullPath = path.join(/*turbopackIgnore: true*/ targetDir, name);
+      try {
+        const st = fs.statSync(/*turbopackIgnore: true*/ fullPath);
+        if (st.size > 0 && st.mtimeMs >= cutoffMs) {
+          candidates.push({ fullPath, mtimeMs: st.mtimeMs, size: st.size });
+        }
+      } catch {}
+    }
+
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      const best = candidates[0];
+      try {
+        fs.renameSync(/*turbopackIgnore: true*/ best.fullPath, /*turbopackIgnore: true*/ finalPath);
+      } catch {
+        fs.copyFileSync(/*turbopackIgnore: true*/ best.fullPath, /*turbopackIgnore: true*/ finalPath);
+      }
+      return targetFileName;
+    }
+  } catch {}
+
+  return undefined;
+}
+
+
 

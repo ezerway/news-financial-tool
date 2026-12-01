@@ -8,6 +8,7 @@ import {
   getChromiumLaunchArgs,
   injectSessionCookies,
   cleanStaleChromeLocks,
+  savePlaywrightDebugVideo,
 } from './session';
 import { dismissBlockingPagePopups } from './fb-automation';
 import { logActivity, resolveHeadless, isDeveloperMode } from '@/lib/db';
@@ -535,15 +536,14 @@ export async function uploadFacebookReel(
       await page.close().catch(() => { });
     }
 
-    // Lưu video quay lại toàn bộ quá trình lỗi để debug
+    // Lưu video quay lại toàn bộ quá trình lỗi để debug (hỗ trợ tự khôi phục file .webm nếu browser đã bị đóng đột ngột)
     if (video) {
-      try {
-        const finalVideoPath = path.join(VIDEOS_DIR, videoFileName);
-        await video.saveAs(finalVideoPath);
-        savedVideoFileName = videoFileName;
-        notify(`[Video Debug] Đã lưu video quá trình đăng Reel lỗi: ${videoFileName}`, 'SUCCESS');
-      } catch (vErr: any) {
-        notify(`Lỗi lưu video debug: ${vErr.message}`, 'WARN');
+      const recovered = await savePlaywrightDebugVideo(video, VIDEOS_DIR, videoFileName, timestamp);
+      if (recovered) {
+        savedVideoFileName = recovered;
+        notify(`[Video Debug] Đã lưu video quá trình đăng Reel lỗi: ${recovered}`, 'SUCCESS');
+      } else {
+        notify(`Không thể lưu video debug Facebook Reel.`, 'WARN');
       }
     }
 

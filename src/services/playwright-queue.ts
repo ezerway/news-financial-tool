@@ -21,6 +21,7 @@ import {
   executePublishAndComment,
   executeCommentOnly,
 } from './playwright/fb-automation';
+import { isChromeProfileInUse } from './playwright/session';
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const STALE_HEARTBEAT_MS = 3 * 60 * 1000; // 3 minutes without heartbeat => considered dead/stale
@@ -726,4 +727,61 @@ export function getPlaywrightQueueSnapshot(): PlaywrightQueueSnapshot {
   }
 
   return { running, queued, recent };
+}
+
+/**
+ * Chờ cho đến khi không còn tác vụ Playwright nào đang chạy (cả trong bảng playwright_jobs lẫn Chromium profile lock).
+ * Tuyệt đối KHÔNG kill tiến trình Playwright đang chạy.
+ */
+export async function waitForPlaywrightIdle(options?: {
+  pollMs?: number;
+  maxWaitMs?: number;
+  onWaitLog?: (msg: string) => void;
+}): Promise<{ waitedMs: number; timedOut: boolean }> {
+  const pollMs = options?.pollMs ?? 5_000;
+  const maxWaitMs = options?.maxWaitMs ?? 25 * 60 * 1000; // Tối đa 25 phút
+  const startMs = Date.now();
+  let lastLogMs = 0;
+
+  while (true) {
+    recoverStaleRunningJobs();
+
+    const runningJob = db
+      .prepare(`SELECT id, type, target_id, target_label, worker_pid FROM playwright_jobs WHERE status = 'running' LIMIT 1`)
+      .get() as Pick<PlaywrightJob, 'id' | 'type' | 'target_id' | 'target_label' | 'worker_pid'> | undefined;
+
+    const chromeBusy = isChromeProfileInUse();
+
+    if (!runningJob && !chromeBusy) {
+      const waitedMs = Date.now() - startMs;
+      if (waitedMs > 0) {
+        const doneMsg = `Playwright đã hoàn tất sau ${Math.round(waitedMs / 1000)}s chờ, tiếp tục chạy chu kỳ mới.`;
+        options?.onWaitLog?.(doneMsg);
+        logActivity('INFO', 'AUTO', `[Cron Wait] ${doneMsg}`);
+      }
+      return { waitedMs, timedOut: false };
+    }
+
+    const elapsedMs = Date.now() - startMs;
+    if (elapsedMs >= maxWaitMs) {
+      const timeoutMsg = `Đã chờ quá ${Math.round(maxWaitMs / 60000)} phút nhưng Playwright vẫn đang bận; tiếp tục xếp hàng tuần tự.`;
+      options?.onWaitLog?.(timeoutMsg);
+      logActivity('WARN', 'AUTO', `[Cron Wait] ${timeoutMsg}`);
+      return { waitedMs: elapsedMs, timedOut: true };
+    }
+
+    if (lastLogMs === 0 || Date.now() - lastLogMs >= 60_000) {
+      const reason = runningJob
+        ? `job ${runningJob.type} (${runningJob.target_label || runningJob.target_id}, PID ${runningJob.worker_pid || '?'})`
+        : 'trình duyệt Chromium đang mở trên browser-profile';
+      const msg = `Đang có tiến trình Playwright hoạt động (${reason}) — chờ chạy xong trước khi bắt đầu chu kỳ mới (đã chờ ${Math.round(elapsedMs / 1000)}s)...`;
+      options?.onWaitLog?.(msg);
+      if (lastLogMs === 0) {
+        logActivity('INFO', 'AUTO', `[Cron Wait] ${msg}`);
+      }
+      lastLogMs = Date.now();
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
 }

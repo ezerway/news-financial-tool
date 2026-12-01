@@ -7,7 +7,7 @@ import {
   isTikTokSessionAvailable,
   injectTikTokSessionCookies,
 } from './tiktok-session';
-import { getChromiumLaunchArgs, cleanStaleChromeLocks } from './session';
+import { getChromiumLaunchArgs, cleanStaleChromeLocks, savePlaywrightDebugVideo } from './session';
 import { logActivity, resolveHeadless, isDeveloperMode } from '@/lib/db';
 import { replaceDateWildcards } from '@/lib/date';
 
@@ -1210,13 +1210,12 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
     const targetVideo = video || (page && !page.isClosed() ? page.video() : null);
 
     if (targetVideo) {
-      try {
-        const finalVideoPath = path.join(VIDEOS_DIR, videoFileName);
-        await targetVideo.saveAs(finalVideoPath);
-        savedVideoFileName = videoFileName;
-        notify(`[Video Debug] Đã lưu video thao tác lỗi TikTok: ${videoFileName}`, 'SUCCESS');
-      } catch (vErr: any) {
-        notify(`Lỗi lưu video debug TikTok: ${vErr?.message || vErr}`, 'WARN');
+      const recovered = await savePlaywrightDebugVideo(targetVideo, VIDEOS_DIR, videoFileName, timestamp);
+      if (recovered) {
+        savedVideoFileName = recovered;
+        notify(`[Video Debug] Đã lưu video thao tác lỗi TikTok: ${recovered}`, 'SUCCESS');
+      } else {
+        notify(`Không thể lưu video debug TikTok.`, 'WARN');
       }
     }
 

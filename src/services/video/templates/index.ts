@@ -192,11 +192,20 @@ export function paginateContentFragments(fragments: string[], language?: string)
         continue;
       }
 
-      const commaIdx = clean.indexOf(',', 60);
-      if (commaIdx !== -1 && commaIdx < 110) {
-        cleanedList.push(clean.substring(0, commaIdx + 1).trim());
-        cleanedList.push(clean.substring(commaIdx + 1).trim());
-        continue;
+      // Chỉ tách tại dấu phẩy/chấm phẩy có khoảng trắng theo sau (hoặc dấu phẩy tiếng Nhật 、),
+      // tuyệt đối không cắt giữa con số có dấu phẩy ngăn cách hàng nghìn / thập phân (vd: 1,850 hoặc 3,5%).
+      const searchStart = 55;
+      const searchSlice = clean.slice(searchStart, 115);
+      const clauseMatch = searchSlice.match(/(?:[,;:]\s+|、)/);
+      if (clauseMatch && clauseMatch.index !== undefined) {
+        const splitPos = searchStart + clauseMatch.index + clauseMatch[0].trimEnd().length;
+        const part1 = clean.substring(0, splitPos).trim();
+        const part2 = clean.substring(splitPos).trim();
+        if (part1 && part2) {
+          cleanedList.push(part1);
+          cleanedList.push(part2);
+          continue;
+        }
       }
     }
 
