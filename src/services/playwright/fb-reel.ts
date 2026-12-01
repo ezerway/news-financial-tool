@@ -195,6 +195,12 @@ export async function uploadFacebookReel(
 
     await dismissBlockingPagePopups(page);
 
+    const editor = page.locator(
+      '[contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."], [contenteditable="true"][aria-label*="dialogue box" i], [contenteditable="true"]'
+    ).first();
+    await editor.waitFor({ state: 'visible', timeout: 45000 });
+    await editor.click();
+
     // Step 3: click [role="button"]:has-text("Add Video") để mở file uploader
     notify('Đang tìm nút [role="button"]:has-text("Add Video") để mở file uploader...');
     const addVideoBtn = page.locator(
@@ -221,10 +227,7 @@ export async function uploadFacebookReel(
 
     // Step 4: điền nội dung vào selector [contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."], nhớ thêm 1 hashtag là ID trong DB
     notify('Đang tìm ô nhập nội dung [contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."]...');
-    const editor = page.locator(
-      '[contenteditable="true"][aria-label="Write into the dialogue box to include text with your post."], [contenteditable="true"][aria-label*="dialogue box" i], [contenteditable="true"]'
-    ).first();
-    await editor.waitFor({ state: 'visible', timeout: 45000 });
+
 
     const finalContent = replaceDateWildcards(content);
     const hashtag = `#${dbId}`;
