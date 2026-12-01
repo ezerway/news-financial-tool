@@ -86,7 +86,9 @@
    - **Kiểm tra trạng thái độc lập**: Mỗi kênh được kiểm tra kết nối độc lập trước khi đăng, không phụ thuộc vào việc kênh khác thành công hay thất bại.
    - **Giao diện lưới 2x2 hiện đại & Nhãn `✓ Đã cmt`**: Thiết kế 4 hộp nền tảng cân xứng không bị co cụm chữ (`whitespace-nowrap`), hiển thị trực quan huy hiệu `✓ Đã cmt` khi hoàn tất bình luận.
    - **Sửa link thủ công cả 4 kênh**: Cho phép nhập link trực tiếp cho Facebook Reel, TikTok, YouTube Shorts và Zalo Video kèm tùy chọn đánh dấu "Đã xuất bản".
-   - **Xem video debug riêng biệt**: Nút `Video FB`, `Video TT`, `Video YT`, `Video Zalo` để đối soát toàn bộ quá trình tự động hóa của từng kênh.
+   - **Xem video debug & ảnh lỗi ở cả List mode và Grid mode**: Nút `Video FB`, `Video TT`, `Video YT`, `Video Zalo` và ảnh chụp lỗi để đối soát toàn bộ quá trình tự động hóa của từng kênh.
+   - **Hàng đợi chạy tuần tự FIFO (Playwright Queue)**: Cho phép bấm đăng/bình luận nhiều bài viết & video liên tiếp trên Web UI mà không bị xung đột Chrome profile hay tràn RAM VPS; hiển thị thanh trạng thái hàng đợi trực tiếp kèm nút hủy tác vụ đang chờ.
+   - **Tự động gắn Hashtag `#<ID>` & Đa khu vực (`VN / US / GB / SG / JP`)**: Mọi bài viết và video khi đăng đều tự động kèm hashtag `#post_...` / `#reel_...` để dễ tìm kiếm trên từng nền tảng; tự động lọc chu kỳ theo `active_geos`.
 
 7. **Ghi hình & Chụp ảnh đối soát (Audit Trail)**:
    - Tùy chọn bật/tắt ghi video (MP4) và chụp ảnh màn hình (Screenshot) toàn bộ phiên tự động hóa để kiểm tra, xem lại trực tiếp trên Dashboard.
@@ -187,7 +189,7 @@ Hệ thống lưu trữ phiên làm việc trong `storage/fb-session.json`. Có 
 - Chạy `pnpm youtube:login` để mở trình duyệt Chromium và đăng nhập vào `https://studio.youtube.com/`. Phiên được lưu trữ an toàn trong `storage/browser-profile` dùng chung.
 
 ### 4. Kết nối Zalo Video Creator
-- Chạy `pnpm zalo:login` để mở trình duyệt truy cập `https://video.zalo.me/creator/video`. Quét mã QR hoặc đăng nhập tài khoản Zalo. Session được lưu trữ vĩnh viễn trong `storage/zalo_sessions`.
+- Chạy `pnpm zalo:login` để mở trình duyệt truy cập `https://video.zalo.me/creator/video`. Quét mã QR hoặc đăng nhập tài khoản Zalo. Session được lưu trữ tại `storage/zalo-session.json` cùng profile dùng chung `storage/browser-profile`.
 
 ### 5. Kiểm tra tình trạng kết nối toàn bộ 4 nền tảng
 - Chạy lệnh kiểm tra nhanh:

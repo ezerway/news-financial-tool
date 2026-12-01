@@ -937,8 +937,9 @@ export default function ReelsTab({
 
                 <div className="shrink-0">
                   {confirmDeleteId === reel.id ? (
-                    <div className="flex items-center gap-1">
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-rose-50/90 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/70">
                       <button
+                        type="button"
                         disabled={isDeletingThis}
                         onClick={async () => {
                           setIsDeletingId(reel.id);
@@ -949,19 +950,28 @@ export default function ReelsTab({
                             setConfirmDeleteId(null);
                           }
                         }}
-                        className="btn btn-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 px-2 py-0.5 rounded"
+                        className="inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {isDeletingThis ? '...' : t('confirm_delete')}
+                        {isDeletingThis ? (
+                          <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                        ) : (
+                          <Trash2 className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>{isDeletingThis ? t('deleting') : t('confirm_delete')}</span>
                       </button>
                       <button
+                        type="button"
+                        disabled={isDeletingThis}
                         onClick={() => setConfirmDeleteId(null)}
-                        className="btn btn-xs btn-ghost text-slate-500 px-1 py-0.5"
+                        className="inline-flex items-center justify-center h-6 w-6 rounded-md text-slate-500 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                        title={t('btn_cancel')}
                       >
-                        ✕
+                        <X className="w-3 h-3" />
                       </button>
                     </div>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => setConfirmDeleteId(reel.id)}
                       disabled={isDeletingThis}
                       className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1 rounded cursor-pointer"
@@ -1065,7 +1075,7 @@ export default function ReelsTab({
                 )}
               </div>
               {reel.fb_post_url ? (
-                <a href={reel.fb_post_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 p-0.5 rounded" title="Xem Reel trên Facebook">
+                <a href={reel.fb_post_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 p-0.5 rounded" title={lang === 'vi' ? 'Xem Reel trên Facebook' : 'View Reel on Facebook'}>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               ) : (
@@ -1136,7 +1146,7 @@ export default function ReelsTab({
                 )}
               </div>
               {reel.tiktok_post_url ? (
-                <a href={reel.tiktok_post_url} target="_blank" rel="noopener noreferrer" className="text-rose-600 dark:text-rose-400 hover:text-rose-700 p-0.5 rounded" title="Xem video trên TikTok">
+                <a href={reel.tiktok_post_url} target="_blank" rel="noopener noreferrer" className="text-rose-600 dark:text-rose-400 hover:text-rose-700 p-0.5 rounded" title={lang === 'vi' ? 'Xem video trên TikTok' : 'View video on TikTok'}>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               ) : (
@@ -1209,7 +1219,7 @@ export default function ReelsTab({
                 )}
               </div>
               {reel.youtube_post_url ? (
-                <a href={reel.youtube_post_url} target="_blank" rel="noopener noreferrer" className="text-red-600 dark:text-red-400 hover:text-red-700 p-0.5 rounded" title="Xem video trên YouTube Shorts">
+                <a href={reel.youtube_post_url} target="_blank" rel="noopener noreferrer" className="text-red-600 dark:text-red-400 hover:text-red-700 p-0.5 rounded" title={lang === 'vi' ? 'Xem video trên YouTube Shorts' : 'View video on YouTube Shorts'}>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               ) : (
@@ -1282,7 +1292,7 @@ export default function ReelsTab({
                 )}
               </div>
               {reel.zalo_post_url ? (
-                <a href={reel.zalo_post_url} target="_blank" rel="noopener noreferrer" className="text-sky-600 dark:text-sky-400 hover:text-sky-700 p-0.5 rounded" title="Xem video trên Zalo">
+                <a href={reel.zalo_post_url} target="_blank" rel="noopener noreferrer" className="text-sky-600 dark:text-sky-400 hover:text-sky-700 p-0.5 rounded" title={lang === 'vi' ? 'Xem video trên Zalo' : 'View video on Zalo'}>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               ) : (
@@ -2330,8 +2340,9 @@ export default function ReelsTab({
                       {/* Delete Reel */}
                       <div className="shrink-0">
                         {confirmDeleteId === reel.id ? (
-                          <div className="flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-rose-50/90 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/70">
                             <button
+                              type="button"
                               disabled={isDeletingThis}
                               onClick={async () => {
                                 setIsDeletingId(reel.id);
@@ -2342,22 +2353,30 @@ export default function ReelsTab({
                                   setConfirmDeleteId(null);
                                 }
                               }}
-                              className="btn btn-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60"
+                              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              {isDeletingThis ? t('deleting') : t('confirm_delete')}
+                              {isDeletingThis ? (
+                                <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                              ) : (
+                                <Trash2 className="w-3 h-3 shrink-0" />
+                              )}
+                              <span>{isDeletingThis ? t('deleting') : t('confirm_delete')}</span>
                             </button>
                             <button
+                              type="button"
+                              disabled={isDeletingThis}
                               onClick={() => setConfirmDeleteId(null)}
-                              className="btn btn-xs btn-ghost text-slate-500"
+                              className="inline-flex items-center justify-center h-7 px-2 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
                             >
                               {t('btn_cancel')}
                             </button>
                           </div>
                         ) : (
                           <button
+                            type="button"
                             onClick={() => setConfirmDeleteId(reel.id)}
                             disabled={isDeletingThis}
-                            className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
+                            className="btn btn-xs btn-ghost text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1 rounded cursor-pointer"
                             title={t('delete_reel_tooltip')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />

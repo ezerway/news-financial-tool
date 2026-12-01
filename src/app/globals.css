@@ -83,18 +83,18 @@ html[data-theme="dark"] {
 
 html {
   -webkit-text-size-adjust: 100%;
-  overflow-x: hidden;
-  max-width: 100vw;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
   font-family: var(--font-figtree), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
-  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   background-color: var(--app-bg);
   color: var(--app-text);
-  overflow-x: hidden;
-  max-width: 100vw;
+  overflow-x: clip;
+  max-width: 100%;
   touch-action: manipulation;
   transition: background-color 0.15s ease, color 0.15s ease;
 }

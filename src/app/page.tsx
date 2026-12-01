@@ -1251,11 +1251,13 @@ export default function DashboardPage() {
                       AI FinTech Automation
                     </span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      Google Trends Kinh Doanh & Tài Chính
+                      {lang === 'vi' ? 'Google Trends Kinh Doanh & Tài Chính' : 'Google Trends Business & Finance'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Tự động cào xu hướng nóng, sinh bài viết & tạo video Reels 9:16 đa nền tảng (Facebook, TikTok, Shorts, Zalo).
+                    {lang === 'vi'
+                      ? 'Tự động cào xu hướng nóng, sinh bài viết & tạo video Reels 9:16 đa nền tảng (Facebook, TikTok, Shorts, Zalo).'
+                      : 'Automatically crawl hot trends, generate AI articles & render 9:16 Reels across platforms (Facebook, TikTok, Shorts, Zalo).'}
                   </p>
                 </div>
 
@@ -1266,7 +1268,7 @@ export default function DashboardPage() {
                     className="btn btn-md btn-secondary flex-1 md:flex-initial"
                   >
                     <TrendingUp className={`w-3.5 h-3.5 text-blue-500 ${isCrawling ? 'animate-spin' : ''}`} />
-                    <span>{isCrawling ? t('crawling') : 'Cào Trends VN'}</span>
+                    <span>{isCrawling ? t('crawling') : (lang === 'vi' ? 'Cào Trends VN' : 'Crawl VN Trends')}</span>
                   </button>
                 </div>
               </div>
@@ -1324,7 +1326,7 @@ export default function DashboardPage() {
                                       rel="noopener noreferrer"
                                       className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                                     >
-                                      Xem FB ↗
+                                      {lang === 'vi' ? 'Xem FB ↗' : 'View FB ↗'}
                                     </a>
                                   )}
                                 </div>
@@ -1336,7 +1338,9 @@ export default function DashboardPage() {
 
                               {/* Comment bubble */}
                               <div className="p-2 rounded bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-800/40 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-start gap-1.5 font-mono">
-                                <span className="shrink-0 font-bold text-emerald-600">💬 Nguồn:</span>
+                                <span className="shrink-0 font-bold text-emerald-600">
+                                  {lang === 'vi' ? '💬 Nguồn:' : '💬 Source:'}
+                                </span>
                                 <span className="line-clamp-1 opacity-80 text-[10px]">
                                   {p.comment_content.replace(/\n/g, ' ')}
                                 </span>
@@ -1485,7 +1489,10 @@ export default function DashboardPage() {
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg">
+      <nav
+        className="md:hidden fixed inset-x-0 bottom-0 z-50 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg transform-gpu"
+        style={{ WebkitTransform: 'translate3d(0, 0, 0)' }}
+      >
         {tabItems.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

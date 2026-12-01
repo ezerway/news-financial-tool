@@ -36,8 +36,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" data-theme="dark" suppressHydrationWarning className="h-full dark">
-      <body className="min-h-full antialiased font-sans flex flex-col">
+    <html lang="vi" data-theme="dark" suppressHydrationWarning className="dark">
+      <body className="min-h-dvh antialiased font-sans flex flex-col">
         <I18nThemeProvider>
           {children}
           <PwaManager />

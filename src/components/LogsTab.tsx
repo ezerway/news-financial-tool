@@ -42,7 +42,10 @@ const ACTION_GROUPS = [
       { value: 'POST_TIKTOK', labelVi: 'Đăng TikTok', labelEn: 'Post TikTok' },
       { value: 'COMMENT_TIKTOK', labelVi: 'Bình luận TikTok', labelEn: 'Comment TikTok' },
       { value: 'POST_YOUTUBE_SHORTS', labelVi: 'Đăng YouTube Shorts', labelEn: 'Post YouTube Shorts' },
+      { value: 'COMMENT_YOUTUBE', labelVi: 'Bình luận YouTube', labelEn: 'Comment YouTube' },
       { value: 'POST_ZALO_VIDEO', labelVi: 'Đăng Zalo Video', labelEn: 'Post Zalo Video' },
+      { value: 'COMMENT_ZALO', labelVi: 'Bình luận Zalo', labelEn: 'Comment Zalo' },
+      { value: 'SCHEDULE_REEL', labelVi: 'Lịch hẹn Reel', labelEn: 'Scheduled Reel' },
       { value: 'UPDATE_REEL_LINK', labelVi: 'Cập nhật link Reel', labelEn: 'Update Reel Link' },
       { value: 'DELETE_REEL', labelVi: 'Xóa Reel', labelEn: 'Delete Reel' },
     ],
@@ -59,6 +62,7 @@ const ACTION_GROUPS = [
     labelVi: '⚙️ Hệ thống & Tự động',
     labelEn: '⚙️ System & Automation',
     actions: [
+      { value: 'PLAYWRIGHT_QUEUE', labelVi: 'Hàng đợi Playwright', labelEn: 'Playwright Queue' },
       { value: 'AUTO', labelVi: 'Auto-Pilot Tự động', labelEn: 'Auto-Pilot Engine' },
       { value: 'AUTH', labelVi: 'Xác thực & Cookies', labelEn: 'Auth & Cookies' },
       { value: 'NOTIFICATION', labelVi: 'Thông báo Telegram', labelEn: 'Telegram Alert' },

@@ -228,15 +228,21 @@ Khi cài đặt `auto_video_publish_after_post` được kích hoạt:
   - Tự động giải phóng các xu hướng đã xuất bản hoặc tạo bản thảo hơn 24 giờ về `discovered` nếu không có bài đăng nào trong vòng 1 ngày qua.
 
 ### Các bảng dữ liệu chính:
-- `trends`: Lưu danh sách từ khóa xu hướng, vùng địa lý, lượng tìm kiếm ước tính, bài báo nguồn JSON, trạng thái (`discovered`, `drafted`, `published`), và cờ quản lý video 9:16 (`video_generated`, `video_path`, `video_created_at`).
-- `posts`: Lưu nội dung bài viết Facebook, nội dung bình luận nguồn, URL bài đăng, trạng thái (`draft`, `publishing`, `published`, `failed`), đường dẫn ảnh screenshot và video debug.
-- `reels`: Quản lý video ngắn, chú thích, lịch hẹn giờ đăng, liên kết xu hướng (`trend_id`), trạng thái xuất bản và bình luận trên cả 4 nền tảng:
-  - Facebook: `status`, `comment_status`, `fb_post_url`, `debug_video_path`
-  - TikTok: `tiktok_status`, `tiktok_comment_status`, `tiktok_post_url`, `tiktok_debug_video_path`
-  - YouTube Shorts: `youtube_status`, `youtube_comment_status`, `youtube_post_url`, `youtube_debug_video_path`
-  - Zalo Video: `zalo_status`, `zalo_comment_status`, `zalo_post_url`, `zalo_debug_video_path`
-- `activity_logs`: Nhật ký hành động phân cấp theo cấp độ (`INFO`, `WARN`, `ERROR`, `SUCCESS`) và module (`CRAWL`, `AI`, `PUBLISH`, `COMMENT`, `POST_REEL`, `POST_TIKTOK`, `POST_YOUTUBE`, `POST_ZALO`, `VIDEO_RENDER`, `CLEANUP`).
-- `settings`: Cấu hình hệ thống động dạng Key-Value (API Keys, cờ bật/tắt, interval, bộ lọc từ khóa, tài khoản Admin).
+- `trends`: Lưu danh sách từ khóa xu hướng, vùng địa lý (`geo`: `VN`, `US`, `GB`, `SG`, `JP`), lượng tìm kiếm ước tính, bài báo nguồn JSON, trạng thái (`discovered`, `drafted`, `published`), và cờ quản lý video 9:16 (`video_generated`, `video_path`, `video_created_at`).
+- `posts`: Lưu nội dung bài viết Facebook, vùng/ngôn ngữ (`geo`, `language`), nội dung bình luận nguồn, URL bài đăng, trạng thái (`draft`, `publishing`, `published`, `failed`), đường dẫn ảnh screenshot và video debug.
+- `reels`: Quản lý video ngắn, vùng/ngôn ngữ (`geo`, `language`), chú thích, lịch hẹn giờ đăng, liên kết xu hướng (`trend_id`), trạng thái xuất bản và bình luận trên cả 4 nền tảng:
+  - Facebook: `status`, `comment_status`, `fb_post_url`, `debug_video_path`, `screenshot_path`
+  - TikTok: `tiktok_status`, `tiktok_comment_status`, `tiktok_post_url`, `tiktok_debug_video_path`, `tiktok_screenshot_path`
+  - YouTube Shorts: `youtube_status`, `youtube_comment_status`, `youtube_post_url`, `youtube_debug_video_path`, `youtube_screenshot_path`
+  - Zalo Video: `zalo_status`, `zalo_comment_status`, `zalo_post_url`, `zalo_debug_video_path`, `zalo_screenshot_path`
+- `playwright_jobs`: Hàng đợi chạy tuần tự **FIFO** lưu trữ trên SQLite (xuyên tiến trình giữa `trendpulse-web` và `trendpulse-cron`) cho toàn bộ tác vụ đăng & bình luận của Reels và Posts, kèm `worker_pid`, `heartbeat_at` (cập nhật mỗi 10s để tự thu hồi job treo/chết PID) và chống trùng job theo `(target_id, type, status)`.
+- `activity_logs`: Nhật ký hành động phân cấp theo cấp độ (`INFO`, `WARN`, `ERROR`, `SUCCESS`) và module (`CRAWL`, `AI`, `PUBLISH`, `COMMENT`, `POST_REEL`, `POST_TIKTOK`, `POST_YOUTUBE_SHORTS`, `POST_ZALO_VIDEO`, `PLAYWRIGHT_QUEUE`, `VIDEO_RENDER`, `CLEANUP`).
+- `settings`: Cấu hình hệ thống động dạng Key-Value (API Keys, cờ bật/tắt, `active_geos`, `multi_geo_native_lang`, interval, bộ lọc từ khóa, tài khoản Admin).
+
+### Các cơ chế đồng bộ & tối ưu mới nhất:
+- **Hàng đợi tuần tự FIFO (`src/services/playwright-queue.ts`)**: Claim job nguyên tử qua SQLite `IMMEDIATE` transaction để đảm bảo tại mỗi thời điểm chỉ có tối đa 1 tiến trình Chromium sử dụng `storage/browser-profile`. Kết hợp `isChromeProfileInUse()` trong `session.ts` để không xóa nhầm `SingletonLock` của trình duyệt đang chạy.
+- **Tự động gắn Hashtag `#<ID>`**: Tất cả 5 kênh (Facebook Post, Facebook Reel, TikTok, YouTube Shorts title & description, Zalo Video) đều tự động chèn `#post_...` / `#reel_...` để tìm kiếm chính xác trên từng nền tảng (TikTok Studio dùng `[placeholder="Search for post description"]` + Enter để tìm lại link theo ID).
+- **Lọc đa khu vực (`active_geos`)**: Chu kỳ tự động (`auto-runner.ts`) chỉ crawl và fallback trong đúng các khu vực đang bật; tự động đăng TikTok và Zalo chỉ áp dụng cho video khu vực `VN`.
 
 ---
 

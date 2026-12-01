@@ -369,10 +369,28 @@ Hỗ trợ xóa một xu hướng cụ thể, xóa theo trạng thái hoặc xó
 
 ### 5.2. Lấy danh sách Reels (`GET /api/reels`)
 - **Query Parameters**:
-  - `status`: `draft` | `scheduled` | `published` | `failed`
+  - `status`: `draft` | `scheduled` | `publishing` | `published` | `failed`
+  - `geo`: `all` | `VN` | `US` | `GB` | `SG` | `JP`
 - **Response**: Danh sách các Reels kèm trạng thái xuất bản độc lập trên cả 4 nền tảng (Facebook, TikTok, YouTube Shorts, Zalo Video).
 
-### 5.3. Đăng Reel lên Facebook (`POST /api/reels/[id]/publish`)
+> **Lưu ý về cơ chế Hàng đợi tuần tự FIFO (`202 Accepted`)**:
+> Tất cả các endpoint chạy Playwright (`POST /api/publish`, `POST /api/comment`, `POST /api/reels/[id]/publish*`, `POST /api/reels/[id]/comment*`) mặc định đưa tác vụ vào hàng đợi SQLite `playwright_jobs` và trả về ngay **`202 Accepted`**:
+> ```json
+> {
+>   "success": true,
+>   "queued": true,
+>   "alreadyQueued": false,
+>   "position": 1,
+>   "job": { "id": "job_a1b2c3d4e5f6", "type": "publish_reel_fb", "target_id": "reel_xxxx", "status": "queued" }
+> }
+> ```
+> Truyền thêm `"wait": true` trong request body nếu cần chờ đồng bộ cho đến khi tác vụ hoàn tất.
+
+### 5.3. Quản lý Hàng đợi Playwright (`GET /api/queue`, `DELETE /api/queue/[id]`)
+- **`GET /api/queue`**: Trả về tác vụ đang chạy (`running`), danh sách tác vụ đang chờ theo thứ tự FIFO (`queued`), và tối đa 15 tác vụ vừa kết thúc gần nhất (`recent`).
+- **`DELETE /api/queue/[id]`**: Hủy một tác vụ đang ở trạng thái `queued` (không hủy tác vụ đang `running`).
+
+### 5.4. Đăng Reel lên Facebook (`POST /api/reels/[id]/publish`)
 - **Response**:
   ```json
   {
