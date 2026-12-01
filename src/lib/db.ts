@@ -121,8 +121,26 @@ export function initSchema(database: Database.Database) {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
 
+      CREATE TABLE IF NOT EXISTS playwright_jobs (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        target_label TEXT,
+        payload_json TEXT,
+        status TEXT NOT NULL DEFAULT 'queued',
+        worker_pid INTEGER,
+        heartbeat_at DATETIME,
+        result_json TEXT,
+        error_message TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        started_at DATETIME,
+        finished_at DATETIME
+      );
+
       CREATE INDEX IF NOT EXISTS idx_reels_status_scheduled ON reels(status, scheduled_at);
       CREATE INDEX IF NOT EXISTS idx_trends_geo ON trends(geo);
+      CREATE INDEX IF NOT EXISTS idx_playwright_jobs_status_created ON playwright_jobs(status, created_at);
+      CREATE INDEX IF NOT EXISTS idx_playwright_jobs_target_type_status ON playwright_jobs(target_id, type, status);
     `);
   } catch (err: any) {
     if (!err.message?.includes('already exists')) {

@@ -1,6 +1,6 @@
 import { crawlGoogleTrends, getStoredTrends, findExactNewsSources } from './crawler';
 import { generateSocialPost } from './ai-generator';
-import { executePublishAndComment } from './playwright/fb-automation';
+import { enqueueAndWaitPlaywrightJob } from './playwright-queue';
 import db, { getSetting, logActivity, repairInconsistentTrendStatuses, isAutoVideoPublishAfterPostEnabled, cleanOldActivityLogs, getActiveGeos } from '@/lib/db';
 import { TrendItem, NewsArticle } from '@/types';
 import { findDuplicatePost, getExistingPosts } from './dedup';
@@ -169,17 +169,23 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
         currentExistingPosts.push(post);
 
         if (shouldPublish) {
-          logActivity('INFO', 'AUTO', `${progressLabel} Đang tự động xuất bản bài viết ${post.id} lên Facebook...`);
-          const pubResult = await executePublishAndComment(post);
+          logActivity('INFO', 'AUTO', `${progressLabel} Đang đưa bài viết ${post.id} vào hàng đợi xuất bản lên Facebook...`);
+          const pubOutcome = await enqueueAndWaitPlaywrightJob<{ success: boolean; error?: string; fbPostUrl?: string }>({
+            type: 'publish_post_fb',
+            targetId: post.id,
+            targetLabel: (post.trend_title || candidate.title || post.id).slice(0, 100),
+            payload: { headless: true, triggerAutoVideo: false },
+          });
+          const pubResult = pubOutcome.result || { success: pubOutcome.success, error: pubOutcome.error };
           results.push({
-            success: pubResult.success,
+            success: pubOutcome.success,
             trend: candidate,
             post,
             publishResult: pubResult,
           });
 
           // Tự động tạo và đăng Video 9:16 ngay khi bài vừa xuất bản thành công (nếu bật cấu hình)
-          if (pubResult.success && isAutoVideoPublishAfterPostEnabled() && candidate.id) {
+          if (pubOutcome.success && isAutoVideoPublishAfterPostEnabled() && candidate.id) {
             logActivity(
               'INFO',
               'AUTO',
@@ -310,23 +316,29 @@ export async function retryTrendSourcesAndPublish(options: RetryTrendOptions): P
 
     // B3: Đăng bài lên Facebook Fanpage (hoặc lưu nháp nếu không bật forcePublish)
     if (forcePublish) {
-      logActivity('INFO', 'RETRY', `[Chạy lại] Đang xuất bản bài viết ${post.id} lên Facebook Fanpage...`);
-      const pubResult = await executePublishAndComment(post);
+      logActivity('INFO', 'RETRY', `[Chạy lại] Đang đưa bài viết ${post.id} vào hàng đợi xuất bản lên Facebook Fanpage...`);
+      const pubOutcome = await enqueueAndWaitPlaywrightJob<{ success: boolean; error?: string; fbPostUrl?: string }>({
+        type: 'publish_post_fb',
+        targetId: post.id,
+        targetLabel: (post.trend_title || trendItem.title || post.id).slice(0, 100),
+        payload: { headless: true, triggerAutoVideo: false },
+      });
+      const pubResult = pubOutcome.result || { success: pubOutcome.success, error: pubOutcome.error };
 
-      if (pubResult.success && isAutoVideoPublishAfterPostEnabled()) {
+      if (pubOutcome.success && isAutoVideoPublishAfterPostEnabled()) {
         handleAutoVideoGenerationAndPublishing(trendItem.id).catch((vErr) => {
           logActivity('WARN', 'RETRY', `Lỗi tạo/đăng video cho [${trendItem.title}]: ${vErr.message}`);
         });
       }
 
       return {
-        success: pubResult.success,
+        success: pubOutcome.success,
         trend: trendItem,
         post,
         publishResult: pubResult,
-        message: pubResult.success
+        message: pubOutcome.success
           ? `Đã tìm nguồn và xuất bản thành công bài viết lên Facebook!`
-          : `Đã tìm nguồn nhưng xuất bản thất bại: ${pubResult.error}`,
+          : `Đã tìm nguồn nhưng xuất bản thất bại: ${pubResult.error || pubOutcome.error}`,
       };
     } else {
       return {

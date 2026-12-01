@@ -1,5 +1,6 @@
 import { runAutomationCycle } from '../src/services/auto-runner';
 import { processScheduledReels } from '../src/services/reels';
+import { kickPlaywrightWorker } from '../src/services/playwright-queue';
 import { cleanOldReelsStorage } from '../src/services/storage-cleanup';
 import { logActivity, getSetting, cleanOldActivityLogs } from '../src/lib/db';
 
@@ -101,6 +102,14 @@ async function startDaemon() {
     'AUTO',
     `Cron daemon khởi động - chu kỳ chạy mỗi ${intervalMinutes} phút, tự động dọn dẹp log & Reel cũ > ${cleanDays} ngày.`
   );
+
+  // Vòng lặp đánh thức worker hàng đợi Playwright mỗi 10 giây (đảm bảo job không bao giờ bị bỏ sót giữa các tiến trình)
+  setInterval(() => {
+    try {
+      kickPlaywrightWorker();
+    } catch {}
+  }, 10 * 1000);
+  kickPlaywrightWorker();
 
   // Vòng lặp kiểm tra và đăng Reel đã đặt lịch mỗi 30 giây
   setInterval(async () => {

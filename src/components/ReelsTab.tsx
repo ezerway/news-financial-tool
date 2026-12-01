@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { ReelItem } from '@/types';
+import { ReelItem, PlaywrightJobType, PlaywrightQueueSnapshot } from '@/types';
 import {
   Film,
   Plus,
@@ -90,6 +90,7 @@ interface ReelsTabProps {
   commentingYouTubeId?: string | null;
   onCommentZaloReel?: (reelId: string) => Promise<void>;
   commentingZaloId?: string | null;
+  queueSnapshot?: PlaywrightQueueSnapshot;
 }
 
 const GEO_FLAGS: Record<string, string> = {
@@ -122,8 +123,17 @@ export default function ReelsTab({
   commentingYouTubeId,
   onCommentZaloReel,
   commentingZaloId,
+  queueSnapshot,
 }: ReelsTabProps) {
   const { t, lang, theme } = useI18n();
+
+  const getQueuedPosition = (targetId: string, type: PlaywrightJobType): number => {
+    if (!queueSnapshot) return 0;
+    const idx = queueSnapshot.queued.findIndex(
+      (j) => j.target_id === targetId && j.type === type
+    );
+    return idx >= 0 ? idx + 1 : 0;
+  };
 
   // Filter & Search states
   const [filter, setFilter] = useState<'all' | 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed'>('all');
@@ -780,6 +790,14 @@ export default function ReelsTab({
       (publishingZaloId && publishingZaloId === reel.id) || reel.zalo_status === 'publishing';
     const isPublishingAny =
       isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || isPublishingZaloThis;
+    const fbQueuePos = getQueuedPosition(reel.id, 'publish_reel_fb');
+    const ttQueuePos = getQueuedPosition(reel.id, 'publish_reel_tiktok');
+    const ytQueuePos = getQueuedPosition(reel.id, 'publish_reel_youtube');
+    const zlQueuePos = getQueuedPosition(reel.id, 'publish_reel_zalo');
+    const fbCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_fb');
+    const ttCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_tiktok');
+    const ytCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_youtube');
+    const zlCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_zalo');
     const isDeletingThis = isDeletingId === reel.id;
     const isExpanded = !!expandedCaptions[reel.id];
 
@@ -1057,8 +1075,8 @@ export default function ReelsTab({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => onPublishReel(reel.id)}
-                disabled={isPublishingAny}
-                className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                disabled={isPublishingThis || fbQueuePos > 0}
+                className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all cursor-pointer ${
                   reel.status === 'published'
                     ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
                     : 'bg-blue-500/10 hover:bg-blue-600 hover:text-white text-blue-600 dark:text-blue-400 border border-blue-500/30'
@@ -1066,6 +1084,11 @@ export default function ReelsTab({
               >
                 {isPublishingThis ? (
                   <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                ) : fbQueuePos > 0 ? (
+                  <>
+                    <Clock className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate">{lang === 'vi' ? `Chờ #${fbQueuePos}` : `#${fbQueuePos}`}</span>
+                  </>
                 ) : (
                   <>
                     <Send className="w-2.5 h-2.5 shrink-0" />
@@ -1076,12 +1099,18 @@ export default function ReelsTab({
               {reel.status === 'published' && onCommentReel && (
                 <button
                   onClick={() => onCommentReel(reel.id)}
-                  disabled={isPublishingThis || isPublishingTikTokThis || commentingReelId === reel.id}
-                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  disabled={commentingReelId === reel.id || fbCmtQueuePos > 0}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs cursor-pointer"
                   title={lang === 'vi' ? 'Bình luận Facebook Reel' : 'Comment on FB Reel'}
                 >
-                  {commentingReelId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
-                  <span>Cmt</span>
+                  {commentingReelId === reel.id ? (
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  ) : fbCmtQueuePos > 0 ? (
+                    <Clock className="w-2.5 h-2.5 text-amber-500" />
+                  ) : (
+                    <MessageSquare className="w-2.5 h-2.5" />
+                  )}
+                  <span>{fbCmtQueuePos > 0 ? `#${fbCmtQueuePos}` : 'Cmt'}</span>
                 </button>
               )}
             </div>
@@ -1118,8 +1147,8 @@ export default function ReelsTab({
               {onPublishTikTok && (
                 <button
                   onClick={() => onPublishTikTok(reel.id)}
-                  disabled={isPublishingAny}
-                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                  disabled={isPublishingTikTokThis || ttQueuePos > 0}
+                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all cursor-pointer ${
                     reel.tiktok_status === 'published'
                       ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
                       : 'bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/30'
@@ -1127,6 +1156,11 @@ export default function ReelsTab({
                 >
                   {isPublishingTikTokThis ? (
                     <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : ttQueuePos > 0 ? (
+                    <>
+                      <Clock className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{lang === 'vi' ? `Chờ #${ttQueuePos}` : `#${ttQueuePos}`}</span>
+                    </>
                   ) : (
                     <>
                       <TikTokIcon className="w-2.5 h-2.5 shrink-0" />
@@ -1138,12 +1172,18 @@ export default function ReelsTab({
               {reel.tiktok_status === 'published' && onCommentTikTokReel && (
                 <button
                   onClick={() => onCommentTikTokReel(reel.id)}
-                  disabled={isPublishingThis || isPublishingTikTokThis || commentingTikTokId === reel.id}
-                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  disabled={commentingTikTokId === reel.id || ttCmtQueuePos > 0}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs cursor-pointer"
                   title={lang === 'vi' ? 'Bình luận TikTok' : 'Comment on TikTok'}
                 >
-                  {commentingTikTokId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
-                  <span>Cmt</span>
+                  {commentingTikTokId === reel.id ? (
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  ) : ttCmtQueuePos > 0 ? (
+                    <Clock className="w-2.5 h-2.5 text-amber-500" />
+                  ) : (
+                    <MessageSquare className="w-2.5 h-2.5" />
+                  )}
+                  <span>{ttCmtQueuePos > 0 ? `#${ttCmtQueuePos}` : 'Cmt'}</span>
                 </button>
               )}
             </div>
@@ -1180,8 +1220,8 @@ export default function ReelsTab({
               {onPublishYouTube && (
                 <button
                   onClick={() => onPublishYouTube(reel.id)}
-                  disabled={isPublishingAny}
-                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                  disabled={isPublishingYouTubeThis || ytQueuePos > 0}
+                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all cursor-pointer ${
                     reel.youtube_status === 'published'
                       ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
                       : 'bg-red-500/10 hover:bg-red-600 hover:text-white text-red-600 dark:text-red-400 border border-red-500/30'
@@ -1189,6 +1229,11 @@ export default function ReelsTab({
                 >
                   {isPublishingYouTubeThis ? (
                     <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : ytQueuePos > 0 ? (
+                    <>
+                      <Clock className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{lang === 'vi' ? `Chờ #${ytQueuePos}` : `#${ytQueuePos}`}</span>
+                    </>
                   ) : (
                     <>
                       <YouTubeIcon className="w-2.5 h-2.5 shrink-0" />
@@ -1200,12 +1245,18 @@ export default function ReelsTab({
               {(reel.youtube_status === 'published' || reel.youtube_post_url) && onCommentYouTubeReel && (
                 <button
                   onClick={() => onCommentYouTubeReel(reel.id)}
-                  disabled={isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || commentingYouTubeId === reel.id}
-                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  disabled={commentingYouTubeId === reel.id || ytCmtQueuePos > 0}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs cursor-pointer"
                   title={lang === 'vi' ? 'Bình luận YouTube Shorts' : 'Comment on YouTube Shorts'}
                 >
-                  {commentingYouTubeId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
-                  <span>Cmt</span>
+                  {commentingYouTubeId === reel.id ? (
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  ) : ytCmtQueuePos > 0 ? (
+                    <Clock className="w-2.5 h-2.5 text-amber-500" />
+                  ) : (
+                    <MessageSquare className="w-2.5 h-2.5" />
+                  )}
+                  <span>{ytCmtQueuePos > 0 ? `#${ytCmtQueuePos}` : 'Cmt'}</span>
                 </button>
               )}
             </div>
@@ -1242,8 +1293,8 @@ export default function ReelsTab({
               {onPublishZalo && (
                 <button
                   onClick={() => onPublishZalo(reel.id)}
-                  disabled={isPublishingAny}
-                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                  disabled={isPublishingZaloThis || zlQueuePos > 0}
+                  className={`flex-1 min-w-0 btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium inline-flex items-center justify-center gap-1 transition-all cursor-pointer ${
                     reel.zalo_status === 'published'
                       ? 'border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs'
                       : 'bg-sky-500/10 hover:bg-sky-600 hover:text-white text-sky-600 dark:text-sky-400 border border-sky-500/30'
@@ -1251,6 +1302,11 @@ export default function ReelsTab({
                 >
                   {isPublishingZaloThis ? (
                     <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : zlQueuePos > 0 ? (
+                    <>
+                      <Clock className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{lang === 'vi' ? `Chờ #${zlQueuePos}` : `#${zlQueuePos}`}</span>
+                    </>
                   ) : (
                     <>
                       <ZaloIcon className="w-2.5 h-2.5 shrink-0" />
@@ -1262,12 +1318,18 @@ export default function ReelsTab({
               {(reel.zalo_status === 'published' || reel.zalo_post_url) && onCommentZaloReel && (
                 <button
                   onClick={() => onCommentZaloReel(reel.id)}
-                  disabled={isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || isPublishingZaloThis || commentingZaloId === reel.id}
-                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs"
+                  disabled={commentingZaloId === reel.id || zlCmtQueuePos > 0}
+                  className="btn btn-xs py-1 px-1.5 text-[11px] rounded-md font-medium border border-[var(--app-border)] bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center gap-0.5 shrink-0 shadow-2xs cursor-pointer"
                   title={lang === 'vi' ? 'Bình luận Zalo Video' : 'Comment on Zalo Video'}
                 >
-                  {commentingZaloId === reel.id ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <MessageSquare className="w-2.5 h-2.5" />}
-                  <span>Cmt</span>
+                  {commentingZaloId === reel.id ? (
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  ) : zlCmtQueuePos > 0 ? (
+                    <Clock className="w-2.5 h-2.5 text-amber-500" />
+                  ) : (
+                    <MessageSquare className="w-2.5 h-2.5" />
+                  )}
+                  <span>{zlCmtQueuePos > 0 ? `#${zlCmtQueuePos}` : 'Cmt'}</span>
                 </button>
               )}
             </div>
@@ -1521,6 +1583,14 @@ export default function ReelsTab({
                 (publishingZaloId && publishingZaloId === reel.id) || reel.zalo_status === 'publishing';
               const isPublishingAny =
                 isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || isPublishingZaloThis;
+              const fbQueuePos = getQueuedPosition(reel.id, 'publish_reel_fb');
+              const ttQueuePos = getQueuedPosition(reel.id, 'publish_reel_tiktok');
+              const ytQueuePos = getQueuedPosition(reel.id, 'publish_reel_youtube');
+              const zlQueuePos = getQueuedPosition(reel.id, 'publish_reel_zalo');
+              const fbCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_fb');
+              const ttCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_tiktok');
+              const ytCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_youtube');
+              const zlCmtQueuePos = getQueuedPosition(reel.id, 'comment_reel_zalo');
               const isDeletingThis = isDeletingId === reel.id;
               const isExpanded = !!expandedCaptions[reel.id];
 
@@ -1802,14 +1872,21 @@ export default function ReelsTab({
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => onPublishReel(reel.id)}
-                            disabled={isPublishingAny}
-                            className="flex-1 min-w-0 btn btn-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg border border-blue-500 shadow-2xs active:scale-[0.98] transition-all"
+                            disabled={isPublishingThis || fbQueuePos > 0}
+                            className="flex-1 min-w-0 btn btn-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg border border-blue-500 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                             title={t('publish_reel_tooltip')}
                           >
                             {isPublishingThis ? (
                               <>
                                 <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                                 <span className="truncate whitespace-nowrap">{t('reel_status_publishing')}</span>
+                              </>
+                            ) : fbQueuePos > 0 ? (
+                              <>
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span className="truncate whitespace-nowrap">
+                                  {lang === 'vi' ? `Chờ #${fbQueuePos}` : `Queued #${fbQueuePos}`}
+                                </span>
                               </>
                             ) : (
                               <>
@@ -1826,7 +1903,7 @@ export default function ReelsTab({
                           {reel.status === 'published' && onCommentReel && (
                             <button
                               onClick={() => onCommentReel(reel.id)}
-                              disabled={isPublishingThis || isPublishingTikTokThis || commentingReelId === reel.id}
+                              disabled={commentingReelId === reel.id || fbCmtQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg font-semibold border border-blue-300 dark:border-blue-700/70 bg-white hover:bg-blue-50 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Gửi bình luận vào Reel Facebook' : 'Comment on Facebook Reel'}
                             >
@@ -1834,6 +1911,11 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin text-blue-500 shrink-0" />
                                   <span className="truncate whitespace-nowrap">{lang === 'vi' ? 'Gửi...' : 'Commenting...'}</span>
+                                </>
+                              ) : fbCmtQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">{lang === 'vi' ? `Chờ #${fbCmtQueuePos}` : `#${fbCmtQueuePos}`}</span>
                                 </>
                               ) : (
                                 <>
@@ -1900,7 +1982,7 @@ export default function ReelsTab({
                           {onPublishTikTok && (
                             <button
                               onClick={() => onPublishTikTok(reel.id)}
-                              disabled={isPublishingAny}
+                              disabled={isPublishingTikTokThis || ttQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg border border-rose-500 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Xuất bản video lên TikTok' : 'Publish video to TikTok'}
                             >
@@ -1908,6 +1990,13 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                                   <span className="truncate whitespace-nowrap">TikTok...</span>
+                                </>
+                              ) : ttQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">
+                                    {lang === 'vi' ? `Chờ #${ttQueuePos}` : `Queued #${ttQueuePos}`}
+                                  </span>
                                 </>
                               ) : (
                                 <>
@@ -1925,7 +2014,7 @@ export default function ReelsTab({
                           {reel.tiktok_status === 'published' && onCommentTikTokReel && (
                             <button
                               onClick={() => onCommentTikTokReel(reel.id)}
-                              disabled={isPublishingThis || isPublishingTikTokThis || commentingTikTokId === reel.id}
+                              disabled={commentingTikTokId === reel.id || ttCmtQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg font-semibold border border-rose-300 dark:border-rose-700/70 bg-white hover:bg-rose-50 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Gửi bình luận vào video TikTok' : 'Comment on TikTok video'}
                             >
@@ -1933,6 +2022,11 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin text-rose-500 shrink-0" />
                                   <span className="truncate whitespace-nowrap">{lang === 'vi' ? 'Gửi...' : 'Commenting...'}</span>
+                                </>
+                              ) : ttCmtQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">{lang === 'vi' ? `Chờ #${ttCmtQueuePos}` : `#${ttCmtQueuePos}`}</span>
                                 </>
                               ) : (
                                 <>
@@ -1999,7 +2093,7 @@ export default function ReelsTab({
                           {onPublishYouTube && (
                             <button
                               onClick={() => onPublishYouTube(reel.id)}
-                              disabled={isPublishingAny}
+                              disabled={isPublishingYouTubeThis || ytQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs bg-red-600 hover:bg-red-700 text-white font-semibold text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg border border-red-500 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Xuất bản video lên YouTube Shorts' : 'Publish video to YouTube Shorts'}
                             >
@@ -2007,6 +2101,13 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                                   <span className="truncate whitespace-nowrap">Shorts...</span>
+                                </>
+                              ) : ytQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">
+                                    {lang === 'vi' ? `Chờ #${ytQueuePos}` : `Queued #${ytQueuePos}`}
+                                  </span>
                                 </>
                               ) : (
                                 <>
@@ -2024,7 +2125,7 @@ export default function ReelsTab({
                           {(reel.youtube_status === 'published' || reel.youtube_post_url) && onCommentYouTubeReel && (
                             <button
                               onClick={() => onCommentYouTubeReel(reel.id)}
-                              disabled={isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || commentingYouTubeId === reel.id}
+                              disabled={commentingYouTubeId === reel.id || ytCmtQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg font-semibold border border-red-300 dark:border-red-700/70 bg-white hover:bg-red-50 dark:bg-red-950/40 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Gửi bình luận vào video YouTube Shorts' : 'Comment on YouTube Shorts video'}
                             >
@@ -2032,6 +2133,11 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin text-red-500 shrink-0" />
                                   <span className="truncate whitespace-nowrap">{lang === 'vi' ? 'Gửi...' : 'Commenting...'}</span>
+                                </>
+                              ) : ytCmtQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">{lang === 'vi' ? `Chờ #${ytCmtQueuePos}` : `#${ytCmtQueuePos}`}</span>
                                 </>
                               ) : (
                                 <>
@@ -2098,7 +2204,7 @@ export default function ReelsTab({
                           {onPublishZalo && (
                             <button
                               onClick={() => onPublishZalo(reel.id)}
-                              disabled={isPublishingAny}
+                              disabled={isPublishingZaloThis || zlQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs bg-[#0068FF] hover:bg-[#0054d1] text-white font-semibold text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg border border-[#0068FF] shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Xuất bản video lên Zalo Video' : 'Publish video to Zalo Video'}
                             >
@@ -2106,6 +2212,13 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin shrink-0" />
                                   <span className="truncate whitespace-nowrap">Zalo...</span>
+                                </>
+                              ) : zlQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">
+                                    {lang === 'vi' ? `Chờ #${zlQueuePos}` : `Queued #${zlQueuePos}`}
+                                  </span>
                                 </>
                               ) : (
                                 <>
@@ -2123,7 +2236,7 @@ export default function ReelsTab({
                           {(reel.zalo_status === 'published' || reel.zalo_post_url) && onCommentZaloReel && (
                             <button
                               onClick={() => onCommentZaloReel(reel.id)}
-                              disabled={isPublishingThis || isPublishingTikTokThis || isPublishingYouTubeThis || isPublishingZaloThis || commentingZaloId === reel.id}
+                              disabled={commentingZaloId === reel.id || zlCmtQueuePos > 0}
                               className="flex-1 min-w-0 btn btn-xs text-xs py-1.5 inline-flex items-center justify-center gap-1 rounded-lg font-semibold border border-sky-300 dark:border-sky-700/70 bg-white hover:bg-sky-50 dark:bg-sky-950/40 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
                               title={lang === 'vi' ? 'Gửi bình luận vào video Zalo Video' : 'Comment on Zalo Video'}
                             >
@@ -2131,6 +2244,11 @@ export default function ReelsTab({
                                 <>
                                   <Loader2 className="w-3 h-3 animate-spin text-sky-500 shrink-0" />
                                   <span className="truncate whitespace-nowrap">{lang === 'vi' ? 'Gửi...' : 'Commenting...'}</span>
+                                </>
+                              ) : zlCmtQueuePos > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                  <span className="truncate whitespace-nowrap">{lang === 'vi' ? `Chờ #${zlCmtQueuePos}` : `#${zlCmtQueuePos}`}</span>
                                 </>
                               ) : (
                                 <>

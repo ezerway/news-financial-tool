@@ -110,6 +110,16 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       }
     } catch {}
 
+    try {
+      db.prepare(`
+        UPDATE playwright_jobs
+        SET status = 'cancelled',
+            error_message = 'Bài viết đã bị xóa',
+            finished_at = CURRENT_TIMESTAMP
+        WHERE target_id = ? AND status = 'queued'
+      `).run(id);
+    } catch {}
+
     db.prepare('DELETE FROM posts WHERE id = ?').run(id);
     return NextResponse.json({ success: true, message: 'Post and associated media deleted successfully' });
   } catch (err: any) {

@@ -434,17 +434,35 @@ export async function uploadYouTubeShortVideo(options: {
     await titleBox.waitFor({ state: 'visible', timeout: 30000 });
     await page.waitForTimeout(2000);
 
-    // 6. Nhập Tiêu đề (Title) & Mô tả (Description) kèm hashtag #Shorts
-    let titleText = content.trim();
-    if (!titleText.toLowerCase().includes('#shorts')) {
-      titleText = `${titleText} #Shorts`.trim();
-    }
-    // Tiêu đề YouTube tối đa 100 ký tự
-    if (titleText.length > 100) {
-      titleText = titleText.substring(0, 92) + ' #Shorts';
-    }
+    // 6. Nhập Tiêu đề (Title) & Mô tả (Description) kèm hashtag #Shorts và hashtag ID trong DB
+    const dbId = reelId || `reel_${timestamp}`;
+    const idHashtag = `#${dbId}`;
+    const cleanContent = replaceDateWildcards(content || '').trim();
 
-    notify(`Nhập tiêu đề Shorts: "${titleText}"...`);
+    const hasShortsInTitle = cleanContent.toLowerCase().includes('#shorts');
+    const hasIdInTitle = cleanContent.includes(idHashtag);
+    const titleSuffixParts: string[] = [];
+    if (!hasShortsInTitle) titleSuffixParts.push('#Shorts');
+    if (!hasIdInTitle) titleSuffixParts.push(idHashtag);
+    const titleSuffix = titleSuffixParts.length > 0 ? ` ${titleSuffixParts.join(' ')}` : '';
+
+    // Tiêu đề YouTube tối đa 100 ký tự — luôn giữ trọn #Shorts và #id
+    const maxBaseTitleLen = Math.max(0, 100 - titleSuffix.length);
+    const baseTitle = cleanContent.length > maxBaseTitleLen
+      ? cleanContent.substring(0, maxBaseTitleLen).trimEnd()
+      : cleanContent;
+    const titleText = `${baseTitle}${titleSuffix}`.trim();
+
+    const descTags: string[] = [];
+    if (!cleanContent.toLowerCase().includes('#shorts')) descTags.push('#Shorts');
+    if (!cleanContent.includes(idHashtag)) descTags.push(idHashtag);
+    const descText = cleanContent
+      ? descTags.length > 0
+        ? `${cleanContent}\n\n${descTags.join(' ')}`
+        : cleanContent
+      : descTags.join(' ');
+
+    notify(`Nhập tiêu đề Shorts (kèm hashtag ID: ${idHashtag}): "${titleText}"...`);
     if (await titleBox.isVisible({ timeout: 15000 }).catch(() => false)) {
       await titleBox.click();
       await page.keyboard.press('Meta+A').catch(() => { });
@@ -456,7 +474,7 @@ export async function uploadYouTubeShortVideo(options: {
     // Mô tả Description
     const descBox = page.locator('#description-textarea #textbox, #textbox[aria-label*="description" i], #textbox[aria-label*="mô tả" i]').first();
     if (await descBox.isVisible().catch(() => false)) {
-      await descBox.fill(`${content}\n\n#Shorts`);
+      await descBox.fill(descText);
     }
 
     // 7. Bắt buộc: Chọn "Không, đây không phải nội dung dành cho trẻ em" (Not made for kids)

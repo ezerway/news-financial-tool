@@ -204,10 +204,17 @@ export async function uploadZaloVideo(options: PostZaloOptions): Promise<PostZal
     await fileChooser.setFiles(resolvedPath);
     await page.waitForTimeout(3000);
 
-    // 4. Điền nội dung vào ô soạn thảo [contenteditable="true"]
-    const captionText = content ? replaceDateWildcards(content).trim() : '';
+    // 4. Điền nội dung vào ô soạn thảo [contenteditable="true"] kèm hashtag ID trong DB
+    const dbId = reelId || `reel_${timestamp}`;
+    const idHashtag = `#${dbId}`;
+    const baseCaption = content ? replaceDateWildcards(content).trim() : '';
+    const captionText = baseCaption
+      ? baseCaption.includes(idHashtag)
+        ? baseCaption
+        : `${baseCaption}\n\n${idHashtag}`
+      : idHashtag;
     if (captionText) {
-      notify(`Đang điền nội dung mô tả video: "${captionText.slice(0, 60)}..."`);
+      notify(`Đang điền nội dung mô tả video (kèm hashtag ID: ${idHashtag}): "${captionText.slice(0, 60)}..."`);
       const editor = page.locator('[contenteditable="true"]').first();
       await editor.waitFor({ state: 'visible', timeout: 25000 });
       await editor.click();
@@ -258,6 +265,7 @@ export async function uploadZaloVideo(options: PostZaloOptions): Promise<PostZal
         // lines[1] là 1 phần trong text nội dung
         const rowTitle = lines[1] || '';
         const isMatched =
+          rowText.includes(dbId) ||
           (searchKeyword && rowTitle.includes(searchKeyword)) ||
           (captionText && captionText.includes(rowTitle)) ||
           attempt >= 3; // Nếu là video mới nhất ở đầu bảng

@@ -334,7 +334,11 @@ export async function executePublishAndComment(
 
     const hashtag = `#${post.id}`;
     const cleanContent = replaceDateWildcards(post.post_content).trim();
-    const fullPostContent = cleanContent ? `${cleanContent}\n\n${hashtag}` : hashtag;
+    const fullPostContent = cleanContent
+      ? cleanContent.includes(hashtag)
+        ? cleanContent
+        : `${cleanContent}\n\n${hashtag}`
+      : hashtag;
 
     logActivity('INFO', 'PUBLISH', `Đang điền nội dung bài viết kèm hashtag ${hashtag}...`);
     await editor.click();

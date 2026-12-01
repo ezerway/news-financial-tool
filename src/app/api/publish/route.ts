@@ -1,50 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server';
-import db, { isAutoVideoPublishAfterPostEnabled, logActivity } from '@/lib/db';
-import { executePublishAndComment } from '@/services/playwright/fb-automation';
-import { handleAutoVideoGenerationAndPublishing } from '@/services/video/auto-video-publisher';
+import db from '@/lib/db';
+import { enqueuePlaywrightJob, enqueueAndWaitPlaywrightJob } from '@/services/playwright-queue';
 import { PostItem } from '@/types';
 
 export async function POST(req: NextRequest) {
   try {
-    const { postId, headless, force } = await req.json();
+    const { postId, headless, force, wait } = await req.json();
 
     if (!postId) {
       return NextResponse.json({ success: false, error: 'postId is required' }, { status: 400 });
     }
 
-    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as any;
+    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as
+      | (Record<string, unknown> & { source_urls?: string | null })
+      | undefined;
     if (!row) {
       return NextResponse.json({ success: false, error: 'Post not found' }, { status: 404 });
     }
 
     const post: PostItem = {
-      ...row,
+      ...(row as unknown as PostItem),
       source_urls: row.source_urls ? JSON.parse(row.source_urls) : [],
     };
 
     if (post.status === 'published' && !Boolean(force)) {
-      return NextResponse.json({
-        success: false,
-        error: `Bài viết "${post.trend_title}" đã được xuất bản trước đó vào ${post.published_at || 'trước đây'}. Không thể đăng lại để tránh trùng lặp bài viết.`,
-      }, { status: 400 });
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Bài viết "${post.trend_title}" đã được xuất bản trước đó vào ${post.published_at || 'trước đây'}. Không thể đăng lại để tránh trùng lặp bài viết.`,
+        },
+        { status: 400 }
+      );
     }
 
-    const result = await executePublishAndComment(post, {
-      headless: headless !== undefined ? Boolean(headless) : true,
-      force: Boolean(force),
-    });
-
-    // Nếu bài viết xuất bản thành công và bật setting tự động tạo & đăng video
-    if (result.success && post.trend_id && isAutoVideoPublishAfterPostEnabled()) {
-      handleAutoVideoGenerationAndPublishing(post.trend_id, {
+    const input = {
+      type: 'publish_post_fb' as const,
+      targetId: post.id,
+      targetLabel: (post.trend_title || post.id).slice(0, 100),
+      payload: {
         headless: headless !== undefined ? Boolean(headless) : true,
-      }).catch((vErr) => {
-        logActivity('WARN', 'AUTO_VIDEO', `[Background] Lỗi tự tạo/đăng video cho xu hướng [${post.trend_id}]: ${vErr.message}`);
+        force: Boolean(force),
+        triggerAutoVideo: true,
+      },
+    };
+
+    if (Boolean(wait)) {
+      const outcome = await enqueueAndWaitPlaywrightJob(input);
+      return NextResponse.json({
+        success: outcome.success,
+        result: outcome.result,
+        error: outcome.error,
+        job: outcome.job,
       });
     }
 
-    return NextResponse.json({ success: result.success, result });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    const queued = enqueuePlaywrightJob(input);
+    return NextResponse.json(
+      {
+        success: true,
+        queued: true,
+        alreadyQueued: queued.alreadyQueued,
+        position: queued.position,
+        job: queued.job,
+      },
+      { status: 202 }
+    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

@@ -92,3 +92,39 @@ export interface ActivityLog {
   details_json?: string | null;
   created_at: string;
 }
+
+export type PlaywrightJobType =
+  | 'publish_reel_fb'
+  | 'publish_reel_tiktok'
+  | 'publish_reel_youtube'
+  | 'publish_reel_zalo'
+  | 'comment_reel_fb'
+  | 'comment_reel_tiktok'
+  | 'comment_reel_youtube'
+  | 'comment_reel_zalo'
+  | 'publish_post_fb'
+  | 'comment_post_fb';
+
+export type PlaywrightJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+export interface PlaywrightJob {
+  id: string;
+  type: PlaywrightJobType;
+  target_id: string;
+  target_label?: string | null;
+  payload_json?: string | null;
+  status: PlaywrightJobStatus;
+  worker_pid?: number | null;
+  heartbeat_at?: string | null;
+  result_json?: string | null;
+  error_message?: string | null;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface PlaywrightQueueSnapshot {
+  running: PlaywrightJob | null;
+  queued: PlaywrightJob[];
+  recent: PlaywrightJob[];
+}

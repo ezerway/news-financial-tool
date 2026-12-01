@@ -292,6 +292,17 @@ export function deleteReel(id: string): boolean {
     } catch {}
   }
 
+  // Hủy các tác vụ đang chờ trong hàng đợi Playwright cho Reel này (nếu có)
+  try {
+    db.prepare(`
+      UPDATE playwright_jobs
+      SET status = 'cancelled',
+          error_message = 'Reel đã bị xóa',
+          finished_at = CURRENT_TIMESTAMP
+      WHERE target_id = ? AND status = 'queued'
+    `).run(id);
+  } catch {}
+
   db.prepare('DELETE FROM reels WHERE id = ?').run(id);
 
   // Đồng bộ reset trạng thái xu hướng nếu Reel này gắn với một trend_id
@@ -966,12 +977,49 @@ export async function processScheduledReels(): Promise<{
       `Phát hiện ${dueReels.length} Reel đã đến giờ hẹn đăng. Bắt đầu tự động xuất bản...`
     );
 
+    const { enqueueAndWaitPlaywrightJob } = await import('./playwright-queue');
+
     for (let i = 0; i < dueReels.length; i++) {
       const reel = dueReels[i];
-      const result = await publishReelById(reel.id, { headless: true, syncOtherPlatforms: true });
+      const targetLabel = (reel.caption?.split('\n')[0] || reel.video_filename || reel.id).slice(0, 100);
+      const isVnGeo = (reel.geo || 'VN').toUpperCase() === 'VN';
+
+      const fbOutcome = await enqueueAndWaitPlaywrightJob({
+        type: 'publish_reel_fb',
+        targetId: reel.id,
+        targetLabel,
+        payload: { headless: true },
+      });
+
+      if (isTikTokAutoPostEnabled() && isVnGeo) {
+        await enqueueAndWaitPlaywrightJob({
+          type: 'publish_reel_tiktok',
+          targetId: reel.id,
+          targetLabel,
+          payload: { headless: true },
+        }).catch(() => {});
+      }
+
+      if (isYouTubeAutoPostEnabled()) {
+        await enqueueAndWaitPlaywrightJob({
+          type: 'publish_reel_youtube',
+          targetId: reel.id,
+          targetLabel,
+          payload: { headless: true },
+        }).catch(() => {});
+      }
+
+      if (isZaloAutoPostEnabled() && isVnGeo) {
+        await enqueueAndWaitPlaywrightJob({
+          type: 'publish_reel_zalo',
+          targetId: reel.id,
+          targetLabel,
+          payload: { headless: true },
+        }).catch(() => {});
+      }
 
       processed++;
-      if (result.success) {
+      if (fbOutcome.success) {
         successful++;
       } else {
         failed++;

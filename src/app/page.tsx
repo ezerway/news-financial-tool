@@ -9,7 +9,8 @@ import PostsTab from '@/components/PostsTab';
 import ReelsTab from '@/components/ReelsTab';
 import SettingsTab from '@/components/SettingsTab';
 import FacebookConnectModal from '@/components/FacebookConnectModal';
-import { TrendItem, PostItem, ReelItem, ActivityLog } from '@/types';
+import PlaywrightQueueBanner, { getPlaywrightJobLabel } from '@/components/PlaywrightQueueBanner';
+import { TrendItem, PostItem, ReelItem, ActivityLog, PlaywrightQueueSnapshot } from '@/types';
 import { formatTime } from '@/lib/date';
 import { useI18n } from '@/context/I18nThemeContext';
 import { ToastContainer, ToastItem, ToastType } from '@/components/Toast';
@@ -69,6 +70,14 @@ export default function DashboardPage() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isFbModalOpen, setIsFbModalOpen] = useState(false);
   const [fbTargetUrlForModal, setFbTargetUrlForModal] = useState<string | undefined>(undefined);
+  const [playwrightQueue, setPlaywrightQueue] = useState<PlaywrightQueueSnapshot>({
+    running: null,
+    queued: [],
+    recent: [],
+  });
+  const seenFinishedJobIdsRef = useRef<Set<string> | null>(null);
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const showToast = useCallback((text: string, type: ToastType = 'info', title?: string) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -83,12 +92,13 @@ export default function DashboardPage() {
   const fetchData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const [trendsRes, postsRes, reelsRes, logsRes, settingsRes] = await Promise.all([
+      const [trendsRes, postsRes, reelsRes, logsRes, settingsRes, queueRes] = await Promise.all([
         fetch('/api/trends'),
         fetch('/api/posts'),
         fetch('/api/reels'),
         fetch(`/api/logs?limit=${encodeURIComponent(logsLimitRef.current)}`),
         fetch('/api/settings'),
+        fetch('/api/queue'),
       ]);
 
       if (trendsRes.ok) {
@@ -112,12 +122,175 @@ export default function DashboardPage() {
         setSettings(data.settings || {});
         if (data.fbStatus) setFbStatus(data.fbStatus);
       }
+      if (queueRes.ok) {
+        const qData = await queueRes.json();
+        if (qData.success) {
+          const snapshot: PlaywrightQueueSnapshot = {
+            running: qData.running || null,
+            queued: qData.queued || [],
+            recent: qData.recent || [],
+          };
+          if (seenFinishedJobIdsRef.current === null) {
+            seenFinishedJobIdsRef.current = new Set(snapshot.recent.map((j) => j.id));
+          }
+          setPlaywrightQueue(snapshot);
+        }
+      }
     } catch (err: any) {
       console.error('Fetch error:', err);
     } finally {
       if (!silent) setIsLoading(false);
     }
   }, []);
+
+  const fetchQueue = useCallback(async () => {
+    try {
+      const res = await fetch('/api/queue');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.success) return;
+
+      const snapshot: PlaywrightQueueSnapshot = {
+        running: data.running || null,
+        queued: data.queued || [],
+        recent: data.recent || [],
+      };
+
+      if (seenFinishedJobIdsRef.current === null) {
+        seenFinishedJobIdsRef.current = new Set(snapshot.recent.map((j) => j.id));
+      } else {
+        let shouldRefreshData = false;
+        const currentLang = langRef.current;
+
+        for (const job of snapshot.recent) {
+          if (!seenFinishedJobIdsRef.current.has(job.id)) {
+            seenFinishedJobIdsRef.current.add(job.id);
+            if (job.status === 'completed' || job.status === 'failed') {
+              shouldRefreshData = true;
+              const actionLabel = getPlaywrightJobLabel(job.type, currentLang);
+              const targetLabel = job.target_label || job.target_id;
+              let resultUrl: string | undefined;
+              if (job.result_json) {
+                try {
+                  const parsed = JSON.parse(job.result_json);
+                  resultUrl = parsed?.reelUrl || parsed?.tiktokUrl || parsed?.youtubeUrl || parsed?.zaloUrl || parsed?.fbPostUrl;
+                } catch {}
+              }
+
+              if (job.status === 'completed') {
+                showToast(
+                  currentLang === 'vi'
+                    ? `${actionLabel} thành công: ${targetLabel}`
+                    : `${actionLabel} succeeded: ${targetLabel}`,
+                  'success'
+                );
+                showBrowserNotification(`✅ ${actionLabel}`, {
+                  body: targetLabel,
+                  url: resultUrl,
+                });
+              } else {
+                const errText = job.error_message || (currentLang === 'vi' ? 'Có lỗi xảy ra' : 'An error occurred');
+                showToast(
+                  currentLang === 'vi'
+                    ? `${actionLabel} thất bại: ${errText}`
+                    : `${actionLabel} failed: ${errText}`,
+                  'error'
+                );
+                showBrowserNotification(`❌ ${actionLabel}`, {
+                  body: `${targetLabel}: ${errText}`,
+                });
+              }
+            }
+          }
+        }
+
+        if (shouldRefreshData) {
+          void fetchData(true);
+        }
+      }
+
+      setPlaywrightQueue(snapshot);
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, [fetchData, showToast]);
+
+  // Poll queue rapidly while there are running or queued Playwright tasks
+  const hasActiveQueueJobs = Boolean(playwrightQueue.running || playwrightQueue.queued.length > 0);
+  useEffect(() => {
+    if (!hasActiveQueueJobs) return;
+    const timer = setInterval(() => {
+      void fetchQueue();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [hasActiveQueueJobs, fetchQueue]);
+
+  const handleCancelQueueJob = useCallback(
+    async (jobId: string) => {
+      try {
+        const res = await fetch(`/api/queue/${jobId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(
+            lang === 'vi' ? 'Đã hủy tác vụ khỏi hàng đợi.' : 'Cancelled queued task.',
+            'info'
+          );
+          await fetchQueue();
+        } else {
+          showToast(
+            data.error || (lang === 'vi' ? 'Không thể hủy tác vụ' : 'Could not cancel task'),
+            'error'
+          );
+          await fetchQueue();
+        }
+      } catch (err: any) {
+        showToast(err.message || 'Error cancelling task', 'error');
+      }
+    },
+    [fetchQueue, lang, showToast]
+  );
+
+  // Active running IDs derived from live Playwright queue (combined with brief local state while enqueuing)
+  const activePublishingPostId =
+    playwrightQueue.running?.type === 'publish_post_fb'
+      ? playwrightQueue.running.target_id
+      : publishingId;
+  const activeCommentingPostId =
+    playwrightQueue.running?.type === 'comment_post_fb'
+      ? playwrightQueue.running.target_id
+      : commentingId;
+  const activePublishingReelId =
+    playwrightQueue.running?.type === 'publish_reel_fb'
+      ? playwrightQueue.running.target_id
+      : publishingReelId;
+  const activePublishingTikTokId =
+    playwrightQueue.running?.type === 'publish_reel_tiktok'
+      ? playwrightQueue.running.target_id
+      : publishingTikTokId;
+  const activePublishingYouTubeId =
+    playwrightQueue.running?.type === 'publish_reel_youtube'
+      ? playwrightQueue.running.target_id
+      : publishingYouTubeId;
+  const activePublishingZaloId =
+    playwrightQueue.running?.type === 'publish_reel_zalo'
+      ? playwrightQueue.running.target_id
+      : publishingZaloId;
+  const activeCommentingReelId =
+    playwrightQueue.running?.type === 'comment_reel_fb'
+      ? playwrightQueue.running.target_id
+      : commentingReelId;
+  const activeCommentingTikTokId =
+    playwrightQueue.running?.type === 'comment_reel_tiktok'
+      ? playwrightQueue.running.target_id
+      : commentingTikTokId;
+  const activeCommentingYouTubeId =
+    playwrightQueue.running?.type === 'comment_reel_youtube'
+      ? playwrightQueue.running.target_id
+      : commentingYouTubeId;
+  const activeCommentingZaloId =
+    playwrightQueue.running?.type === 'comment_reel_zalo'
+      ? playwrightQueue.running.target_id
+      : commentingZaloId;
 
   // Auto-refresh interval (in seconds: 0 = off, 15, 30, 60, 120)
   const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(30);
@@ -419,15 +592,48 @@ export default function DashboardPage() {
     }
   };
 
+  const notifyQueueEnqueue = (
+    resData: { queued?: boolean; alreadyQueued?: boolean; position?: number },
+    actionLabelVi: string,
+    actionLabelEn: string
+  ) => {
+    const label = lang === 'vi' ? actionLabelVi : actionLabelEn;
+    if (resData.alreadyQueued) {
+      showToast(
+        lang === 'vi'
+          ? `${label} đã có trong hàng đợi${resData.position ? ` (vị trí #${resData.position})` : ' (đang chạy)'}.`
+          : `${label} is already in queue${resData.position ? ` (#${resData.position})` : ' (running)'}.`,
+        'info'
+      );
+      return;
+    }
+    if (resData.position && resData.position > 1) {
+      showToast(
+        lang === 'vi'
+          ? `Đã xếp hàng ${label} ở vị trí #${resData.position} (chạy tuần tự FIFO).`
+          : `Queued ${label} at #${resData.position} (FIFO sequential).`,
+        'info'
+      );
+    } else if (playwrightQueue.running) {
+      showToast(
+        lang === 'vi'
+          ? `Đã xếp hàng ${label} ở vị trí #${resData.position || 1} (chờ tác vụ hiện tại hoàn tất).`
+          : `Queued ${label} at #${resData.position || 1} (waiting for current task).`,
+        'info'
+      );
+    } else {
+      showToast(
+        lang === 'vi'
+          ? `Đã đưa ${label} vào hàng đợi và đang khởi chạy Playwright...`
+          : `Queued ${label} and starting Playwright...`,
+        'info'
+      );
+    }
+  };
+
   // Publish handler
   const handlePublish = async (postId: string, force = false) => {
     setPublishingId(postId);
-    showToast(
-      force
-        ? 'Đang đăng lại bài viết lên Facebook...'
-        : 'Đang mở Playwright để đăng bài & auto-comment...',
-      'info'
-    );
     try {
       const res = await fetch('/api/publish', {
         method: 'POST',
@@ -435,27 +641,27 @@ export default function DashboardPage() {
         body: JSON.stringify({ postId, force }),
       });
       const data = await res.json();
-      const postObj = posts.find((p) => p.id === postId);
-      const postTitle = postObj?.trend_title || 'Bài viết';
 
-      if (data.success) {
-        showToast(
-          force
-            ? 'Đã đăng lại bài viết lên Facebook thành công!'
-            : 'Đã xuất bản bài viết và bình luận nguồn thành công!',
-          'success'
-        );
-        showBrowserNotification('✅ Đã xuất bản bài viết thành công!', {
-          body: postTitle,
-          url: data.result?.fbPostUrl || undefined,
-        });
-        await fetchData();
+      if (res.ok && data.success) {
+        if (data.queued) {
+          notifyQueueEnqueue(
+            data,
+            force ? 'đăng lại bài viết Facebook' : 'đăng bài viết Facebook',
+            force ? 'Facebook post republish' : 'Facebook post publish'
+          );
+          await fetchQueue();
+        } else {
+          showToast(
+            force
+              ? 'Đã đăng lại bài viết lên Facebook thành công!'
+              : 'Đã xuất bản bài viết và bình luận nguồn thành công!',
+            'success'
+          );
+          await fetchData();
+        }
       } else {
         const errorMsg = data.error || data.result?.error || 'Có lỗi xảy ra khi xuất bản bài viết';
         showToast(`Lỗi xuất bản: ${errorMsg}`, 'error');
-        showBrowserNotification('❌ Đăng bài viết thất bại', {
-          body: `${postTitle}: ${errorMsg}`,
-        });
         await fetchData();
       }
     } catch (err: any) {
@@ -468,7 +674,6 @@ export default function DashboardPage() {
   // Comment-only handler for existing posts
   const handleCommentOnly = async (postId: string, postUrl?: string) => {
     setCommentingId(postId);
-    showToast('Đang gửi bình luận link nguồn vào bài viết...', 'info');
     try {
       const res = await fetch('/api/comment', {
         method: 'POST',
@@ -476,9 +681,14 @@ export default function DashboardPage() {
         body: JSON.stringify({ postId, postUrl }),
       });
       const data = await res.json();
-      if (data.success) {
-        showToast('Đã gửi bình luận link nguồn thành công!', 'success');
-        await fetchData();
+      if (res.ok && data.success) {
+        if (data.queued) {
+          notifyQueueEnqueue(data, 'bình luận bài viết Facebook', 'Facebook post comment');
+          await fetchQueue();
+        } else {
+          showToast('Đã gửi bình luận link nguồn thành công!', 'success');
+          await fetchData();
+        }
       } else {
         showToast(`Lỗi gửi bình luận: ${data.error || data.result?.error}`, 'error');
         await fetchData();
@@ -752,7 +962,6 @@ export default function DashboardPage() {
 
   const handlePublishReel = async (reelId: string) => {
     setPublishingReelId(reelId);
-    showToast(lang === 'vi' ? 'Đang khởi chạy Playwright Chromium để đăng Reel lên Facebook...' : 'Launching Playwright Chromium to publish Facebook Reel...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/publish`, {
         method: 'POST',
@@ -760,28 +969,21 @@ export default function DashboardPage() {
         body: JSON.stringify({ headless: true }),
       });
       const resData = await res.json();
-      const reelObj = reels.find((r) => r.id === reelId);
-      const reelTitle = reelObj?.caption ? reelObj.caption.slice(0, 100) : (reelObj?.video_filename || (lang === 'vi' ? 'Reel Facebook' : 'Facebook Reel'));
-
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã xuất bản Reel Facebook thành công!' : 'Published Facebook Reel successfully!', 'success');
-        showBrowserNotification(lang === 'vi' ? '✅ Đã xuất bản Reel Facebook thành công!' : '✅ Published Facebook Reel successfully!', {
-          body: reelTitle,
-          url: resData.result?.reelUrl || undefined,
-        });
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'đăng Facebook Reel', 'Facebook Reel publish');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã xuất bản Reel Facebook thành công!' : 'Published Facebook Reel successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         const errorMsg = resData.error || resData.result?.message || (lang === 'vi' ? 'Có lỗi xảy ra' : 'An error occurred');
         showToast(`${lang === 'vi' ? 'Xuất bản Reel thất bại: ' : 'Failed to publish Reel: '}${errorMsg}`, 'error');
-        showBrowserNotification(lang === 'vi' ? '❌ Xuất bản Reel Facebook thất bại' : '❌ Facebook Reel publish failed', {
-          body: `${reelTitle}: ${errorMsg}`,
-        });
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi xuất bản: ' : 'Publish error: '}${err.message}`, 'error');
-      showBrowserNotification(lang === 'vi' ? '❌ Lỗi xuất bản Reel Facebook' : '❌ Facebook Reel publish error', { body: err.message });
-      await fetchData(true);
     } finally {
       setPublishingReelId(null);
     }
@@ -789,7 +991,6 @@ export default function DashboardPage() {
 
   const handlePublishTikTok = async (reelId: string) => {
     setPublishingTikTokId(reelId);
-    showToast(lang === 'vi' ? 'Đang khởi chạy Playwright Chromium để đăng video lên TikTok...' : 'Launching Playwright Chromium to publish TikTok video...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/publish-tiktok`, {
         method: 'POST',
@@ -797,28 +998,21 @@ export default function DashboardPage() {
         body: JSON.stringify({ headless: true }),
       });
       const resData = await res.json();
-      const reelObj = reels.find((r) => r.id === reelId);
-      const reelTitle = reelObj?.caption ? reelObj.caption.slice(0, 100) : (reelObj?.video_filename || (lang === 'vi' ? 'Video TikTok' : 'TikTok Video'));
-
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã xuất bản video lên TikTok thành công!' : 'Published TikTok video successfully!', 'success');
-        showBrowserNotification(lang === 'vi' ? '✅ Đã xuất bản video lên TikTok thành công!' : '✅ Published TikTok video successfully!', {
-          body: reelTitle,
-          url: resData.result?.tiktokUrl || undefined,
-        });
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'đăng TikTok', 'TikTok publish');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã xuất bản video lên TikTok thành công!' : 'Published TikTok video successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         const errorMsg = resData.error || resData.result?.message || (lang === 'vi' ? 'Có lỗi xảy ra' : 'An error occurred');
         showToast(`${lang === 'vi' ? 'Xuất bản TikTok thất bại: ' : 'TikTok publish failed: '}${errorMsg}`, 'error');
-        showBrowserNotification(lang === 'vi' ? '❌ Xuất bản video TikTok thất bại' : '❌ TikTok publish failed', {
-          body: `${reelTitle}: ${errorMsg}`,
-        });
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi xuất bản TikTok: ' : 'TikTok publish error: '}${err.message}`, 'error');
-      showBrowserNotification(lang === 'vi' ? '❌ Lỗi xuất bản video TikTok' : '❌ TikTok publish error', { body: err.message });
-      await fetchData(true);
     } finally {
       setPublishingTikTokId(null);
     }
@@ -826,7 +1020,6 @@ export default function DashboardPage() {
 
   const handlePublishYouTube = async (reelId: string) => {
     setPublishingYouTubeId(reelId);
-    showToast(lang === 'vi' ? 'Đang khởi chạy Playwright Chromium để đăng video lên YouTube Shorts...' : 'Launching Playwright Chromium to publish YouTube Shorts...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/publish-youtube`, {
         method: 'POST',
@@ -834,28 +1027,21 @@ export default function DashboardPage() {
         body: JSON.stringify({ headless: true }),
       });
       const resData = await res.json();
-      const reelObj = reels.find((r) => r.id === reelId);
-      const reelTitle = reelObj?.caption ? reelObj.caption.slice(0, 100) : (reelObj?.video_filename || 'YouTube Shorts');
-
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã xuất bản video lên YouTube Shorts thành công!' : 'Published YouTube Shorts successfully!', 'success');
-        showBrowserNotification(lang === 'vi' ? '✅ Đã xuất bản video lên YouTube Shorts thành công!' : '✅ Published YouTube Shorts successfully!', {
-          body: reelTitle,
-          url: resData.result?.youtubeUrl || undefined,
-        });
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'đăng YouTube Shorts', 'YouTube Shorts publish');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã xuất bản video lên YouTube Shorts thành công!' : 'Published YouTube Shorts successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         const errorMsg = resData.error || resData.result?.message || (lang === 'vi' ? 'Có lỗi xảy ra' : 'An error occurred');
         showToast(`${lang === 'vi' ? 'Xuất bản YouTube Shorts thất bại: ' : 'YouTube Shorts publish failed: '}${errorMsg}`, 'error');
-        showBrowserNotification(lang === 'vi' ? '❌ Xuất bản video YouTube Shorts thất bại' : '❌ YouTube Shorts publish failed', {
-          body: `${reelTitle}: ${errorMsg}`,
-        });
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi xuất bản YouTube Shorts: ' : 'YouTube Shorts publish error: '}${err.message}`, 'error');
-      showBrowserNotification(lang === 'vi' ? '❌ Lỗi xuất bản YouTube Shorts' : '❌ YouTube Shorts publish error', { body: err.message });
-      await fetchData(true);
     } finally {
       setPublishingYouTubeId(null);
     }
@@ -863,7 +1049,6 @@ export default function DashboardPage() {
 
   const handleCommentReel = async (reelId: string) => {
     setCommentingReelId(reelId);
-    showToast(lang === 'vi' ? 'Đang mở Playwright để gửi bình luận vào Reel Facebook...' : 'Opening Playwright to post comment to Facebook Reel...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/comment`, {
         method: 'POST',
@@ -871,15 +1056,19 @@ export default function DashboardPage() {
       });
       const resData = await res.json();
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã gửi bình luận vào Reel Facebook thành công!' : 'Commented on Facebook Reel successfully!', 'success');
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'bình luận Facebook Reel', 'Facebook Reel comment');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã gửi bình luận vào Reel Facebook thành công!' : 'Commented on Facebook Reel successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         showToast(`${lang === 'vi' ? 'Lỗi bình luận Reel: ' : 'Reel comment error: '}${resData.error || resData.message}`, 'error');
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi kết nối bình luận Reel: ' : 'Reel comment connection error: '}${err.message}`, 'error');
-      await fetchData(true);
     } finally {
       setCommentingReelId(null);
     }
@@ -887,7 +1076,6 @@ export default function DashboardPage() {
 
   const handleCommentTikTokReel = async (reelId: string) => {
     setCommentingTikTokId(reelId);
-    showToast(lang === 'vi' ? 'Đang mở Playwright để gửi bình luận vào video TikTok...' : 'Opening Playwright to post comment to TikTok video...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/comment-tiktok`, {
         method: 'POST',
@@ -895,15 +1083,19 @@ export default function DashboardPage() {
       });
       const resData = await res.json();
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã gửi bình luận vào video TikTok thành công!' : 'Commented on TikTok video successfully!', 'success');
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'bình luận TikTok', 'TikTok comment');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã gửi bình luận vào video TikTok thành công!' : 'Commented on TikTok video successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         showToast(`${lang === 'vi' ? 'Lỗi bình luận TikTok: ' : 'TikTok comment error: '}${resData.error || resData.message}`, 'error');
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi kết nối bình luận TikTok: ' : 'TikTok comment connection error: '}${err.message}`, 'error');
-      await fetchData(true);
     } finally {
       setCommentingTikTokId(null);
     }
@@ -911,7 +1103,6 @@ export default function DashboardPage() {
 
   const handleCommentYouTubeReel = async (reelId: string) => {
     setCommentingYouTubeId(reelId);
-    showToast(lang === 'vi' ? 'Đang mở Playwright để gửi bình luận vào YouTube Shorts...' : 'Opening Playwright to post comment to YouTube Shorts...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/comment-youtube`, {
         method: 'POST',
@@ -919,15 +1110,19 @@ export default function DashboardPage() {
       });
       const resData = await res.json();
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã gửi bình luận vào video YouTube Shorts thành công!' : 'Commented on YouTube Shorts video successfully!', 'success');
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'bình luận YouTube Shorts', 'YouTube Shorts comment');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã gửi bình luận vào video YouTube Shorts thành công!' : 'Commented on YouTube Shorts video successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         showToast(`${lang === 'vi' ? 'Lỗi bình luận YouTube: ' : 'YouTube comment error: '}${resData.error || resData.message}`, 'error');
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi kết nối bình luận YouTube: ' : 'YouTube comment connection error: '}${err.message}`, 'error');
-      await fetchData(true);
     } finally {
       setCommentingYouTubeId(null);
     }
@@ -935,7 +1130,6 @@ export default function DashboardPage() {
 
   const handlePublishZalo = async (reelId: string) => {
     setPublishingZaloId(reelId);
-    showToast(lang === 'vi' ? 'Đang khởi chạy Playwright Chromium để đăng video lên Zalo Video...' : 'Launching Playwright Chromium to publish Zalo Video...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/publish-zalo`, {
         method: 'POST',
@@ -943,28 +1137,21 @@ export default function DashboardPage() {
         body: JSON.stringify({ headless: true }),
       });
       const resData = await res.json();
-      const reelObj = reels.find((r) => r.id === reelId);
-      const reelTitle = reelObj?.caption ? reelObj.caption.slice(0, 100) : (reelObj?.video_filename || 'Zalo Video');
-
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã xuất bản video lên Zalo Video thành công!' : 'Published Zalo Video successfully!', 'success');
-        showBrowserNotification(lang === 'vi' ? '✅ Đã xuất bản video lên Zalo Video thành công!' : '✅ Published Zalo Video successfully!', {
-          body: reelTitle,
-          url: resData.result?.zaloUrl || undefined,
-        });
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'đăng Zalo Video', 'Zalo Video publish');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã xuất bản video lên Zalo Video thành công!' : 'Published Zalo Video successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         const errorMsg = resData.error || resData.result?.message || (lang === 'vi' ? 'Có lỗi xảy ra' : 'An error occurred');
         showToast(`${lang === 'vi' ? 'Xuất bản Zalo Video thất bại: ' : 'Zalo Video publish failed: '}${errorMsg}`, 'error');
-        showBrowserNotification(lang === 'vi' ? '❌ Xuất bản video Zalo Video thất bại' : '❌ Zalo Video publish failed', {
-          body: `${reelTitle}: ${errorMsg}`,
-        });
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi xuất bản Zalo Video: ' : 'Zalo Video publish error: '}${err.message}`, 'error');
-      showBrowserNotification(lang === 'vi' ? '❌ Lỗi xuất bản Zalo Video' : '❌ Zalo Video publish error', { body: err.message });
-      await fetchData(true);
     } finally {
       setPublishingZaloId(null);
     }
@@ -972,7 +1159,6 @@ export default function DashboardPage() {
 
   const handleCommentZaloReel = async (reelId: string) => {
     setCommentingZaloId(reelId);
-    showToast(lang === 'vi' ? 'Đang mở Playwright để gửi bình luận vào video Zalo Video...' : 'Opening Playwright to post comment to Zalo Video...', 'info');
     try {
       const res = await fetch(`/api/reels/${reelId}/comment-zalo`, {
         method: 'POST',
@@ -980,15 +1166,19 @@ export default function DashboardPage() {
       });
       const resData = await res.json();
       if (res.ok && resData.success) {
-        showToast(lang === 'vi' ? 'Đã gửi bình luận vào video Zalo Video thành công!' : 'Commented on Zalo Video successfully!', 'success');
-        await fetchData(true);
+        if (resData.queued) {
+          notifyQueueEnqueue(resData, 'bình luận Zalo Video', 'Zalo Video comment');
+          await fetchQueue();
+        } else {
+          showToast(lang === 'vi' ? 'Đã gửi bình luận vào video Zalo Video thành công!' : 'Commented on Zalo Video successfully!', 'success');
+          await fetchData(true);
+        }
       } else {
         showToast(`${lang === 'vi' ? 'Lỗi bình luận Zalo Video: ' : 'Zalo Video comment error: '}${resData.error || resData.message}`, 'error');
         await fetchData(true);
       }
     } catch (err: any) {
       showToast(`${lang === 'vi' ? 'Lỗi kết nối bình luận Zalo Video: ' : 'Zalo Video comment connection error: '}${err.message}`, 'error');
-      await fetchData(true);
     } finally {
       setCommentingZaloId(null);
     }
@@ -1039,6 +1229,12 @@ export default function DashboardPage() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5 pb-36 md:pb-8 min-w-0">
+        {/* Global Playwright Sequential Queue Banner */}
+        <PlaywrightQueueBanner
+          queue={playwrightQueue}
+          onCancelJob={handleCancelQueueJob}
+        />
+
         {/* Tab Content Display */}
         <div>
           {activeTab === 'overview' && (
@@ -1235,8 +1431,9 @@ export default function DashboardPage() {
               onDeleteAllFailed={handleDeleteAllFailedPosts}
               onToggleRecordVideo={handleToggleRecordVideo}
               onRegenerate={handleRegeneratePost}
-              publishingId={publishingId}
-              commentingId={commentingId}
+              publishingId={activePublishingPostId}
+              commentingId={activeCommentingPostId}
+              queueSnapshot={playwrightQueue}
             />
           )}
 
@@ -1251,18 +1448,19 @@ export default function DashboardPage() {
               onDeleteReel={handleDeleteReel}
               onUpdateReel={handleUpdateReel}
               onCreateReel={handleCreateReel}
-              publishingReelId={publishingReelId}
-              publishingTikTokId={publishingTikTokId}
-              publishingYouTubeId={publishingYouTubeId}
-              publishingZaloId={publishingZaloId}
+              publishingReelId={activePublishingReelId}
+              publishingTikTokId={activePublishingTikTokId}
+              publishingYouTubeId={activePublishingYouTubeId}
+              publishingZaloId={activePublishingZaloId}
               onCommentReel={handleCommentReel}
-              commentingReelId={commentingReelId}
+              commentingReelId={activeCommentingReelId}
               onCommentTikTokReel={handleCommentTikTokReel}
-              commentingTikTokId={commentingTikTokId}
+              commentingTikTokId={activeCommentingTikTokId}
               onCommentYouTubeReel={handleCommentYouTubeReel}
-              commentingYouTubeId={commentingYouTubeId}
+              commentingYouTubeId={activeCommentingYouTubeId}
               onCommentZaloReel={handleCommentZaloReel}
-              commentingZaloId={commentingZaloId}
+              commentingZaloId={activeCommentingZaloId}
+              queueSnapshot={playwrightQueue}
             />
           )}
 

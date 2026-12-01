@@ -798,10 +798,19 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
     await page.waitForTimeout(5000);
     await dismissAllTooltip(page);
 
-    // Bước 4: Nhập Caption / Nội dung
+    // Bước 4: Nhập Caption / Nội dung kèm hashtag ID trong DB
     // Selector người dùng: aria-autocomplete="list" contenteditable="true" role="combobox"
-    notify('Bước 4: Nhập nội dung caption...');
-    const finalCaption = replaceDateWildcards(content || '');
+    const dbId = reelId || `reel_${timestamp}`;
+    const idHashtag = `#${dbId}`;
+    const rawCaption = replaceDateWildcards(content || '').trim();
+    const captionWithId = rawCaption
+      ? rawCaption.includes(idHashtag)
+        ? rawCaption
+        : `${rawCaption}\n\n${idHashtag}`
+      : idHashtag;
+    // Thêm dấu cách cuối để TikTok chốt token hashtag ID và không bị dropdown gợi ý ghi đè
+    const finalCaption = `${captionWithId} `;
+    notify(`Bước 4: Nhập nội dung caption (kèm hashtag ID: ${idHashtag})...`);
 
     const captionSelectors = [
       '[aria-autocomplete="list"][contenteditable="true"][role="combobox"]',
@@ -839,13 +848,17 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
       notify('Cảnh báo: Không tìm thấy ô nhập caption, tiếp tục tiến trình đăng...', 'WARN');
     }
 
-    // Click hashtag .hashtag-suggestion-item nếu có
-    await page.waitForSelector('.hashtag-suggestion-item', { timeout: 4000 }).catch(() => { });
-
+    // Đóng dropdown gợi ý hashtag (hoặc chỉ chọn đúng gợi ý chứa dbId để không bị ghi đè mất hashtag ID)
+    await page.waitForSelector('.hashtag-suggestion-item', { timeout: 2500 }).catch(() => { });
     const firstHash = page.locator('.hashtag-suggestion-item').first();
-    const firstHashVisible = await firstHash.isVisible({ timeout: 2000 }).catch(() => false);
+    const firstHashVisible = await firstHash.isVisible({ timeout: 1500 }).catch(() => false);
     if (firstHashVisible) {
-      await firstHash.click();
+      const hashText = ((await firstHash.innerText().catch(() => '')) || '').toLowerCase();
+      if (hashText.includes(dbId.toLowerCase())) {
+        await firstHash.click().catch(() => { });
+      } else {
+        await page.keyboard.press('Escape').catch(() => { });
+      }
     }
 
     // Bước 5: Thêm nhạc
@@ -984,22 +997,47 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
     notify('Đang chờ TikTok hoàn tất xử lý xuất bản video...');
     await page.waitForTimeout(8000);
 
-    // Bước 7: Làm mới https://www.tiktok.com/tiktokstudio/content lấy link bài viết
-    // Selector người dùng: target="_blank" data-tt="components_PostInfoCell_a"
-    notify('Bước 7: Truy cập https://www.tiktok.com/tiktokstudio/content để lấy link video...');
+    // Bước 7: Làm mới https://www.tiktok.com/tiktokstudio/content, search theo ID để lấy link bài viết
+    // Selector người dùng: [placeholder="Search for post description"] + Enter, link: target="_blank" data-tt="components_PostInfoCell_a"
+    notify(`Bước 7: Truy cập https://www.tiktok.com/tiktokstudio/content và tìm theo ID "${dbId}" để lấy link video...`);
     await page.goto('https://www.tiktok.com/tiktokstudio/content', { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForTimeout(5000);
 
     tiktokVideoUrl = undefined;
+    const dbIdLower = dbId.toLowerCase();
     const cleanMatchText = finalCaption.replace(/#\S+/g, '').trim().toLowerCase().slice(0, 25);
     const cleanFileName = path.basename(resolvedPath, path.extname(resolvedPath)).toLowerCase().slice(0, 20);
 
     for (let attempt = 1; attempt <= 5; attempt++) {
-      notify(`Đang tìm link video trên trang quản lý (lần ${attempt}/5)...`);
+      notify(`Đang tìm link video với ID "${dbId}" trên TikTok Studio (lần ${attempt}/5)...`);
+      await dismissAllTooltip(page);
+
+      let searchApplied = false;
+      const searchInput = page
+        .locator('[placeholder="Search for post description"], input[placeholder*="Search for post description" i]')
+        .first();
+
+      if (await searchInput.isVisible({ timeout: 5000 }).catch(() => false)) {
+        try {
+          await searchInput.click();
+          await page.waitForTimeout(300);
+          await searchInput.fill(dbId);
+          await page.waitForTimeout(300);
+          await page.keyboard.press('Enter');
+          searchApplied = true;
+          notify(`Đã nhập ID "${dbId}" vào ô tìm kiếm và nhấn Enter, chờ kết quả...`);
+          await page.waitForTimeout(4000);
+        } catch (searchErr: any) {
+          notify(`Cảnh báo khi tìm kiếm theo ID trên TikTok Studio: ${searchErr?.message || searchErr}`, 'WARN');
+        }
+      }
+
       const postLinks = page.locator('a[target="_blank"][data-tt="components_PostInfoCell_a"], a[target="_blank"][href*="/video/"]');
       const count = await postLinks.count();
 
       if (count > 0) {
+        let firstSearchHref: string | undefined;
+
         for (let i = 0; i < count; i++) {
           const item = postLinks.nth(i);
           const linkText = (await item.innerText().catch(() => '')).trim().toLowerCase();
@@ -1007,8 +1045,12 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
 
           if (href) {
             const absoluteHref = href.startsWith('http') ? href : `https://www.tiktok.com${href}`;
-            // Chỉ chấp nhận bài viết trùng tiêu đề caption hoặc tên file video, không fallback tùy tiện lấy bài cũ
+            if (!firstSearchHref) {
+              firstSearchHref = absoluteHref;
+            }
+            // Ưu tiên khớp chính xác ID, sau đó tới nội dung caption hoặc tên file video
             const isMatch =
+              linkText.includes(dbIdLower) ||
               (cleanMatchText && (linkText.includes(cleanMatchText) || cleanMatchText.includes(linkText))) ||
               (cleanFileName && linkText.includes(cleanFileName));
 
@@ -1017,6 +1059,11 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
               break;
             }
           }
+        }
+
+        // Nếu đã filter chính xác bằng ô Search theo ID và kết quả trả về là kết quả tìm kiếm đó (kể cả khi tiêu đề bị rút gọn dấu "...")
+        if (!tiktokVideoUrl && searchApplied && firstSearchHref) {
+          tiktokVideoUrl = firstSearchHref;
         }
 
         if (tiktokVideoUrl) {

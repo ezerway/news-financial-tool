@@ -25,12 +25,41 @@ export function getUserDataDir(): string {
 }
 
 /**
+ * Check if a Chromium process referenced by SingletonLock symlink (<hostname>-<pid>) is still alive.
+ */
+export function isChromeProfileInUse(userDataDir: string = getUserDataDir()): boolean {
+  try {
+    const singletonLockPath = path.join(/*turbopackIgnore: true*/ userDataDir, 'SingletonLock');
+    const stat = fs.lstatSync(/*turbopackIgnore: true*/ singletonLockPath);
+    if (!stat.isSymbolicLink()) return false;
+    const linkTarget = fs.readlinkSync(/*turbopackIgnore: true*/ singletonLockPath);
+    const match = linkTarget.match(/-(\d+)$/);
+    if (!match) return false;
+    const pid = parseInt(match[1], 10);
+    if (!Number.isFinite(pid) || pid <= 0) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (err: any) {
+      // EPERM means the process exists but belongs to another user
+      return err?.code === 'EPERM';
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Clean up stale Chromium lock symlinks (SingletonLock, RunningChromeVersion, etc.)
  * which can cause Turbopack / Next.js build errors or lockup subsequent launches.
+ * Skips cleanup if the PID recorded in SingletonLock is still alive.
  */
 export function cleanStaleChromeLocks(userDataDir: string = getUserDataDir()): void {
   try {
     if (!fs.existsSync(/*turbopackIgnore: true*/ userDataDir)) return;
+    if (isChromeProfileInUse(userDataDir)) {
+      return;
+    }
     const lockFiles = ['SingletonLock', 'SingletonCookie', 'SingletonSocket', 'RunningChromeVersion'];
     for (const file of lockFiles) {
       const filePath = path.join(/*turbopackIgnore: true*/ userDataDir, file);

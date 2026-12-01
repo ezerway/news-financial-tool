@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PostItem } from '@/types';
+import { PostItem, PlaywrightQueueSnapshot } from '@/types';
 import {
   Send,
   ExternalLink,
@@ -47,6 +47,7 @@ interface PostsTabProps {
   publishingId: string | null;
   commentingId?: string | null;
   regeneratingId?: string | null;
+  queueSnapshot?: PlaywrightQueueSnapshot;
 }
 
 const GEO_FLAGS: Record<string, string> = {
@@ -69,6 +70,7 @@ export default function PostsTab({
   publishingId,
   commentingId,
   regeneratingId,
+  queueSnapshot,
 }: PostsTabProps) {
   const { t, lang } = useI18n();
 
@@ -407,6 +409,18 @@ export default function PostsTab({
         <div className="space-y-3 sm:space-y-4">
           {paginatedPosts.map((post) => {
             const isEditing = editingId === post.id;
+            const publishQueuedIdx = queueSnapshot
+              ? queueSnapshot.queued.findIndex(
+                  (j) => j.target_id === post.id && j.type === 'publish_post_fb'
+                )
+              : -1;
+            const commentQueuedIdx = queueSnapshot
+              ? queueSnapshot.queued.findIndex(
+                  (j) => j.target_id === post.id && j.type === 'comment_post_fb'
+                )
+              : -1;
+            const isPublishQueued = publishQueuedIdx >= 0;
+            const isCommentQueued = commentQueuedIdx >= 0;
             const isPublishing = publishingId === post.id;
             const isCommenting = commentingId === post.id;
             const isExpanded = !!expandedPosts[post.id];
@@ -701,12 +715,21 @@ export default function PostsTab({
                                 setCommentModalPost(post);
                                 setCustomPostUrl(post.fb_post_url || '');
                               }}
-                              disabled={isPublishing || isCommenting}
+                              disabled={isCommenting || isCommentQueued}
                               className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 h-8"
                               title={t('btn_comment')}
                             >
-                              <MessageSquare className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isCommenting ? 'animate-spin' : ''}`} />
-                              <span>{t('btn_comment')}</span>
+                              {isCommentQueued ? (
+                                <>
+                                  <Clock className="w-3.5 h-3.5 text-amber-500" />
+                                  <span>{lang === 'vi' ? `Chờ #${commentQueuedIdx + 1}` : `#${commentQueuedIdx + 1}`}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <MessageSquare className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${isCommenting ? 'animate-spin' : ''}`} />
+                                  <span>{t('btn_comment')}</span>
+                                </>
+                              )}
                             </button>
                           )}
 
@@ -754,32 +777,50 @@ export default function PostsTab({
                           <button
                             type="button"
                             onClick={() => onPublish(post.id, true)}
-                            disabled={isPublishing || isCommenting}
+                            disabled={isPublishing || isPublishQueued}
                             className="btn btn-sm btn-secondary text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 hover:border-indigo-400 dark:hover:border-indigo-600 w-full sm:w-auto justify-center font-semibold h-9 sm:h-8"
                             title={lang === 'vi' ? 'Đăng lại bài viết này lên Facebook' : 'Republish this post to Facebook'}
                           >
-                            <RotateCcw className={`w-3.5 h-3.5 ${isPublishing ? 'animate-spin' : ''}`} />
-                            <span>
-                              {isPublishing
-                                ? (lang === 'vi' ? 'Đang đăng lại...' : 'Republishing...')
-                                : (t('btn_republish') || 'Đăng lại')}
-                            </span>
+                            {isPublishQueued ? (
+                              <>
+                                <Clock className="w-3.5 h-3.5 text-amber-500" />
+                                <span>{lang === 'vi' ? `Chờ #${publishQueuedIdx + 1}` : `Queued #${publishQueuedIdx + 1}`}</span>
+                              </>
+                            ) : (
+                              <>
+                                <RotateCcw className={`w-3.5 h-3.5 ${isPublishing ? 'animate-spin' : ''}`} />
+                                <span>
+                                  {isPublishing
+                                    ? (lang === 'vi' ? 'Đang đăng lại...' : 'Republishing...')
+                                    : (t('btn_republish') || 'Đăng lại')}
+                                </span>
+                              </>
+                            )}
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => onPublish(post.id, post.status === 'failed')}
-                            disabled={isPublishing || isCommenting}
+                            disabled={isPublishing || isPublishQueued}
                             className="btn btn-sm btn-primary w-full sm:w-auto justify-center font-semibold h-9 sm:h-8"
                           >
-                            <Send className={`w-3.5 h-3.5 ${isPublishing ? 'animate-spin' : ''}`} />
-                            <span>
-                              {isPublishing
-                                ? t('filter_publishing')
-                                : post.status === 'failed'
-                                ? (lang === 'vi' ? 'Đăng lại (Thử lại)' : 'Retry publish')
-                                : t('publish_now')}
-                            </span>
+                            {isPublishQueued ? (
+                              <>
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>{lang === 'vi' ? `Chờ #${publishQueuedIdx + 1}` : `Queued #${publishQueuedIdx + 1}`}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Send className={`w-3.5 h-3.5 ${isPublishing ? 'animate-spin' : ''}`} />
+                                <span>
+                                  {isPublishing
+                                    ? t('filter_publishing')
+                                    : post.status === 'failed'
+                                    ? (lang === 'vi' ? 'Đăng lại (Thử lại)' : 'Retry publish')
+                                    : t('publish_now')}
+                                </span>
+                              </>
+                            )}
                           </button>
                         )}
                       </>

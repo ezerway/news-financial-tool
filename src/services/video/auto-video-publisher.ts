@@ -7,13 +7,8 @@ import db, {
 } from '@/lib/db';
 import { TrendItem } from '@/types';
 import { renderTrendVideo } from './video-renderer';
-import {
-  publishReelById,
-  publishTikTokReelById,
-  publishYouTubeReelById,
-  publishZaloReelById,
-  getReelById,
-} from '../reels';
+import { getReelById } from '../reels';
+import { enqueueAndWaitPlaywrightJob } from '../playwright-queue';
 
 /**
  * Tự động tạo Video 9:16 và xuất bản lên các mạng xã hội đã kích hoạt
@@ -65,15 +60,22 @@ export async function handleAutoVideoGenerationAndPublishing(
       return { success: false, error: 'Reel record missing' };
     }
 
-    // 2. Xuất bản lên Facebook Reels (nếu bật cấu hình)
+    const targetLabel = (reel.caption?.split('\n')[0] || reel.video_filename || trend.title || reelId).slice(0, 100);
+
+    // 2. Xuất bản lên Facebook Reels (nếu bật cấu hình) qua hàng đợi tuần tự
     if (isFbReelAutoPostEnabled() && reel.status !== 'published') {
       try {
-        logActivity('INFO', 'AUTO_VIDEO', `[Facebook Reel] Đang tự động đăng video [${reelId}]...`);
-        const fbRes = await publishReelById(reelId, { headless, syncOtherPlatforms: false });
-        if (fbRes.success) {
-          logActivity('SUCCESS', 'AUTO_VIDEO', `[Facebook Reel] Đăng thành công! Link: ${fbRes.reelUrl || 'N/A'}`);
+        logActivity('INFO', 'AUTO_VIDEO', `[Facebook Reel] Đưa vào hàng đợi tự động đăng video [${reelId}]...`);
+        const fbOutcome = await enqueueAndWaitPlaywrightJob<{ reelUrl?: string; message?: string }>({
+          type: 'publish_reel_fb',
+          targetId: reelId,
+          targetLabel,
+          payload: { headless },
+        });
+        if (fbOutcome.success) {
+          logActivity('SUCCESS', 'AUTO_VIDEO', `[Facebook Reel] Đăng thành công! Link: ${fbOutcome.result?.reelUrl || 'N/A'}`);
         } else {
-          logActivity('WARN', 'AUTO_VIDEO', `[Facebook Reel] Không thể đăng: ${fbRes.error || fbRes.message}`);
+          logActivity('WARN', 'AUTO_VIDEO', `[Facebook Reel] Không thể đăng: ${fbOutcome.error || fbOutcome.result?.message}`);
         }
       } catch (fbErr: any) {
         logActivity('WARN', 'AUTO_VIDEO', `[Facebook Reel] Lỗi ngoại lệ: ${fbErr.message}`);
@@ -91,12 +93,17 @@ export async function handleAutoVideoGenerationAndPublishing(
         logActivity('INFO', 'AUTO_VIDEO', `[TikTok] Tạm thời bỏ qua tự động đăng TikTok cho video không phải khu vực VN (${reel.geo || trend.geo || 'N/A'}) [${reelId}].`);
       } else {
         try {
-          logActivity('INFO', 'AUTO_VIDEO', `[TikTok] Đang tự động đăng video ngắn [${reelId}]...`);
-          const ttRes = await publishTikTokReelById(reelId, { headless });
-          if (ttRes.success) {
-            logActivity('SUCCESS', 'AUTO_VIDEO', `[TikTok] Đăng thành công! Link: ${ttRes.tiktokUrl || 'N/A'}`);
+          logActivity('INFO', 'AUTO_VIDEO', `[TikTok] Đưa vào hàng đợi tự động đăng video ngắn [${reelId}]...`);
+          const ttOutcome = await enqueueAndWaitPlaywrightJob<{ tiktokUrl?: string; message?: string }>({
+            type: 'publish_reel_tiktok',
+            targetId: reelId,
+            targetLabel,
+            payload: { headless },
+          });
+          if (ttOutcome.success) {
+            logActivity('SUCCESS', 'AUTO_VIDEO', `[TikTok] Đăng thành công! Link: ${ttOutcome.result?.tiktokUrl || 'N/A'}`);
           } else {
-            logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Không thể đăng: ${ttRes.error || ttRes.message}`);
+            logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Không thể đăng: ${ttOutcome.error || ttOutcome.result?.message}`);
           }
         } catch (ttErr: any) {
           logActivity('WARN', 'AUTO_VIDEO', `[TikTok] Lỗi ngoại lệ: ${ttErr.message}`);
@@ -108,12 +115,17 @@ export async function handleAutoVideoGenerationAndPublishing(
     reel = getReelById(reelId) || reel;
     if (isYouTubeAutoPostEnabled() && reel.youtube_status !== 'published') {
       try {
-        logActivity('INFO', 'AUTO_VIDEO', `[YouTube Shorts] Đang tự động đăng video ngắn [${reelId}]...`);
-        const ytRes = await publishYouTubeReelById(reelId, { headless });
-        if (ytRes.success) {
-          logActivity('SUCCESS', 'AUTO_VIDEO', `[YouTube Shorts] Đăng thành công! Link: ${ytRes.youtubeUrl || 'N/A'}`);
+        logActivity('INFO', 'AUTO_VIDEO', `[YouTube Shorts] Đưa vào hàng đợi tự động đăng video ngắn [${reelId}]...`);
+        const ytOutcome = await enqueueAndWaitPlaywrightJob<{ youtubeUrl?: string; message?: string }>({
+          type: 'publish_reel_youtube',
+          targetId: reelId,
+          targetLabel,
+          payload: { headless },
+        });
+        if (ytOutcome.success) {
+          logActivity('SUCCESS', 'AUTO_VIDEO', `[YouTube Shorts] Đăng thành công! Link: ${ytOutcome.result?.youtubeUrl || 'N/A'}`);
         } else {
-          logActivity('WARN', 'AUTO_VIDEO', `[YouTube Shorts] Không thể đăng: ${ytRes.error || ytRes.message}`);
+          logActivity('WARN', 'AUTO_VIDEO', `[YouTube Shorts] Không thể đăng: ${ytOutcome.error || ytOutcome.result?.message}`);
         }
       } catch (ytErr: any) {
         logActivity('WARN', 'AUTO_VIDEO', `[YouTube Shorts] Lỗi ngoại lệ: ${ytErr.message}`);
@@ -127,12 +139,17 @@ export async function handleAutoVideoGenerationAndPublishing(
         logActivity('INFO', 'AUTO_VIDEO', `[Zalo Video] Tạm thời bỏ qua tự động đăng Zalo Video cho video không phải khu vực VN (${reel.geo || trend.geo || 'N/A'}) [${reelId}].`);
       } else {
         try {
-          logActivity('INFO', 'AUTO_VIDEO', `[Zalo Video] Đang tự động đăng video [${reelId}]...`);
-          const zaloRes = await publishZaloReelById(reelId, { headless });
-          if (zaloRes.success) {
-            logActivity('SUCCESS', 'AUTO_VIDEO', `[Zalo Video] Đăng thành công! Link: ${zaloRes.zaloUrl || 'N/A'}`);
+          logActivity('INFO', 'AUTO_VIDEO', `[Zalo Video] Đưa vào hàng đợi tự động đăng video [${reelId}]...`);
+          const zaloOutcome = await enqueueAndWaitPlaywrightJob<{ zaloUrl?: string; message?: string }>({
+            type: 'publish_reel_zalo',
+            targetId: reelId,
+            targetLabel,
+            payload: { headless },
+          });
+          if (zaloOutcome.success) {
+            logActivity('SUCCESS', 'AUTO_VIDEO', `[Zalo Video] Đăng thành công! Link: ${zaloOutcome.result?.zaloUrl || 'N/A'}`);
           } else {
-            logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Không thể đăng: ${zaloRes.error || zaloRes.message}`);
+            logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Không thể đăng: ${zaloOutcome.error || zaloOutcome.result?.message}`);
           }
         } catch (zaloErr: any) {
           logActivity('WARN', 'AUTO_VIDEO', `[Zalo Video] Lỗi ngoại lệ: ${zaloErr.message}`);

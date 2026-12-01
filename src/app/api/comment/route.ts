@@ -1,33 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
-import { executeCommentOnly } from '@/services/playwright/fb-automation';
+import { enqueuePlaywrightJob, enqueueAndWaitPlaywrightJob } from '@/services/playwright-queue';
 import { PostItem } from '@/types';
 
 export async function POST(req: NextRequest) {
   try {
-    const { postId, postUrl, headless } = await req.json();
+    const { postId, postUrl, headless, wait } = await req.json();
 
     if (!postId) {
       return NextResponse.json({ success: false, error: 'postId is required' }, { status: 400 });
     }
 
-    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as any;
+    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as
+      | (Record<string, unknown> & { source_urls?: string | null })
+      | undefined;
     if (!row) {
       return NextResponse.json({ success: false, error: 'Post not found' }, { status: 404 });
     }
 
     const post: PostItem = {
-      ...row,
+      ...(row as unknown as PostItem),
       source_urls: row.source_urls ? JSON.parse(row.source_urls) : [],
     };
 
-    const result = await executeCommentOnly(post, {
-      postUrl: postUrl ? String(postUrl).trim() : undefined,
-      headless: headless !== undefined ? Boolean(headless) : true,
-    });
+    const input = {
+      type: 'comment_post_fb' as const,
+      targetId: post.id,
+      targetLabel: (post.trend_title || post.id).slice(0, 100),
+      payload: {
+        postUrl: postUrl ? String(postUrl).trim() : undefined,
+        headless: headless !== undefined ? Boolean(headless) : true,
+      },
+    };
 
-    return NextResponse.json({ success: result.success, result });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    if (Boolean(wait)) {
+      const outcome = await enqueueAndWaitPlaywrightJob(input);
+      return NextResponse.json({
+        success: outcome.success,
+        result: outcome.result,
+        error: outcome.error,
+        job: outcome.job,
+      });
+    }
+
+    const queued = enqueuePlaywrightJob(input);
+    return NextResponse.json(
+      {
+        success: true,
+        queued: true,
+        alreadyQueued: queued.alreadyQueued,
+        position: queued.position,
+        job: queued.job,
+      },
+      { status: 202 }
+    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
