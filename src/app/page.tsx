@@ -1490,7 +1490,7 @@ export default function DashboardPage() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="md:hidden fixed inset-x-0 bottom-0 z-50 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg transform-gpu"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-xl px-2 pt-2 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg transform-gpu"
         style={{ WebkitTransform: 'translate3d(0, 0, 0)' }}
       >
         {tabItems.map((tab) => {
@@ -1505,14 +1505,14 @@ export default function DashboardPage() {
               }`}
             >
               <div className="relative inline-flex items-center justify-center">
-                <Icon className="w-4 h-4" />
+                <Icon className="w-[18px] h-[18px]" />
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className="absolute -top-1.5 -right-3 px-1 min-w-[16px] h-3.5 rounded-full bg-indigo-600 text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-slate-900 pointer-events-none whitespace-nowrap">
+                  <span className="absolute -top-1.5 left-full -ml-1 px-1 min-w-[16px] h-3.5 rounded-full bg-indigo-600 text-[9px] leading-none font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-slate-900 pointer-events-none whitespace-nowrap">
                     {tab.count}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] mt-0.5 truncate max-w-[56px]">{tab.label}</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-[60px]">{tab.label}</span>
             </button>
           );
         })}
