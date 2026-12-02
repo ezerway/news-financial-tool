@@ -234,7 +234,14 @@ export async function uploadFacebookReel(
     const hashtag = `#${dbId}`;
     let postText = finalContent ? finalContent.trim() : '';
     if (!postText.includes(hashtag)) {
-      postText = postText ? `${postText}\n\n${hashtag}` : hashtag;
+      if (!postText) {
+        postText = hashtag;
+      } else if (/#[^\s#]+\s*$/.test(postText)) {
+        // Nếu caption đã kết thúc bằng dòng hashtag, nối thẳng vào cùng dòng để Facebook không ẩn/cắt sau \n\n
+        postText = `${postText} ${hashtag}`;
+      } else {
+        postText = `${postText}\n\n${hashtag}`;
+      }
     }
 
     notify(`Đang nhập nội dung bài viết vào editor (kèm hashtag ID: ${hashtag})...`);
@@ -244,68 +251,127 @@ export async function uploadFacebookReel(
     await page.waitForTimeout(1000);
     // Đóng gợi ý mentions/hashtags nếu xuất hiện
     await page.keyboard.press('Escape').catch(() => { });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(400);
 
-    // Step 5: chờ [role="button"]:has-text("Next") có aria-disabled="true" thì click
-    notify('Đang chờ nút [role="button"]:has-text("Next")...');
-    const nextBtn1 = page.locator('[role="button"]:has-text("Next"), [role="button"]:has-text("Tiếp")').first();
-    await nextBtn1.waitFor({ state: 'visible', timeout: 45000 });
-
-    notify('Video đang tải lên hoặc xử lý, chờ trạng thái nút Next hoàn tất...');
-    try {
-      await page.waitForFunction(
-        (el) => el && el.getAttribute('aria-disabled') !== 'true' && !el.hasAttribute('disabled'),
-        await nextBtn1.elementHandle(),
-        { timeout: 90000 }
-      );
-    } catch {
-      notify('Hết thời gian chờ trạng thái Next, click force để tiếp tục...');
+    // Xác nhận chắc chắn hashtag ID đã có mặt trong editor (phòng trường hợp Meta reset focus lúc đang upload video)
+    const editorTextAfterInput = await editor.innerText().catch(() => '');
+    if (!editorTextAfterInput.includes(hashtag)) {
+      notify(`Phát hiện hashtag ${hashtag} chưa xuất hiện trong editor, đang nhập bổ sung...`, 'WARN');
+      await editor.click();
+      await page.waitForTimeout(400);
+      await page.keyboard.press('End').catch(() => { });
+      await page.keyboard.insertText(editorTextAfterInput.trim() ? ` ${hashtag}` : postText);
+      await page.waitForTimeout(600);
+      await page.keyboard.press('Escape').catch(() => { });
+      await page.waitForTimeout(300);
     }
 
-    notify('Thực hiện click nút Next bước 1...');
-    await nextBtn1.click({ force: true }).catch(() => { });
-    await page.waitForTimeout(5000);
-
-    // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element li[tabindex="-1"] để thêm nhạc
-    notify('Đang chờ element li[tabindex="-1"] xuất hiện để chọn nhạc...');
+    // Step 5: Chờ nút Next khả dụng và chuyển chắc chắn từ bước Create sang bước Edit
+    notify('Đang chờ nút [role="button"]:has-text("Next")...');
+    const nextBtnLocator = page.locator('[role="button"]:has-text("Next"), [role="button"]:has-text("Tiếp")');
+    await nextBtnLocator.last().waitFor({ state: 'visible', timeout: 45000 });
 
     const musicListItems = page.locator('li[tabindex="-1"]');
+    const origAudioDiv = page.locator(
+      'div:has-text("Original audio volume"), div:has-text("Âm thanh gốc")'
+    ).first();
+
+    notify('Video đang tải lên hoặc xử lý, chờ chuyển sang màn hình Edit (chọn nhạc)...');
+    let reachedEditStep = false;
+    for (let nextAttempt = 1; nextAttempt <= 10; nextAttempt++) {
+      // Kiểm tra xem đã sang màn hình Edit (có danh sách nhạc hoặc Original audio volume) chưa
+      const hasMusicNow = await musicListItems.first().isVisible({ timeout: 1000 }).catch(() => false);
+      const hasOrigAudioNow = await origAudioDiv.isVisible({ timeout: 500 }).catch(() => false);
+      if (hasMusicNow || hasOrigAudioNow) {
+        reachedEditStep = true;
+        break;
+      }
+
+      const nextBtn = nextBtnLocator.last();
+      const isDisabled = await nextBtn
+        .evaluate((el) => el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('disabled'))
+        .catch(() => true);
+
+      if (isDisabled) {
+        notify(`Nút Next vẫn đang bị khóa (video đang xử lý, lần kiểm tra ${nextAttempt}/10)...`);
+        await page.waitForTimeout(5000);
+        continue;
+      }
+
+      notify(`Thực hiện click nút Next bước 1 (lần ${nextAttempt}/10)...`);
+      await nextBtn.scrollIntoViewIfNeeded().catch(() => { });
+      await nextBtn.click().catch(async () => {
+        await nextBtn.click({ force: true }).catch(() => { });
+      });
+
+      // Chờ màn hình Edit (danh sách nhạc) xuất hiện
+      const appeared = await Promise.race([
+        musicListItems.first().waitFor({ state: 'visible', timeout: 7000 }).then(() => true).catch(() => false),
+        origAudioDiv.waitFor({ state: 'visible', timeout: 7000 }).then(() => true).catch(() => false),
+      ]);
+
+      if (appeared) {
+        reachedEditStep = true;
+        break;
+      }
+
+      notify(`Chưa thấy màn hình Edit sau khi click Next (lần ${nextAttempt}/10), chờ 3 giây rồi thử lại...`, 'WARN');
+      await page.waitForTimeout(3000);
+    }
+
+    if (!reachedEditStep) {
+      throw new Error('Không thể chuyển từ bước Create sang bước Edit sau 10 lần click Next (video có thể vẫn đang xử lý hoặc giao diện Meta thay đổi).');
+    }
+
+    // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element (trong top 1-8) để thêm nhạc
+    notify('Đang chờ danh sách nhạc li[tabindex="-1"] hiển thị...');
+    await musicListItems.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => { });
     const musicCount = await musicListItems.count();
 
     notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc (trong top 1-8)...`);
+    let musicSelected = false;
     if (musicCount > 0) {
       const maxMusicPick = Math.min(musicCount, 8);
       const randomIndex = Math.floor(Math.random() * maxMusicPick);
       const chosenMusic = musicListItems.nth(randomIndex);
       await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
       await chosenMusic.click({ force: true });
+      musicSelected = true;
       notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${maxMusicPick} (tổng ${musicCount}, li[tabindex="-1"]).`, 'SUCCESS');
       await page.waitForTimeout(2000);
+    } else {
+      notify('Không tìm thấy danh sách nhạc gợi ý trên bước Edit, giữ nguyên âm thanh gốc của video.', 'WARN');
     }
 
     // Step 7: Click near the left / start edge của div has-text("Original audio volume"), để tắt âm gốc
-    notify('Đang tìm div has-text("Original audio volume") để tắt âm gốc...');
-    const origAudioDiv = page.locator(
-      'div:has-text("Original audio volume"), div:has-text("Âm thanh gốc")'
-    ).first();
-    await origAudioDiv.waitFor({ state: 'visible', timeout: 20000 });
-
-    const sliderOrigAudioDiv = origAudioDiv.locator('._7wdw').first();
-    const origBox = await sliderOrigAudioDiv.boundingBox();
-    if (origBox) {
-      await sliderOrigAudioDiv.click({
-        position: {
-          x: Math.min(2, origBox.width / 2),
-          y: origBox.height / 2
+    if (musicSelected) {
+      notify('Đang tìm div has-text("Original audio volume") để tắt âm gốc...');
+      const origAudioVisible = await origAudioDiv.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+      if (origAudioVisible) {
+        const sliderOrigAudioDiv = origAudioDiv.locator('._7wdw').first();
+        const origBox = await sliderOrigAudioDiv.boundingBox().catch(() => null);
+        if (origBox) {
+          await sliderOrigAudioDiv.click({
+            position: {
+              x: Math.min(2, origBox.width / 2),
+              y: origBox.height / 2
+            }
+          });
+          notify('Đã click near the left / start edge của div has-text("Original audio volume"). + origBox: ' + JSON.stringify(origBox), 'SUCCESS');
         }
-      });
-      notify('Đã click near the left / start edge của div has-text("Original audio volume"). + origBox: ' + JSON.stringify(origBox), 'SUCCESS');
+        await page.waitForTimeout(1500);
+      } else {
+        notify('Không thấy thanh trượt "Original audio volume" sau khi chọn nhạc, tiếp tục sang bước Share.', 'WARN');
+      }
     }
-    await page.waitForTimeout(1500);
 
     // Step 8: Click [role="button"]:has-text("Next")
     notify('Click [role="button"]:has-text("Next") sang bước tiếp theo...');
-    await nextBtn1.click();
+    const nextBtn2 = nextBtnLocator.last();
+    await nextBtn2.waitFor({ state: 'visible', timeout: 20000 });
+    await nextBtn2.click().catch(async () => {
+      await nextBtn2.click({ force: true });
+    });
     notify('Đã click Next sang màn hình Share / Cài đặt chia sẻ.');
     await page.waitForTimeout(2500);
 
@@ -393,6 +459,14 @@ export async function uploadFacebookReel(
 
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
+        if (attempt > 0) {
+          notify(`Tải lại trang Published Posts trước lần tìm thứ ${attempt + 1}/5...`);
+          await page.goto(FB_PUBLISHED_POSTS_URL, {
+            waitUntil: 'domcontentloaded',
+            timeout: 45000,
+          }).catch(() => { });
+          await page.waitForTimeout(3000);
+        }
         notify(`Tìm kiếm bài viết với ID "${dbId}" trên Published Posts (lần ${attempt + 1}/5)...`);
         const searchPostInput = page.locator(
           'input[placeholder="Search by ID or caption"], input[placeholder*="Search by ID or caption" i]'
