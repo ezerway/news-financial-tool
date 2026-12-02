@@ -10,6 +10,9 @@ import { sunsetGradientTemplate } from './template-sunset-gradient';
 import { kineticSwissTemplate } from './template-kinetic-swiss';
 import { appleSpatialTemplate } from './template-apple-spatial';
 import { prismKineticTemplate } from './template-prism-kinetic';
+import { neoBrutalistTemplate } from './template-neo-brutalist';
+import { cinemaNoirTemplate } from './template-cinema-noir';
+import { origamiHorizonTemplate } from './template-origami-horizon';
 
 export * from './types';
 export { modernDarkTemplate } from './template-modern-dark';
@@ -22,6 +25,9 @@ export { sunsetGradientTemplate } from './template-sunset-gradient';
 export { kineticSwissTemplate } from './template-kinetic-swiss';
 export { appleSpatialTemplate } from './template-apple-spatial';
 export { prismKineticTemplate } from './template-prism-kinetic';
+export { neoBrutalistTemplate } from './template-neo-brutalist';
+export { cinemaNoirTemplate } from './template-cinema-noir';
+export { origamiHorizonTemplate } from './template-origami-horizon';
 
 export interface TemplateStrings {
   htmlLang: string;
@@ -60,7 +66,7 @@ export const TEMPLATE_STRINGS: Record<string, TemplateStrings> = {
     headlineLatestBadge: 'DIỄN BIẾN MỚI NHẤT',
     contentBadge: 'DIỄN BIẾN MỚI',
     contentSummaryBadge: 'TỔNG HỢP',
-    contentTitleFallback: 'DỮ LIỆU & CHỈ SỐ QUAN TRỌNG',
+    contentTitleFallback: 'DIỄN BIẾN & SỐ LIỆU',
     contentEmptyFallback: 'Nội dung đang được cập nhật liên tục từ các cơ quan báo chí chính thống.',
     tickerRightText: 'Theo dõi để nhận tin tức mới nhất',
     outroThanks: 'CẢM ƠN BẠN ĐÃ THEO DÕI',
@@ -133,9 +139,15 @@ export const TEMPLATES: Record<VideoTemplateId, VideoTemplateDefinition> = {
   kinetic_swiss: kineticSwissTemplate,
   apple_spatial: appleSpatialTemplate,
   prism_kinetic: prismKineticTemplate,
+  neo_brutalist: neoBrutalistTemplate,
+  cinema_noir: cinemaNoirTemplate,
+  origami_horizon: origamiHorizonTemplate,
 };
 
 export const TEMPLATE_LIST: VideoTemplateDefinition[] = [
+  neoBrutalistTemplate,
+  cinemaNoirTemplate,
+  origamiHorizonTemplate,
   kineticSwissTemplate,
   appleSpatialTemplate,
   prismKineticTemplate,
@@ -294,6 +306,9 @@ export function getRandomTemplateId(): VideoTemplateId {
     'kinetic_swiss',
     'apple_spatial',
     'prism_kinetic',
+    'neo_brutalist',
+    'cinema_noir',
+    'origami_horizon',
   ];
   const randomIndex = Math.floor(Math.random() * ids.length);
   return ids[randomIndex];

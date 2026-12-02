@@ -376,11 +376,14 @@ export function buildAppleSpatialHtml(
     }
 
     .content-title {
-      font-size: 36px;
+      font-size: 28px;
       font-weight: 800;
       line-height: 1.2;
       letter-spacing: -0.02em;
       color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .bento-grid {

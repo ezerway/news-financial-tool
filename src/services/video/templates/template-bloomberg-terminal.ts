@@ -306,12 +306,16 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     }
 
     .terminal-header-title {
-      font-size: 24px;
+      font-size: 20px;
       font-weight: 900;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       color: #F59E0B;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
 
     .terminal-header-status {

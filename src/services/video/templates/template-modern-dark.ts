@@ -322,11 +322,15 @@ export function buildModernDarkHtml(script: VideoSlideScript, options: TemplateR
     }
 
     .content-header-title {
-      font-size: 26px;
+      font-size: 21px;
       font-weight: 800;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       color: #F59E0B;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
 
     .content-header-badge {

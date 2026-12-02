@@ -336,10 +336,13 @@ export function buildPrismKineticHtml(
     }
 
     .content-title {
-      font-size: 36px;
+      font-size: 28px;
       font-weight: 900;
-      line-height: 1.18;
+      line-height: 1.2;
       color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .prism-cards {

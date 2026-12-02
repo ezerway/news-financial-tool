@@ -246,7 +246,7 @@ Trả về DUY NHẤT một JSON hợp lệ dạng:
   },
   "contentSlides": [
     {
-      "title": "Diễn biến trọng điểm & Số liệu",
+      "title": "Diễn biến & Số liệu",
       "fragments": [
         "Diễn biến sự kiện quan trọng nhất vừa được ghi nhận kèm số liệu cốt lõi.",
         "Nguyên nhân xuất phát từ các động thái điều chỉnh của các bên liên quan.",
@@ -443,7 +443,7 @@ NGUYÊN TẮC BẮT BUỘC:
   },
   "contentSlides": [
     {
-      "title": "Diễn biến trọng điểm & Số liệu",
+      "title": "Diễn biến & Số liệu",
       "fragments": [
         "Diễn biến sự kiện quan trọng nhất vừa được ghi nhận kèm số liệu cốt lõi.",
         "Nguyên nhân xuất phát từ động thái điều chỉnh của các bên liên quan.",
@@ -503,7 +503,7 @@ const LOCALIZED_DEFAULTS: Record<string, {
     slide1Category: 'TIN NÓNG THỊ TRƯỜNG',
     slide1Headline: 'Tiêu điểm tài chính',
     slide1Timestamp: 'Mới nhất',
-    contentTitle: 'Diễn biến trọng điểm & Số liệu',
+    contentTitle: 'Diễn biến & Số liệu',
     outroCta: 'Đăng ký kênh để nhận tin mỗi ngày',
     outroSub: 'Theo dõi để cập nhật tin tài chính sớm nhất',
     fallbackFrag1: 'Các số liệu và dữ liệu liên quan đang tiếp tục được giới phân tích theo dõi sát sao.',

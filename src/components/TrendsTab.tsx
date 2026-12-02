@@ -100,6 +100,9 @@ export default function TrendsTab({
     { id: 'kinetic_swiss', nameVi: '🗞️ Kinetic Swiss Editorial', nameEn: '🗞️ Kinetic Swiss Editorial', descVi: 'Nền giấy sáng, đỏ son & Curtain Wipe hiện đại', descEn: 'Light paper, Swiss vermilion & Curtain Wipe' },
     { id: 'apple_spatial', nameVi: '🫧 Spatial Glass Bento', nameEn: '🫧 Spatial Glass Bento', descVi: 'Kính VisionOS, Bento Cards & 3D Depth Bokeh', descEn: 'VisionOS glass, Bento Cards & 3D Depth Bokeh' },
     { id: 'prism_kinetic', nameVi: '⚡ Prism Slash Kinetic', nameEn: '⚡ Prism Slash Kinetic', descVi: 'Lime & Cyan, cắt chéo Shutter Slash & Whip-Slide', descEn: 'Acid Lime & Cyan, Diagonal Shutter & Whip-Slide' },
+    { id: 'neo_brutalist', nameVi: '🎨 Neo-Brutalist Pop Zine', nameEn: '🎨 Neo-Brutalist Pop Zine', descVi: 'Pop-Art viền đen đậm, sticker vàng & Card Slam', descEn: 'Bold ink borders, stickers & Card Slam' },
+    { id: 'cinema_noir', nameVi: '🎞️ Cinema Noir 35mm Film', nameEn: '🎞️ Cinema Noir 35mm Film', descVi: 'Phim tài liệu 35mm, timecode & Film Gate-Roll', descEn: '35mm film strip, SMPTE timecode & Gate-Roll' },
+    { id: 'origami_horizon', nameVi: '🌗 Liquid Split-Horizon', nameEn: '🌗 Liquid Split-Horizon', descVi: 'Chia đôi Sáng/Tối sang trọng & Split-Horizon Iris', descEn: 'Dark/Light split horizon & Iris Curtain' },
   ];
 
   const toggleExpand = (id: string) => {

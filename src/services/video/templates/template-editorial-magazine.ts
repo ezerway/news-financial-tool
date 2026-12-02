@@ -299,11 +299,15 @@ export function buildEditorialMagazineHtml(script: VideoSlideScript, options: Te
     }
 
     .editorial-header-title {
-      font-size: 24px;
+      font-size: 20px;
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       color: #E2B150;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
 
     .editorial-header-badge {

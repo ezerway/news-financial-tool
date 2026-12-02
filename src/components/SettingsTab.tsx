@@ -1879,6 +1879,9 @@ export default function SettingsTab({
                 <option value="kinetic_swiss">🗞️ {lang === 'vi' ? 'Kinetic Swiss Editorial (Light Curtain Wipe)' : 'Kinetic Swiss Editorial'}</option>
                 <option value="apple_spatial">🫧 {lang === 'vi' ? 'Spatial Glass Bento (3D Bokeh VisionOS)' : 'Spatial Glass Bento'}</option>
                 <option value="prism_kinetic">⚡ {lang === 'vi' ? 'Prism Slash Kinetic (Diagonal Shutter)' : 'Prism Slash Kinetic'}</option>
+                <option value="neo_brutalist">🎨 {lang === 'vi' ? 'Neo-Brutalist Pop Zine (Card Slam)' : 'Neo-Brutalist Pop Zine'}</option>
+                <option value="cinema_noir">🎞️ {lang === 'vi' ? 'Cinema Noir 35mm Film (Gate-Roll)' : 'Cinema Noir 35mm Film'}</option>
+                <option value="origami_horizon">🌗 {lang === 'vi' ? 'Liquid Split-Horizon (Iris Curtain)' : 'Liquid Split-Horizon'}</option>
               </select>
             </div>
 

@@ -368,11 +368,14 @@ export function buildKineticSwissHtml(
     }
 
     .content-heading {
-      font-size: 36px;
+      font-size: 28px;
       font-weight: 900;
-      line-height: 1.18;
+      line-height: 1.2;
       letter-spacing: -0.025em;
       color: #0D1117;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .swiss-divider {

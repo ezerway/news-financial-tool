@@ -1,6 +1,8 @@
-# 🚀 TrendPulse - Google Trends, Facebook, TikTok, YouTube Shorts & Zalo Video Automation Tool
+# 🚀 Financial News - Google Trends, Facebook, TikTok, YouTube Shorts & Zalo Video Automation Tool
 
-**TrendPulse** là nền tảng tự động hóa toàn diện giúp theo dõi xu hướng, bóc tách nội dung báo chí toàn văn, sáng tạo nội dung tin tức tài chính chuyên sâu bằng AI và tự động xuất bản đa nền tảng (**Facebook Post, Facebook Reels, TikTok Video, YouTube Shorts, Zalo Video**) với cơ chế chống checkpoint, ghi hình kiểm soát, bộ nhớ đệm thông minh và thông báo tức thời.
+![Financial News - AI-Powered Financial News & 9:16 Short-Video Automation Platform](docs/financial-news-infographic.jpg)
+
+**Financial News** là nền tảng tự động hóa toàn diện giúp theo dõi xu hướng, bóc tách nội dung báo chí toàn văn, sáng tạo nội dung tin tức tài chính chuyên sâu bằng AI và tự động xuất bản đa nền tảng (**Facebook Post, Facebook Reels, TikTok Video, YouTube Shorts, Zalo Video**) với cơ chế chống checkpoint, ghi hình kiểm soát, bộ nhớ đệm thông minh và thông báo tức thời.
 
 ---
 

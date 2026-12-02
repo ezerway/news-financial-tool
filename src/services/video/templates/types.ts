@@ -10,7 +10,10 @@ export type VideoTemplateId =
   | 'sunset_gradient'
   | 'kinetic_swiss'
   | 'apple_spatial'
-  | 'prism_kinetic';
+  | 'prism_kinetic'
+  | 'neo_brutalist'
+  | 'cinema_noir'
+  | 'origami_horizon';
 
 export interface TemplateRenderOptions {
   width?: number; // 720 hoặc 1080
