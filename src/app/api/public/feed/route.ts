@@ -224,12 +224,65 @@ export async function GET(req: NextRequest) {
       )
       .all() as any[];
 
+    // Published 9:16 short videos (Reels / TikTok / Shorts / Zalo) for /videos/ hub
+    const videoRows = db
+      .prepare(
+        `
+        SELECT
+          r.id,
+          r.trend_id,
+          r.geo,
+          r.language,
+          r.caption,
+          r.fb_post_url,
+          r.tiktok_post_url,
+          r.youtube_post_url,
+          r.zalo_post_url,
+          r.published_at,
+          r.created_at,
+          t.title AS trend_title,
+          t.category AS trend_category
+        FROM reels r
+        LEFT JOIN trends t ON t.id = r.trend_id
+        WHERE (
+          (r.fb_post_url IS NOT NULL AND r.fb_post_url != '') OR
+          (r.tiktok_post_url IS NOT NULL AND r.tiktok_post_url != '') OR
+          (r.youtube_post_url IS NOT NULL AND r.youtube_post_url != '') OR
+          (r.zalo_post_url IS NOT NULL AND r.zalo_post_url != '')
+        )
+        ORDER BY COALESCE(r.published_at, r.created_at) DESC
+        LIMIT 30
+      `
+      )
+      .all() as any[];
+
+    const videos = videoRows.map((v) => {
+      const socialLinks: Record<string, string> = {};
+      if (v.fb_post_url) socialLinks.fb_reel = v.fb_post_url;
+      if (v.tiktok_post_url) socialLinks.tiktok = v.tiktok_post_url;
+      if (v.youtube_post_url) socialLinks.youtube = v.youtube_post_url;
+      if (v.zalo_post_url) socialLinks.zalo = v.zalo_post_url;
+
+      const title = v.trend_title || (v.caption || '').split('\n')[0]?.slice(0, 100) || 'Financial News Short';
+      return {
+        id: v.id,
+        title,
+        caption: buildSummary(v.caption || title),
+        geo: (v.geo || 'VN').toUpperCase(),
+        language: (v.language || 'vi').toLowerCase() === 'en' ? 'en' : 'vi',
+        category: v.trend_category || 'finance',
+        social_links: socialLinks,
+        published_at: v.published_at || v.created_at || new Date().toISOString(),
+      };
+    });
+
     return NextResponse.json(
       {
         success: true,
         generated_at: new Date().toISOString(),
         count: articles.length,
         articles,
+        videos,
         trends: trendingRows.map((t) => ({
           id: t.id,
           title: t.title,

@@ -137,10 +137,23 @@ export function initSchema(database: Database.Database) {
         finished_at DATETIME
       );
 
+      CREATE TABLE IF NOT EXISTS click_analytics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_url TEXT NOT NULL,
+        target_host TEXT,
+        ref_platform TEXT DEFAULT 'direct',
+        post_id TEXT,
+        locale TEXT DEFAULT 'vi',
+        user_agent TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
       CREATE INDEX IF NOT EXISTS idx_reels_status_scheduled ON reels(status, scheduled_at);
       CREATE INDEX IF NOT EXISTS idx_trends_geo ON trends(geo);
       CREATE INDEX IF NOT EXISTS idx_playwright_jobs_status_created ON playwright_jobs(status, created_at);
       CREATE INDEX IF NOT EXISTS idx_playwright_jobs_target_type_status ON playwright_jobs(target_id, type, status);
+      CREATE INDEX IF NOT EXISTS idx_click_analytics_platform_date ON click_analytics(ref_platform, created_at);
+      CREATE INDEX IF NOT EXISTS idx_click_analytics_post_id ON click_analytics(post_id);
     `);
   } catch (err: any) {
     if (!err.message?.includes('already exists')) {

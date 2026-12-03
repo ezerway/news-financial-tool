@@ -446,7 +446,10 @@ export async function executePublishAndComment(
     let commentSuccess = false;
 
     try {
-      const comments = convertCommentLinks(post.comment_content || '')
+      const comments = convertCommentLinks(post.comment_content || '', false, {
+        ref: 'fb',
+        pid: post.id,
+      })
         .split('|')
         .map((c) => replaceDateWildcards(c.trim()))
         .filter(Boolean);
@@ -739,7 +742,10 @@ export async function executeCommentOnly(
     await page.waitForTimeout(3000);
     await handleProfileSwitcherModal(page, pageName);
 
-    const comments = convertCommentLinks(post.comment_content || '')
+    const comments = convertCommentLinks(post.comment_content || '', false, {
+      ref: 'fb',
+      pid: post.id,
+    })
       .split('|')
       .map((c) => replaceDateWildcards(c.trim()))
       .filter(Boolean);
