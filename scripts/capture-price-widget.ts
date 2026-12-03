@@ -9,14 +9,8 @@
  */
 
 import 'dotenv/config';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright';
-import db from '../src/lib/db';
-
-type WidgetType = 'gold' | 'oil' | 'gas';
+import { captureCommodityWidgetReel } from '../src/services/commodity-widget';
+import { CommodityType } from '../src/services/market-rates';
 
 function parseArg(name: string, fallback: string): string {
   const prefix = `--${name}=`;
@@ -24,10 +18,10 @@ function parseArg(name: string, fallback: string): string {
   return found ? found.slice(prefix.length) : fallback;
 }
 
-const VALID_TYPES = new Set<WidgetType>(['gold', 'oil', 'gas']);
+const VALID_TYPES = new Set<CommodityType>(['gold', 'oil', 'gas']);
 
 async function main() {
-  const typeArg = parseArg('type', 'gold').toLowerCase() as WidgetType;
+  const typeArg = parseArg('type', 'gold').toLowerCase() as CommodityType;
   if (!VALID_TYPES.has(typeArg)) {
     console.error(`Invalid --type=${typeArg}. Expected: gold | oil | gas`);
     process.exit(1);
@@ -35,110 +29,19 @@ async function main() {
 
   const lang = parseArg('lang', 'vi').toLowerCase() === 'en' ? 'en' : 'vi';
   const durationSec = Math.min(Math.max(parseInt(parseArg('duration', '21'), 10) || 21, 9), 60);
-  const baseUrl = (process.env.FINANCIAL_NEWS_SITE_URL || 'https://financial-news.ezerway.com').replace(/\/$/, '');
+  const withBgm = !process.argv.includes('--no-bgm');
 
-  const widgetPath = lang === 'en' ? `/en/${typeArg}/widget/` : `/${typeArg}/widget/`;
-  const pagePath = lang === 'en' ? `/en/${typeArg}/` : `/${typeArg}/`;
-  const widgetUrl = `${baseUrl}${widgetPath}`;
-  const pageUrl = `${baseUrl}${pagePath}`;
+  console.log(`[widget:capture] Capturing ${typeArg} (${lang}) for ${durationSec}s (1080x1920)...`);
 
-  const storageVideosDir = path.join(process.cwd(), 'storage', 'videos');
-  const tempDir = path.join(process.cwd(), 'storage', 'temp', `widget_${typeArg}_${Date.now()}`);
-  fs.mkdirSync(storageVideosDir, { recursive: true });
-  fs.mkdirSync(tempDir, { recursive: true });
+  const result = await captureCommodityWidgetReel({
+    type: typeArg,
+    lang,
+    durationSec,
+    withBgm,
+  });
 
-  console.log(`[widget:capture] Capturing ${widgetUrl} for ${durationSec}s (1080x1920)...`);
-
-  const browser = await chromium.launch({ headless: true });
-  let recordedWebmPath = '';
-
-  try {
-    const context = await browser.newContext({
-      viewport: { width: 1080, height: 1920 },
-      recordVideo: {
-        dir: tempDir,
-        size: { width: 1080, height: 1920 },
-      },
-    });
-    const page = await context.newPage();
-    await page.goto(widgetUrl, { waitUntil: 'networkidle', timeout: 45000 });
-    await page.waitForTimeout(durationSec * 1000);
-
-    const video = page.video();
-    await context.close();
-    if (video) {
-      recordedWebmPath = await video.path();
-    }
-  } finally {
-    await browser.close();
-  }
-
-  if (!recordedWebmPath || !fs.existsSync(recordedWebmPath)) {
-    console.error('[widget:capture] Failed to record video file.');
-    process.exit(1);
-  }
-
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const outFilename = `widget_${typeArg}_${lang}_${todayStr}_${Date.now()}.mp4`;
-  const outMp4Path = path.join(storageVideosDir, outFilename);
-  const relVideoPath = `storage/videos/${outFilename}`;
-
-  console.log(`[widget:capture] Converting to H.264 MP4: ${outMp4Path}`);
-  execFileSync(
-    'ffmpeg',
-    [
-      '-y',
-      '-i',
-      recordedWebmPath,
-      '-c:v',
-      'libx264',
-      '-preset',
-      'fast',
-      '-pix_fmt',
-      'yuv420p',
-      '-movflags',
-      '+faststart',
-      outMp4Path,
-    ],
-    { stdio: 'inherit' }
-  );
-
-  // Clean up temp webm folder
-  fs.rmSync(tempDir, { recursive: true, force: true });
-
-  const labels: Record<WidgetType, { vi: string; en: string; tags: string }> = {
-    gold: {
-      vi: `Cập nhật Giá Vàng SJC, PNJ, 24K hôm nay (${todayStr})`,
-      en: `Vietnam Gold Prices SJC & 24K Update (${todayStr})`,
-      tags: '#GiaVang #GiaVangHomNay #SJC #FinancialNews',
-    },
-    oil: {
-      vi: `Cập nhật Giá Xăng Dầu Petrolimex hôm nay (${todayStr})`,
-      en: `Vietnam Fuel & Petrolimex Prices Update (${todayStr})`,
-      tags: '#GiaXangDau #Petrolimex #RON95 #FinancialNews',
-    },
-    gas: {
-      vi: `Cập nhật Giá Gas 12kg & 45kg toàn quốc (${todayStr})`,
-      en: `Vietnam LPG Gas Cylinder Prices Update (${todayStr})`,
-      tags: '#GiaGas #GiaGasHomNay #FinancialNews',
-    },
-  };
-
-  const reelId = `reel_${crypto.randomBytes(4).toString('hex')}`;
-  const caption = `${labels[typeArg][lang]}\n\n${labels[typeArg].tags} #${reelId}`;
-  const commentContent =
-    lang === 'en'
-      ? `📊 Full interactive chart & 30-day price history: ${pageUrl}`
-      : `📊 Xem bảng giá chi tiết & biểu đồ lịch sử 30 ngày tại: ${pageUrl}`;
-
-  db.prepare(
-    `
-    INSERT INTO reels (id, geo, language, video_path, video_filename, caption, comment_content, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'draft')
-  `
-  ).run(reelId, lang === 'en' ? 'US' : 'VN', lang, relVideoPath, outFilename, caption, commentContent);
-
-  console.log(`[widget:capture] Done! Created Reel draft ID=${reelId} -> ${relVideoPath}`);
+  console.log(`[widget:capture] Done! Created Reel draft ID=${result.reel.id} -> ${result.videoPath}`);
+  process.exit(0);
 }
 
 main().catch((err) => {

@@ -1,4 +1,5 @@
 import { runAutomationCycle } from '../src/services/auto-runner';
+import { runDailyCommodityBriefing, getDailyCommodityConfig } from '../src/services/daily-commodity';
 import { processScheduledReels } from '../src/services/reels';
 import { kickPlaywrightWorker, waitForPlaywrightIdle } from '../src/services/playwright-queue';
 import { cleanOldReelsStorage } from '../src/services/storage-cleanup';
@@ -88,11 +89,19 @@ async function startDaemon() {
     parseInt(getSetting('clean_reels_days', '2'), 10) ||
     2;
 
+  const dailyCfg = getDailyCommodityConfig();
   console.log(`\n======================================================`);
   console.log(`🚀 TrendPulse Cron Daemon Đã Khởi Động`);
   console.log(`⏰ Chu kỳ lặp lại: Cứ mỗi ${intervalMinutes} phút chạy 1 lần`);
   console.log(`📤 Tự động xuất bản lên Facebook: ${forcePublish ? 'CÓ (bật qua --publish)' : 'Theo cài đặt Auto-Pilot trong Web'}`);
   console.log(`📊 Số bài viết tối đa mỗi lần: ${customLimit ? `${customLimit} bài (qua CLI)` : 'Theo cấu hình trong Cài đặt'}`);
+  console.log(
+    `🪙 Bản tin sáng Oil & Gold (Post + Reel): ${
+      dailyCfg.enabled
+        ? `BẬT (${String(dailyCfg.windowStart).padStart(2, '0')}:00–${String(dailyCfg.windowEnd).padStart(2, '0')}:00 ${dailyCfg.timeZone}, mục: ${dailyCfg.items.join(', ')})`
+        : 'TẮT'
+    }`
+  );
   console.log(`🧹 Dọn dẹp hệ thống: Tự động xóa nhật ký (logs) & media Reel tạo từ ${cleanDays} ngày trước`);
   console.log(`🕒 Thời gian bắt đầu: ${new Date().toLocaleString('vi-VN')}`);
   console.log(`======================================================\n`);
@@ -145,6 +154,33 @@ async function startDaemon() {
       onWaitLog: (msg) => console.log(`⏳ [${formatTime(new Date())}] ${msg}`),
     });
 
+    // 1. Kiểm tra và chạy bản tin sáng Oil & Gold (Post + Reel) nếu đang trong khung 8-9h sáng (giờ VN)
+    try {
+      const dailyRes = await runDailyCommodityBriefing({ forcePublish });
+      if (!dailyRes.skipped) {
+        console.log(
+          `🪙 [${formatTime(new Date())}] Bản tin sáng Oil & Gold hoàn tất (đã xử lý ${dailyRes.processed} danh mục):`,
+          JSON.stringify(
+            dailyRes.results.map((r) => ({
+              commodity: r.commodity,
+              success: r.success,
+              skipped: r.skipped,
+              postId: r.post?.id,
+              reelId: r.reel?.id,
+              postPublished: r.postPublished,
+              reelPublished: r.reelPublished,
+              error: r.error,
+            })),
+            null,
+            2
+          )
+        );
+      }
+    } catch (dailyErr: any) {
+      console.error(`❌ [${formatTime(new Date())}] Lỗi bản tin sáng Oil & Gold:`, dailyErr.message);
+    }
+
+    // 2. Chạy chu kỳ Google Trends bình thường lần lượt ngay sau đó
     try {
       const res = await runAutomationCycle({ limit: customLimit, forcePublish });
       console.log(`✅ [${formatTime(new Date())}] Chu kỳ hoàn tất:`, JSON.stringify(res, null, 2));

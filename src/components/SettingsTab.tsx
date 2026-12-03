@@ -133,6 +133,12 @@ export default function SettingsTab({
     ollama_post_model: settings.ollama_post_model || '',
     ollama_video_mode: settings.ollama_video_mode || 'fallback',
     ollama_video_model: settings.ollama_video_model || '',
+    daily_commodity_enabled: settings.daily_commodity_enabled || 'true',
+    daily_commodity_window_start: settings.daily_commodity_window_start || '8',
+    daily_commodity_window_end: settings.daily_commodity_window_end || '9',
+    daily_commodity_timezone: settings.daily_commodity_timezone || 'Asia/Ho_Chi_Minh',
+    daily_commodity_items: settings.daily_commodity_items || '["gold","oil"]',
+    daily_commodity_widget_duration: settings.daily_commodity_widget_duration || '21',
   });
 
   useEffect(() => {
@@ -178,12 +184,20 @@ export default function SettingsTab({
       ollama_post_model: settings.ollama_post_model ?? prev.ollama_post_model,
       ollama_video_mode: settings.ollama_video_mode ?? prev.ollama_video_mode,
       ollama_video_model: settings.ollama_video_model ?? prev.ollama_video_model,
+      daily_commodity_enabled: settings.daily_commodity_enabled ?? prev.daily_commodity_enabled,
+      daily_commodity_window_start: settings.daily_commodity_window_start ?? prev.daily_commodity_window_start,
+      daily_commodity_window_end: settings.daily_commodity_window_end ?? prev.daily_commodity_window_end,
+      daily_commodity_timezone: settings.daily_commodity_timezone ?? prev.daily_commodity_timezone,
+      daily_commodity_items: settings.daily_commodity_items ?? prev.daily_commodity_items,
+      daily_commodity_widget_duration: settings.daily_commodity_widget_duration ?? prev.daily_commodity_widget_duration,
     }));
   }, [settings]);
 
   const [showKey, setShowKey] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isRunningDailyCommodity, setIsRunningDailyCommodity] = useState(false);
+  const [dailyCommodityMsg, setDailyCommodityMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isOpeningBrowser, setIsOpeningBrowser] = useState(false);
   const [browserMsg, setBrowserMsg] = useState<string | null>(null);
 
@@ -617,6 +631,68 @@ export default function SettingsTab({
       setStorageMsg({ text: (lang === 'vi' ? 'Lỗi: ' : 'Error: ') + err.message, type: 'error' });
     } finally {
       setIsDeletingTrends(false);
+    }
+  };
+
+  const parseDailyCommodityItems = (): string[] => {
+    try {
+      const parsed = JSON.parse(form.daily_commodity_items || '["gold","oil"]');
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : ['gold', 'oil'];
+    } catch {
+      return ['gold', 'oil'];
+    }
+  };
+
+  const toggleDailyCommodityItem = (item: 'gold' | 'oil' | 'gas') => {
+    const current = parseDailyCommodityItems();
+    const exists = current.includes(item);
+    let next: string[];
+    if (exists) {
+      if (current.length <= 1) return; // Keep at least 1 commodity selected
+      next = current.filter((x) => x !== item);
+    } else {
+      next = [...current, item];
+    }
+    setForm({ ...form, daily_commodity_items: JSON.stringify(next) });
+  };
+
+  const handleRunDailyCommodityNow = async (forcePublish = false) => {
+    setIsRunningDailyCommodity(true);
+    setDailyCommodityMsg(null);
+    try {
+      const res = await fetch('/api/daily-commodity/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          commodities: parseDailyCommodityItems(),
+          force: true,
+          forcePublish,
+          ignoreWindow: true,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const processed = data.result?.processed ?? 0;
+        setDailyCommodityMsg({
+          type: 'success',
+          text:
+            lang === 'vi'
+              ? `Đã tạo thành công Post + Reel cho ${processed} danh mục (${parseDailyCommodityItems().join(', ').toUpperCase()})!`
+              : `Successfully created Post + Reel for ${processed} commodities!`,
+        });
+      } else {
+        setDailyCommodityMsg({
+          type: 'error',
+          text: data.error || data.result?.reason || (lang === 'vi' ? 'Chạy bản tin sáng thất bại.' : 'Daily briefing failed.'),
+        });
+      }
+    } catch (err: any) {
+      setDailyCommodityMsg({
+        type: 'error',
+        text: (lang === 'vi' ? 'Lỗi kết nối: ' : 'Request error: ') + err.message,
+      });
+    } finally {
+      setIsRunningDailyCommodity(false);
     }
   };
 
@@ -2020,6 +2096,160 @@ export default function SettingsTab({
                   </label>
                 </div>
               </div>
+            </div>
+
+            {/* Daily Morning Oil & Gold Briefing (Post + 9:16 Widget Reel) */}
+            <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                    <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {lang === 'vi'
+                        ? 'Bản tin sáng Oil & Gold (Post + Reel Widget 9:16)'
+                        : 'Daily Morning Oil & Gold Briefing (Post + 9:16 Widget Reel)'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'vi'
+                      ? 'Vào lần cron trong khung 8h–9h sáng (giờ VN), tự động tạo bài viết tiếng Việt + quay Reel widget 9:16 cho Giá Vàng & Giá Xăng Dầu (mỗi ngày 1 lần, tuân theo Auto-Pilot).'
+                      : 'During the 8–9 AM (Vietnam time) cron run, automatically generate Vietnamese Post + 9:16 Widget Reel for Gold & Oil (once daily, follows Auto-Pilot).'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      daily_commodity_enabled: form.daily_commodity_enabled === 'true' ? 'false' : 'true',
+                    })
+                  }
+                  className={`w-12 h-6 sm:w-14 sm:h-7 flex items-center rounded-full p-1 transition-colors duration-200 shrink-0 ${
+                    form.daily_commodity_enabled === 'true'
+                      ? 'bg-amber-500 justify-end'
+                      : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                  }`}
+                >
+                  <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white shadow-md"></div>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {lang === 'vi' ? 'Bắt đầu khung giờ (VN)' : 'Window Start (VN)'}
+                  </label>
+                  <select
+                    value={form.daily_commodity_window_start}
+                    onChange={(e) => {
+                      const nextStart = parseInt(e.target.value, 10);
+                      const curEnd = parseInt(form.daily_commodity_window_end, 10) || 9;
+                      setForm({
+                        ...form,
+                        daily_commodity_window_start: String(nextStart),
+                        daily_commodity_window_end: String(curEnd <= nextStart ? Math.min(nextStart + 1, 24) : curEnd),
+                      });
+                    }}
+                    className="app-input w-full h-9 px-2.5 text-xs font-semibold rounded-lg"
+                  >
+                    {Array.from({ length: 24 }, (_, h) => (
+                      <option key={h} value={String(h)}>
+                        {String(h).padStart(2, '0')}:00
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {lang === 'vi' ? 'Kết thúc khung giờ (VN)' : 'Window End (VN)'}
+                  </label>
+                  <select
+                    value={form.daily_commodity_window_end}
+                    onChange={(e) => setForm({ ...form, daily_commodity_window_end: e.target.value })}
+                    className="app-input w-full h-9 px-2.5 text-xs font-semibold rounded-lg"
+                  >
+                    {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
+                      <option key={h} value={String(h)}>
+                        {String(h).padStart(2, '0')}:00
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {lang === 'vi' ? 'Thời lượng Reel Widget' : 'Widget Reel Duration'}
+                  </label>
+                  <select
+                    value={form.daily_commodity_widget_duration}
+                    onChange={(e) => setForm({ ...form, daily_commodity_widget_duration: e.target.value })}
+                    className="app-input w-full h-9 px-2.5 text-xs font-semibold rounded-lg"
+                  >
+                    <option value="15">15s</option>
+                    <option value="21">21s ({lang === 'vi' ? 'Khuyên dùng' : 'Recommended'})</option>
+                    <option value="30">30s</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['gold', 'oil', 'gas'] as const).map((item) => {
+                    const selected = parseDailyCommodityItems().includes(item);
+                    const lastRun = settings[`daily_commodity_last_run_${item}`];
+                    const label =
+                      item === 'gold'
+                        ? '🪙 Gold (Giá Vàng)'
+                        : item === 'oil'
+                          ? '⛽ Oil (Xăng Dầu)'
+                          : '🔥 Gas';
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => toggleDailyCommodityItem(item)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
+                          selected
+                            ? 'bg-amber-500/15 border-amber-500/50 text-amber-800 dark:text-amber-300'
+                            : 'bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-slate-500'
+                        }`}
+                      >
+                        <span>{label}</span>
+                        {lastRun && (
+                          <span className="text-[9px] opacity-75 font-mono">({lastRun})</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isRunningDailyCommodity}
+                  onClick={() => handleRunDailyCommodityNow(false)}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                >
+                  {isRunningDailyCommodity ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>{lang === 'vi' ? 'Chạy thử tạo Draft ngay' : 'Run Draft Now'}</span>
+                </button>
+              </div>
+
+              {dailyCommodityMsg && (
+                <div
+                  className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${
+                    dailyCommodityMsg.type === 'success'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                  }`}
+                >
+                  {dailyCommodityMsg.text}
+                </div>
+              )}
             </div>
 
             {/* Posts Per Automation Cycle */}

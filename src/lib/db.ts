@@ -333,6 +333,15 @@ export function initSchema(database: Database.Database) {
       ollama_post_model: '',
       ollama_video_mode: 'fallback', // 'disabled' | 'fallback' | 'primary'
       ollama_video_model: '',
+      daily_commodity_enabled: 'true',
+      daily_commodity_window_start: '8',
+      daily_commodity_window_end: '9',
+      daily_commodity_timezone: 'Asia/Ho_Chi_Minh',
+      daily_commodity_items: JSON.stringify(['gold', 'oil']),
+      daily_commodity_widget_duration: '21',
+      daily_commodity_last_run_gold: '',
+      daily_commodity_last_run_oil: '',
+      daily_commodity_last_run_gas: '',
     };
 
     const insertSettingStmt = database.prepare(`
