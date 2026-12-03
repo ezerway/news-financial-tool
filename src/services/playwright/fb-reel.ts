@@ -323,21 +323,20 @@ export async function uploadFacebookReel(
       throw new Error('Không thể chuyển từ bước Create sang bước Edit sau 10 lần click Next (video có thể vẫn đang xử lý hoặc giao diện Meta thay đổi).');
     }
 
-    // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element (trong top 1-8) để thêm nhạc
+    // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element để thêm nhạc
     notify('Đang chờ danh sách nhạc li[tabindex="-1"] hiển thị...');
     await musicListItems.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => { });
     const musicCount = await musicListItems.count();
 
-    notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc (trong top 1-8)...`);
+    notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
     let musicSelected = false;
     if (musicCount > 0) {
-      const maxMusicPick = Math.min(musicCount, 8);
-      const randomIndex = Math.floor(Math.random() * maxMusicPick);
+      const randomIndex = Math.floor(Math.random() * musicCount);
       const chosenMusic = musicListItems.nth(randomIndex);
       await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
       await chosenMusic.click({ force: true });
       musicSelected = true;
-      notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${maxMusicPick} (tổng ${musicCount}, li[tabindex="-1"]).`, 'SUCCESS');
+      notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (tổng ${musicCount}, li[tabindex="-1"]).`, 'SUCCESS');
       await page.waitForTimeout(2000);
     } else {
       notify('Không tìm thấy danh sách nhạc gợi ý trên bước Edit, giữ nguyên âm thanh gốc của video.', 'WARN');
