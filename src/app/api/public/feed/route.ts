@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import db from '@/lib/db';
 
 const CORS_HEADERS = {
@@ -67,6 +67,8 @@ export async function OPTIONS() {
  * verified source articles, and published social channel URLs.
  */
 export async function GET(req: NextRequest) {
+  await connection();
+
   try {
     const requiredKey = process.env.PUBLIC_FEED_API_KEY;
     if (requiredKey) {

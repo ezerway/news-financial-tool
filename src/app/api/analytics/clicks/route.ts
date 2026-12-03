@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import db from '@/lib/db';
 
 /**
@@ -6,6 +6,8 @@ import db from '@/lib/db';
  * Reports outbound /go/ bridge clicks grouped by platform, post ID, and destination domain.
  */
 export async function GET(req: NextRequest) {
+  await connection();
+
   try {
     const daysParam = parseInt(req.nextUrl.searchParams.get('days') || '30', 10);
     const days = Math.min(Math.max(Number.isFinite(daysParam) ? daysParam : 30, 1), 365);
