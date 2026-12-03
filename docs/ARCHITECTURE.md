@@ -237,6 +237,7 @@ Khi cài đặt `auto_video_publish_after_post` được kích hoạt:
   - Zalo Video: `zalo_status`, `zalo_comment_status`, `zalo_post_url`, `zalo_debug_video_path`, `zalo_screenshot_path`
 - `playwright_jobs`: Hàng đợi chạy tuần tự **FIFO** lưu trữ trên SQLite (xuyên tiến trình giữa `trendpulse-web` và `trendpulse-cron`) cho toàn bộ tác vụ đăng & bình luận của Reels và Posts, kèm `worker_pid`, `heartbeat_at` (cập nhật mỗi 10s để tự thu hồi job treo/chết PID) và chống trùng job theo `(target_id, type, status)`.
 - `activity_logs`: Nhật ký hành động phân cấp theo cấp độ (`INFO`, `WARN`, `ERROR`, `SUCCESS`) và module (`CRAWL`, `AI`, `PUBLISH`, `COMMENT`, `POST_REEL`, `POST_TIKTOK`, `POST_YOUTUBE_SHORTS`, `POST_ZALO_VIDEO`, `PLAYWRIGHT_QUEUE`, `VIDEO_RENDER`, `CLEANUP`).
+- `click_analytics`: Lưu thống kê lượt click outbound từ trang chuyển hướng `/go/` của `financial-news.ezerway.com` (`target_url`, `target_host`, `ref_platform`, `post_id`, `locale`, `user_agent`, `created_at`) kèm index theo `(ref_platform, created_at)` và `post_id`.
 - `settings`: Cấu hình hệ thống động dạng Key-Value (API Keys, cờ bật/tắt, `active_geos`, `multi_geo_native_lang`, interval, bộ lọc từ khóa, tài khoản Admin).
 
 ### Các cơ chế đồng bộ & tối ưu mới nhất:
@@ -298,4 +299,15 @@ Khi cài đặt `auto_video_publish_after_post` được kích hoạt:
 
 4. **Đảo chiều Chuỗi Bình luận (`.reverse()`)**:
    - Khi chia nhỏ chuỗi bình luận theo dấu `|`, hệ thống tự động đảo chiều danh sách trước khi gửi lần lượt vào Facebook, TikTok, YouTube Shorts và Zalo Video để đảm bảo bình luận nguồn chính thống luôn hiển thị ở vị trí ưu tiên cao nhất theo thuật toán của từng nền tảng.
+
+---
+
+## 6. Tích hợp 2 Chiều với Website `financial-news.ezerway.com`
+
+1. **Chiều Tool → Website (Editorial Feed & Click Analytics)**:
+   - `GET /api/public/feed` cung cấp bài viết phân tích AI (`articles`) và video ngắn đã xuất bản (`videos`) để `financial-news` đồng bộ sang các trang SEO `/news/`, `/news/[slug]/`, `/videos/` và `/rss.xml`.
+   - `src/lib/link-redirect.ts` tự động gắn tham số `&ref=[platform]&pid=[post_id]` vào mọi link chuyển hướng `/go/?to=...`; trang `/go/` trên website bắn `navigator.sendBeacon` về `POST /api/public/track-click` lưu vào `click_analytics` (xem báo cáo qua `GET /api/analytics/clicks`).
+2. **Chiều Website → Tool (Ground-Truth Market Rates & 9:16 Price Widget Capture)**:
+   - `src/services/market-rates.ts` tự động lấy giá Vàng SJC/24K, Xăng dầu Petrolimex và Gas mới nhất từ `https://financial-news.ezerway.com/api/latest.json` (cache 30 phút) để bơm làm **Ground-Truth Fact Sheet** vào `src/services/ai-generator.ts` khi AI viết bài về vàng/xăng/gas.
+   - `scripts/capture-price-widget.ts` (`pnpm widget:capture -- --type=gold|oil|gas`) tự động mở các widget 1080×1920 trên `financial-news`, quay video MP4 H.264 và tạo bản nháp trong bảng `reels` sẵn sàng xuất bản 4 kênh video ngắn.
 

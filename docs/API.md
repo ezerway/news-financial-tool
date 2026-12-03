@@ -761,5 +761,84 @@ Xóa hàng loạt toàn bộ danh sách Reel trong database và tự động d�
   - 12s cố định (Intro + Headline + Outro) + 5.5s cho mỗi slide nội dung.
   - Video dao động từ **20s đến 60s**, đồng bộ timeline trong cả 4 templates (`outroStartTime = DURATION - 4.5s`).
 
+---
+
+## 12. Tích hợp Website `financial-news.ezerway.com` & Thống kê Click
+
+### 12.1. Public Editorial & Videos Feed (`GET /api/public/feed`)
+Endpoint công khai (chỉ đọc, mở CORS, bypass auth cookie trong `src/proxy.ts`, hỗ trợ bảo vệ bằng `PUBLIC_FEED_API_KEY` qua header `X-API-Key` hoặc `?key=`) cung cấp dữ liệu cho `financial-news`:
+- **Query Parameters**:
+  - `status`: Mặc định `published` (hoặc `all` cho dev).
+  - `limit`: Số lượng bài viết tối đa (mặc định `50`, tối đa `200`).
+  - `geo`: Lọc khu vực (`VN`, `US`, `SG`, `GB`, `JP`).
+  - `lang`: Lọc ngôn ngữ (`vi`, `en`).
+  - `since`: Lọc bài viết từ mốc ISO datetime trở về sau.
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "generated_at": "2026-12-03T03:00:00.000Z",
+    "count": 12,
+    "articles": [
+      {
+        "id": "post_xxx",
+        "slug": "gia-vang-mieng-sjc-hom-nay-xxx",
+        "title": "Giá vàng miếng SJC hôm nay",
+        "summary": "...",
+        "content": "...",
+        "geo": "VN",
+        "language": "vi",
+        "category": "finance",
+        "approx_traffic": "50K+",
+        "related_commodity": "gold",
+        "sources": [{ "title": "...", "url": "https://...", "source": "VnExpress" }],
+        "social_links": { "facebook": "https://...", "tiktok": "https://..." },
+        "published_at": "2026-12-03T02:30:00.000Z"
+      }
+    ],
+    "videos": [
+      {
+        "id": "reel_xxx",
+        "title": "...",
+        "caption": "...",
+        "geo": "VN",
+        "language": "vi",
+        "category": "finance",
+        "social_links": { "fb_reel": "...", "tiktok": "...", "youtube": "...", "zalo": "..." },
+        "published_at": "2026-12-03T02:45:00.000Z"
+      }
+    ],
+    "trends": []
+  }
+  ```
+
+### 12.2. Ghi nhận Lượt Click Outbound (`POST /api/public/track-click`)
+Endpoint công khai (mở CORS, tương thích `navigator.sendBeacon`) nhận sự kiện click từ trang trung gian `/go/?to=...&ref=...&pid=...` trên `financial-news.ezerway.com` và lưu vào bảng SQLite `click_analytics`.
+- **Request Body**:
+  ```json
+  {
+    "target_url": "https://vnexpress.net/...",
+    "ref": "fb",
+    "pid": "post_xxx",
+    "locale": "vi"
+  }
+  ```
+- **Response (200 OK)**: `{ "success": true }`
+
+### 12.3. Báo cáo Thống kê Click Quản trị (`GET /api/analytics/clicks`)
+Endpoint yêu cầu xác thực Admin, tổng hợp hiệu quả lưu lượng đổ về website từ từng kênh mạng xã hội.
+- **Query Parameters**: `days` (mặc định `30`, từ `1` đến `365`).
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "window_days": 30,
+    "totals": { "all_time": 1240, "last_24h": 85, "last_7d": 410, "in_window": 1240 },
+    "by_platform": [{ "platform": "facebook", "clicks": 780 }, { "platform": "tiktok", "clicks": 320 }],
+    "top_posts": [{ "post_id": "post_xxx", "label": "Giá vàng SJC...", "clicks": 145 }],
+    "top_domains": [{ "domain": "vnexpress.net", "clicks": 420 }]
+  }
+  ```
+
 
 

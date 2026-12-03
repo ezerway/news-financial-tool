@@ -248,3 +248,26 @@ Script bash trên máy local tự động kết nối SSH đến VPS, nạp đ�
 **Đặc tính an toàn:**
 - Tự động nạp NVM, `.profile`, `.bash_profile` trong phiên non-interactive SSH để tránh lỗi `pm2: command not found`.
 - Tự động fallback sang `npx pm2` hoặc `pnpm exec pm2` nếu PM2 chưa có trong PATH toàn cục.
+
+---
+
+### 2.9. Quay Video Bản Tin Giá 9:16 từ Widget `financial-news` (`pnpm widget:capture`)
+
+Tự động mở widget `1080×1920` của website `financial-news.ezerway.com` (`/gold/widget/`, `/oil/widget/`, `/gas/widget/`) bằng Playwright Chromium, quay video, nén H.264 MP4 bằng FFmpeg vào `storage/videos/` và tạo sẵn bản nháp trong bảng `reels` kèm caption & bình luận dẫn link bảng giá.
+
+```bash
+# Quay video Giá Vàng hôm nay (21 giây, Tiếng Việt)
+pnpm widget:capture -- --type=gold --lang=vi --duration=21
+
+# Quay video Giá Xăng Dầu Petrolimex
+pnpm widget:capture -- --type=oil --lang=vi --duration=21
+
+# Quay video Giá Gas 34 tỉnh thành (Bản Tiếng Anh)
+pnpm widget:capture -- --type=gas --lang=en --duration=24
+```
+
+| Tham số | Giá trị hợp lệ | Mặc định | Mô tả |
+| :--- | :--- | :---: | :--- |
+| `--type` | `gold`, `oil`, `gas` | `gold` | Loại bảng giá cần quay video |
+| `--lang` | `vi`, `en` | `vi` | Ngôn ngữ giao diện widget & caption |
+| `--duration` | `9` – `60` (giây) | `21` | Thời lượng quay video |

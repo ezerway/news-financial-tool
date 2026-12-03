@@ -72,10 +72,10 @@
      - 🧹 **Dọn video cũ (> 2 ngày)** và **Xóa hết Screenshot & Video** tức thì.
      - Toàn bộ thao tác xóa đều có bước xác nhận an toàn (Confirm) tránh bấm nhầm.
 
-7. **Hệ thống Chuyển đổi Link Redirect Proxy (`/go/?to=[target_url]`)**:
-   - **Tự động chuẩn hóa liên kết nguồn**: Mọi URL bài báo trong phần bình luận (cả bài viết và Reels) đều được tự động chuyển đổi sang dạng `https://financial-news.ezerway.com/go/?to=[target_url]`.
-   - **Cơ chế loại trừ thông minh (Domain Exemption)**: Tự động giữ nguyên các liên kết thuộc cùng domain `financial-news.ezerway.com` hoặc `ezerway.com` để tránh bọc link lặp lại.
-   - **Endpoint `/go` an toàn**: Cung cấp route Next.js tiếp nhận và redirect 302 trực tiếp đến bài báo đích.
+7. **Hệ thống Chuyển đổi Link Redirect Proxy & Tích hợp 2 Chiều với `financial-news.ezerway.com`**:
+   - **Tự động chuẩn hóa & gắn tracking liên kết nguồn**: Mọi URL bài báo trong phần bình luận được tự động chuyển sang dạng `https://financial-news.ezerway.com/go/?to=[target_url]&ref=[platform]&pid=[post_id]` (giữ nguyên các link thuộc `financial-news.ezerway.com` hoặc `ezerway.com`).
+   - **Public Feed & Click Analytics**: Cung cấp `GET /api/public/feed` (đồng bộ bài viết AI & video 9:16 sang trang `/news/` và `/videos/` của website), `POST /api/public/track-click` (nhận beacon thống kê click lưu vào SQLite `click_analytics`) và `GET /api/analytics/clicks` (báo cáo CTR theo nền tảng & bài viết).
+   - **Ground-Truth Market Rates & Widget Capture**: `market-rates.ts` tự động lấy giá Vàng/Xăng/Gas thật từ `financial-news.ezerway.com/api/latest.json` nạp vào AI prompt; CLI `pnpm widget:capture -- --type=gold|oil|gas` tự động quay các widget 1080×1920 thành video Reels MP4 sẵn sàng đăng đa kênh.
 
 7. **Studio Đăng Đa Nền Tảng (Facebook Reels, TikTok, YouTube Shorts, Zalo Video)**:
    - Quản lý kho video ngắn, tải lên trực tiếp từ Dashboard hoặc qua CLI `pnpm post-reel`.
