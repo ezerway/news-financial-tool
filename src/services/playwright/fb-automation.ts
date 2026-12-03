@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import path from 'path';
 import fs from 'fs';
-import db, { logActivity, getSetting, resolveHeadless, isDeveloperMode } from '@/lib/db';
+import db, { logActivity, getSetting, resolveHeadless } from '@/lib/db';
 import { replaceDateWildcards } from '@/lib/date';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { triggerFinancialNewsRebuild } from '@/services/website-sync';
@@ -15,18 +15,12 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
   fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 }
 
-const VIDEOS_DIR = path.join(process.cwd(), 'storage', 'videos');
-if (!fs.existsSync(VIDEOS_DIR)) {
-  fs.mkdirSync(VIDEOS_DIR, { recursive: true });
-}
-
 export interface PublishResult {
   success: boolean;
   postId: string;
   fbPostUrl?: string;
   commentSuccess?: boolean;
   screenshotPath?: string;
-  videoPath?: string;
   error?: string;
 }
 
@@ -229,7 +223,6 @@ export function resolveTargetUrl(): { targetType: string; targetUrl: string; pag
 export interface PublishOptions {
   headless?: boolean;
   force?: boolean;
-  recordVideo?: boolean;
 }
 
 const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -321,10 +314,6 @@ export async function executePublishAndComment(
 ): Promise<PublishResult> {
   const force = options?.force ?? false;
   const headless = resolveHeadless(options?.headless ?? true);
-  const shouldRecordVideo =
-    options?.recordVideo !== undefined
-      ? Boolean(options.recordVideo)
-      : Boolean(post.record_video);
 
   const { targetType, targetUrl, pageName } = resolveTargetUrl();
 
@@ -356,10 +345,8 @@ export async function executePublishAndComment(
 
   let context: any;
   let page: any;
-  let video: any;
   const screenshotFileName = `post_${post.id}_${Date.now()}.png`;
   const screenshotFullPath = path.join(SCREENSHOTS_DIR, screenshotFileName);
-  const videoFileName = `publish_${post.id}_${Date.now()}.webm`;
 
   try {
     const launchOptions: any = {
@@ -371,13 +358,6 @@ export async function executePublishAndComment(
       permissions: ['clipboard-read', 'clipboard-write'],
     };
 
-    if (shouldRecordVideo) {
-      launchOptions.recordVideo = {
-        dir: VIDEOS_DIR,
-        size: { width: 1280, height: 900 },
-      };
-    }
-
     cleanStaleChromeLocks(getUserDataDir());
     context = await chromium.launchPersistentContext(getUserDataDir(), launchOptions);
 
@@ -385,7 +365,6 @@ export async function executePublishAndComment(
     await injectSessionCookies(context);
 
     page = context.pages().length > 0 ? context.pages()[0] : await context.newPage();
-    video = shouldRecordVideo ? page.video() : null;
     page.on('crash', () => {
       logActivity('ERROR', 'PUBLISH', 'Playwright page crashed (Bộ nhớ RAM trên VPS bị cạn kiệt hoặc tiến trình bị ngắt).');
     });
@@ -666,53 +645,32 @@ export async function executePublishAndComment(
     // Step 6: Save audit screenshot
     await page.screenshot({ path: screenshotFullPath, fullPage: false }).catch(() => { });
 
-    // Close page to complete video recording
+    // Close page and browser context
     if (page && !page.isClosed()) {
       await page.close().catch(() => { });
-    }
-
-    const isDevMode = isDeveloperMode();
-    let savedVideoFileName: string | undefined = undefined;
-
-    // Lưu video khi bài viết bật toggle record_video hoặc developer mode
-    if (video) {
-      try {
-        if (shouldRecordVideo) {
-          const finalVideoPath = path.join(VIDEOS_DIR, videoFileName);
-          await video.saveAs(finalVideoPath);
-          savedVideoFileName = videoFileName;
-          logActivity('INFO', 'PUBLISH', `[Video] Đã lưu video quá trình đăng thành công: ${videoFileName}`);
-        } else {
-          await video.delete().catch(() => { });
-        }
-      } catch (vErr: any) {
-        logActivity('WARN', 'PUBLISH', `Lỗi xử lý video đăng bài: ${vErr.message}`);
-      }
     }
 
     if (context) {
       await context.close().catch(() => { });
     }
 
-    // Nếu bài viết trước đó từng lỗi và có video_path cũ (và khác video mới tạo), xóa file video cũ đi
-    if (post.video_path && post.video_path !== savedVideoFileName) {
-      try {
-        const oldVidPath = path.join(VIDEOS_DIR, path.basename(post.video_path));
-        if (fs.existsSync(oldVidPath)) fs.unlinkSync(oldVidPath);
-      } catch { }
-    }
-
-    // Update database with exact post URL, fb_post_id and video_path
+    // Update database with exact post URL and fb_post_id
     db.prepare(`
       UPDATE posts 
-      SET status = 'published', published_at = CURRENT_TIMESTAMP, screenshot_path = ?, video_path = ?, fb_post_url = ?, fb_post_id = ?, error_message = NULL
+      SET status = 'published', published_at = CURRENT_TIMESTAMP, screenshot_path = ?, fb_post_url = ?, fb_post_id = ?, error_message = NULL
       WHERE id = ?
-    `).run(screenshotFileName, savedVideoFileName || null, exactPostUrl, realFbPostId || null, post.id);
+    `).run(screenshotFileName, exactPostUrl, realFbPostId || null, post.id);
 
     markTrendAsPublished({ trend_id: post.trend_id, trend_title: post.trend_title });
 
     // Tự động kích hoạt rebuild website financial-news (non-blocking)
-    triggerFinancialNewsRebuild(`post_${post.id}`).catch(() => {});
+    triggerFinancialNewsRebuild(`post_${post.id}`).catch((rebuildErr: any) => {
+      logActivity(
+        'ERROR',
+        'WEBSITE_SYNC',
+        `[Website Sync] Lỗi không mong muốn khi kích hoạt rebuild cho bài viết [${post.id}]: ${rebuildErr?.message || rebuildErr}`
+      );
+    });
 
     logActivity('SUCCESS', 'PUBLISH', `Post ${post.id} successfully published to Facebook (${exactPostUrl})!`);
 
@@ -731,13 +689,11 @@ export async function executePublishAndComment(
       fbPostUrl: exactPostUrl,
       commentSuccess,
       screenshotPath: screenshotFileName,
-      videoPath: savedVideoFileName,
     };
   } catch (err: any) {
     const errorMsg = err.message || 'Lỗi không xác định khi đăng bài';
     logActivity('ERROR', 'PUBLISH', `Failed to publish post ${post.id}: ${errorMsg}`);
 
-    let savedVideoFileName: string | undefined = undefined;
     if (context) {
       try {
         const p = page || context.pages()[0];
@@ -747,25 +703,14 @@ export async function executePublishAndComment(
         }
       } catch (_) { }
 
-      if (video) {
-        try {
-          const finalVideoPath = path.join(VIDEOS_DIR, videoFileName);
-          await video.saveAs(finalVideoPath);
-          savedVideoFileName = videoFileName;
-          logActivity('INFO', 'PUBLISH', `[Video] Đã lưu video ghi lại quá trình đăng (lỗi): ${videoFileName}`);
-        } catch (vErr: any) {
-          logActivity('WARN', 'PUBLISH', `Lỗi lưu video lỗi: ${vErr.message}`);
-        }
-      }
-
       await context.close().catch(() => { });
     }
 
     db.prepare(`
       UPDATE posts 
-      SET status = 'failed', error_message = ?, screenshot_path = ?, video_path = ?
+      SET status = 'failed', error_message = ?, screenshot_path = ?
       WHERE id = ?
-    `).run(errorMsg, screenshotFileName, savedVideoFileName || null, post.id);
+    `).run(errorMsg, screenshotFileName, post.id);
 
     // Gửi push notification khi post thất bại
     await sendServerPushNotification({
@@ -780,7 +725,6 @@ export async function executePublishAndComment(
       postId: post.id,
       error: errorMsg,
       screenshotPath: screenshotFileName,
-      videoPath: savedVideoFileName,
     };
   }
 }
@@ -791,7 +735,7 @@ export async function executePublishAndComment(
 export async function executeCommentOnly(
   post: PostItem,
   options?: { postUrl?: string; headless?: boolean }
-): Promise<{ success: boolean; error?: string; screenshotPath?: string; videoPath?: string }> {
+): Promise<{ success: boolean; error?: string; screenshotPath?: string }> {
   if (!isSessionAvailable()) {
     throw new Error('Chưa thiết lập session Facebook. Vui lòng kết nối tài khoản Facebook trước.');
   }
@@ -802,17 +746,14 @@ export async function executeCommentOnly(
   }
 
   const headless = resolveHeadless(options?.headless ?? true);
-  const shouldRecordVideo = Boolean(post.record_video);
   const { pageName } = resolveTargetUrl();
   const targetUrl = directPostUrl;
 
   const screenshotFileName = `comment_${post.id}_${Date.now()}.png`;
   const screenshotFullPath = path.join(SCREENSHOTS_DIR, screenshotFileName);
-  const videoFileName = `comment_${post.id}_${Date.now()}.webm`;
 
   let context: any;
   let page: any;
-  let video: any;
   try {
     const launchOptions: any = {
       headless: headless,
@@ -823,13 +764,6 @@ export async function executeCommentOnly(
       permissions: ['clipboard-read', 'clipboard-write'],
     };
 
-    if (shouldRecordVideo) {
-      launchOptions.recordVideo = {
-        dir: VIDEOS_DIR,
-        size: { width: 1280, height: 900 },
-      };
-    }
-
     cleanStaleChromeLocks(getUserDataDir());
     context = await chromium.launchPersistentContext(getUserDataDir(), launchOptions);
 
@@ -837,7 +771,6 @@ export async function executeCommentOnly(
     await injectSessionCookies(context);
 
     page = context.pages().length > 0 ? context.pages()[0] : await context.newPage();
-    video = shouldRecordVideo ? page.video() : null;
     page.on('crash', () => {
       logActivity('ERROR', 'COMMENT', 'Playwright page crashed (Bộ nhớ RAM trên VPS bị cạn kiệt hoặc tiến trình bị ngắt).');
     });
@@ -930,25 +863,8 @@ export async function executeCommentOnly(
 
     await page.screenshot({ path: screenshotFullPath, fullPage: false }).catch(() => { });
 
-    let savedVideoFileName: string | undefined = undefined;
     if (page && !page.isClosed()) {
       await page.close().catch(() => { });
-    }
-
-    const isDevMode = isDeveloperMode();
-    if (video) {
-      try {
-        if (shouldRecordVideo) {
-          const finalVideoPath = path.join(VIDEOS_DIR, videoFileName);
-          await video.saveAs(finalVideoPath);
-          savedVideoFileName = videoFileName;
-          logActivity('INFO', 'COMMENT', `[Video] Đã lưu video quá trình bình luận thành công: ${videoFileName}`);
-        } else {
-          await video.delete().catch(() => { });
-        }
-      } catch (vErr: any) {
-        logActivity('WARN', 'COMMENT', `Lỗi xử lý video bình luận: ${vErr.message}`);
-      }
     }
 
     if (context) {
@@ -956,17 +872,15 @@ export async function executeCommentOnly(
     }
 
     // Mark post comment status in db and update fb_post_url with exact link
-    db.prepare(`UPDATE posts SET comment_id = 'commented', screenshot_path = ?, video_path = COALESCE(?, video_path), fb_post_url = ?, error_message = NULL WHERE id = ?`).run(
+    db.prepare(`UPDATE posts SET comment_id = 'commented', screenshot_path = ?, fb_post_url = ?, error_message = NULL WHERE id = ?`).run(
       screenshotFileName,
-      savedVideoFileName || null,
       resolvedPostUrl,
       post.id
     );
     logActivity('SUCCESS', 'COMMENT', `[Comment Only] Đã gửi bình luận nguồn thành công cho bài viết ${post.id}`);
 
-    return { success: true, screenshotPath: screenshotFileName, videoPath: savedVideoFileName };
+    return { success: true, screenshotPath: screenshotFileName };
   } catch (err: any) {
-    let savedVideoFileName: string | undefined = undefined;
     if (context) {
       try {
         const p = page || context.pages()[0];
@@ -976,23 +890,11 @@ export async function executeCommentOnly(
         }
       } catch (_) { }
 
-      if (video) {
-        try {
-          const finalVideoPath = path.join(VIDEOS_DIR, videoFileName);
-          await video.saveAs(finalVideoPath);
-          savedVideoFileName = videoFileName;
-        } catch (_) { }
-      }
-
       await context.close().catch(() => { });
     }
 
-    if (savedVideoFileName) {
-      db.prepare(`UPDATE posts SET video_path = ? WHERE id = ?`).run(savedVideoFileName, post.id);
-    }
-
     logActivity('ERROR', 'COMMENT', `[Comment Only] Thất bại: ${err.message}`);
-    return { success: false, error: err.message, screenshotPath: screenshotFileName, videoPath: savedVideoFileName };
+    return { success: false, error: err.message, screenshotPath: screenshotFileName };
   }
 }
 

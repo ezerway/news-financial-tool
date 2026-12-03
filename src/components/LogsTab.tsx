@@ -66,6 +66,7 @@ const ACTION_GROUPS = [
       { value: 'AUTO', labelVi: 'Auto-Pilot Tự động', labelEn: 'Auto-Pilot Engine' },
       { value: 'AUTH', labelVi: 'Xác thực & Cookies', labelEn: 'Auth & Cookies' },
       { value: 'NOTIFICATION', labelVi: 'Thông báo Telegram', labelEn: 'Telegram Alert' },
+      { value: 'WEBSITE_SYNC', labelVi: 'Đồng bộ Website SEO', labelEn: 'Website Rebuild Sync' },
       { value: 'BACKUP', labelVi: 'Sao lưu dữ liệu', labelEn: 'Data Backup' },
       { value: 'RETRY', labelVi: 'Thử lại tác vụ', labelEn: 'Task Retry' },
     ],

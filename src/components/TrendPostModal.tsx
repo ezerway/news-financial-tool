@@ -18,7 +18,6 @@ import {
   Zap,
   Clock,
   Image as ImageIcon,
-  Video,
   Trash2,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
@@ -247,33 +246,6 @@ export default function TrendPostModal({
                       src={`/api/screenshots/${post.screenshot_path}`}
                       alt="Publish Screenshot"
                       className="max-h-52 w-auto object-contain rounded-lg"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Recorded Process Video if exists (Dev Mode or Error) */}
-              {post.video_path && (
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-                      <Video className="w-3.5 h-3.5" />
-                      <span>{lang === 'vi' ? 'Video quay lại quá trình đăng:' : 'Posting process video:'}</span>
-                    </span>
-                    <a
-                      href={`/api/videos/${encodeURIComponent(post.video_path)}`}
-                      download={post.video_path}
-                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                    >
-                      {lang === 'vi' ? 'Tải video' : 'Download'}
-                    </a>
-                  </div>
-                  <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black p-1 flex justify-center">
-                    <video
-                      controls
-                      src={`/api/videos/${encodeURIComponent(post.video_path)}`}
-                      className="max-h-60 w-full rounded-lg"
-                      preload="metadata"
                     />
                   </div>
                 </div>

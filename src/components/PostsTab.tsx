@@ -16,8 +16,6 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-  Video,
-  Download,
   RotateCcw,
   Link2,
   Sparkles,
@@ -44,7 +42,6 @@ interface PostsTabProps {
   ) => Promise<void>;
   onDelete: (postId: string) => Promise<void>;
   onDeleteAllFailed?: () => Promise<void>;
-  onToggleRecordVideo?: (postId: string, enabled: boolean) => Promise<void>;
   onRegenerate?: (postId: string) => Promise<void>;
   publishingId: string | null;
   commentingId?: string | null;
@@ -67,7 +64,6 @@ export default function PostsTab({
   onUpdate,
   onDelete,
   onDeleteAllFailed,
-  onToggleRecordVideo,
   onRegenerate,
   publishingId,
   commentingId,
@@ -76,13 +72,10 @@ export default function PostsTab({
 }: PostsTabProps) {
   const { t, lang } = useI18n();
 
-  const isRecordingVideo = (post: PostItem): boolean => {
-    return Boolean(post.record_video);
-  };
   const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'failed'>('all');
   const [selectedGeo, setSelectedGeo] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'no_video' | 'has_fb'>('all');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'has_fb'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPostContent, setEditPostContent] = useState('');
@@ -178,7 +171,6 @@ export default function PostsTab({
   };
 
   const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
-  const [previewVideo, setPreviewVideo] = useState<string | null>(null);
   const [commentModalPost, setCommentModalPost] = useState<PostItem | null>(null);
   const [customPostUrl, setCustomPostUrl] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -225,13 +217,7 @@ export default function PostsTab({
         if (!matchContent && !matchComment && !matchFb && !matchId) return false;
       }
 
-      if (mediaFilter === 'video') {
-        const hasVideo = !!p.video_path || isRecordingVideo(p);
-        if (!hasVideo) return false;
-      } else if (mediaFilter === 'no_video') {
-        const hasVideo = !!p.video_path || isRecordingVideo(p);
-        if (hasVideo) return false;
-      } else if (mediaFilter === 'has_fb') {
+      if (mediaFilter === 'has_fb') {
         if (!p.fb_post_url) return false;
       }
 
@@ -436,9 +422,7 @@ export default function PostsTab({
               }}
               className="py-1.5 px-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg-input)] text-[var(--app-text)] text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
             >
-              <option value="all">{lang === 'vi' ? 'Tất cả media' : 'All media'}</option>
-              <option value="video">{lang === 'vi' ? '🎬 Có video' : '🎬 With video'}</option>
-              <option value="no_video">{lang === 'vi' ? '📝 Không video' : '📝 No video'}</option>
+              <option value="all">{lang === 'vi' ? 'Tất cả bài viết' : 'All posts'}</option>
               <option value="has_fb">{lang === 'vi' ? '🔗 Đã có link FB' : '🔗 Has FB link'}</option>
             </select>
           </div>
@@ -802,47 +786,7 @@ export default function PostsTab({
                           <span>{t('screenshot')}</span>
                         </button>
                       )}
-
-                      {post.video_path && (
-                        <button
-                          type="button"
-                          onClick={() => setPreviewVideo(post.video_path || null)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 shrink-0 cursor-pointer"
-                          title={lang === 'vi' ? 'Xem video quay lại toàn bộ quá trình thực tế' : 'Watch recorded execution video'}
-                        >
-                          <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                          <span>{lang === 'vi' ? 'Video quá trình' : 'Execution Video'}</span>
-                        </button>
-                      )}
                     </div>
-
-                    {onToggleRecordVideo && (
-                      <button
-                        type="button"
-                        onClick={() => onToggleRecordVideo(post.id, !isRecordingVideo(post))}
-                        disabled={isPublishing}
-                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-all cursor-pointer select-none shrink-0 ${
-                          isRecordingVideo(post)
-                            ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15'
-                            : 'bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-400'
-                        } disabled:opacity-50 disabled:cursor-not-allowed`}
-                        title={
-                          isRecordingVideo(post)
-                            ? (lang === 'vi' ? 'Đang BẬT ghi lại video khi đăng bài. Bấm để tắt.' : 'Recording ON. Click to disable.')
-                            : (lang === 'vi' ? 'Đang TẮT ghi lại video khi đăng bài. Bấm để bật.' : 'Recording OFF. Click to enable.')
-                        }
-                      >
-                        <Video className={`w-3.5 h-3.5 shrink-0 ${isRecordingVideo(post) ? 'text-rose-500' : 'text-slate-400'}`} />
-                        <span className="hidden xs:inline">{lang === 'vi' ? 'Quay video' : 'Record'}</span>
-                        <div
-                          className={`w-5 h-3 flex items-center rounded-full p-0.5 transition-colors ${
-                            isRecordingVideo(post) ? 'bg-rose-500 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
-                          }`}
-                        >
-                          <div className="w-2 h-2 rounded-full bg-white shadow-xs"></div>
-                        </div>
-                      </button>
-                    )}
                   </div>
 
                   {/* Right: Actions */}
@@ -1096,45 +1040,6 @@ export default function PostsTab({
                 alt="Audit Screenshot"
                 className="max-w-full h-auto rounded-lg border border-slate-800"
               />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Video Preview Modal */}
-      {previewVideo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs pt-safe pb-safe">
-          <div className="relative max-w-4xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden p-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Video className="w-4 h-4 text-rose-400" /> {lang === 'vi' ? 'Video quay lại toàn bộ quá trình thực tế Playwright' : 'Playwright Execution Recording Video'}
-              </h3>
-              <div className="flex items-center gap-2">
-                <a
-                  href={`/api/videos/${previewVideo}`}
-                  download={previewVideo}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>{t('download_video')}</span>
-                </a>
-                <button
-                  onClick={() => setPreviewVideo(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-            <div className="mt-3 max-h-[75vh] overflow-hidden rounded-xl bg-slate-950 p-2 flex items-center justify-center">
-              <video
-                controls
-                autoPlay
-                src={`/api/videos/${previewVideo}`}
-                className="max-w-full max-h-[70vh] rounded-lg border border-slate-800 shadow-md"
-              >
-                {t('video_play_unsupported')}
-              </video>
             </div>
           </div>
         </div>

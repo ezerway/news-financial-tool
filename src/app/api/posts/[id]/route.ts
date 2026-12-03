@@ -27,10 +27,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       updates.push('status = ?');
       values.push(body.status);
     }
-    if (body.record_video !== undefined) {
-      updates.push('record_video = ?');
-      values.push(body.record_video ? 1 : 0);
-    }
     if (body.image_paths !== undefined) {
       const normalized = Array.isArray(body.image_paths)
         ? body.image_paths.filter((x: unknown) => typeof x === 'string')
