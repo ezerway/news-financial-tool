@@ -20,7 +20,8 @@
     "connection:status": "tsx scripts/connection-status.ts",
     "status": "tsx scripts/connection-status.ts",
     "auto-cycle": "tsx scripts/auto-cycle.ts",
-    "cron-daemon": "tsx scripts/cron-daemon.ts"
+    "cron-daemon": "tsx scripts/cron-daemon.ts",
+    "widget:capture": "tsx scripts/capture-price-widget.ts"
   },
   "dependencies": {
     "@google/genai": "^2.31.0",

@@ -5,6 +5,7 @@ import { findExactNewsSources } from './crawler';
 import { findDuplicatePost } from './dedup';
 import { extractArticlesContent } from './article-extractor';
 import { convertCommentLinks } from '@/lib/link-redirect';
+import { getMarketRateContextForTrend } from './market-rates';
 import { getOllamaConfig, generateFacebookPostWithOllama } from './ollama';
 import { parseAiJsonPostResponse, sanitizePostAndComment } from './post-formatter';
 import crypto from 'crypto';
@@ -190,15 +191,18 @@ export async function generateSocialPost(
   let postContent = '';
   let commentContent = '';
 
+  const targetLang = resolveTargetLanguage(trend.geo || 'VN');
+  const regionHashtags = getRegionHashtags(trend.geo, targetLang);
+  const marketRateContext = await getMarketRateContextForTrend(trend.title, targetLang);
+
   const ollamaConfig = getOllamaConfig();
-  const buildOllamaArticlesContext = () =>
-    exactArticles
+  const buildOllamaArticlesContext = () => {
+    const base = exactArticles
       .slice(0, 3)
       .map((a, i) => `Bài báo ${i + 1} [${a.source || 'Báo chí'}] "${a.title}":\n${(a.content || a.snippet || '').slice(0, 700)}`)
       .join('\n\n');
-
-  const targetLang = resolveTargetLanguage(trend.geo || 'VN');
-  const regionHashtags = getRegionHashtags(trend.geo, targetLang);
+    return marketRateContext ? `${marketRateContext.contextText}\n\n${base}` : base;
+  };
 
   // ƯU TIÊN 1: Nếu người dùng cấu hình "Ưu tiên chạy Ollama" cho bài viết (Primary Mode)
   if (ollamaConfig.enabled && ollamaConfig.postMode === 'primary') {
@@ -232,7 +236,7 @@ export async function generateSocialPost(
     try {
       const ai = new GoogleGenAI({ apiKey });
 
-      const articlesContext = exactArticles
+      const rawArticlesContext = exactArticles
         .map((a, i) => {
           const bodySnippet = a.content || a.snippet || '(Không có nội dung chi tiết)';
           return `══════════════════════════════════════════════════════════════════════
@@ -243,6 +247,10 @@ ${bodySnippet}
 ══════════════════════════════════════════════════════════════════════`;
         })
         .join('\n\n');
+
+      const articlesContext = marketRateContext
+        ? `${marketRateContext.contextText}\n\n${rawArticlesContext}`
+        : rawArticlesContext;
 
       // Facebook text post đã hỗ trợ target theo region của bài viết
       // Do đó, nội dung bài viết và bình luận nguồn được tạo theo đúng ngôn ngữ bản địa của region (targetLang: en, ja, vi...)
