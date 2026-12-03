@@ -250,11 +250,10 @@ export async function launchInteractiveLogin(initialUrl?: string): Promise<strin
   logActivity('INFO', 'AUTH', `Đang mở Facebook tại: ${target}. Bạn có thể đăng nhập hoặc chuyển đổi sang Fanpage cần đăng bài.`);
   await page.goto(target, { waitUntil: 'domcontentloaded' }).catch(() => {});
 
-  // Save session state on navigation or periodically
+  // Save ONLY Facebook/Meta cookies so Google/YouTube/TikTok/Zalo cookies in shared browser-profile
+  // are never leaked into fb-session.json (which previously poisoned accounts.google.com -> CookieMismatch)
   const saveState = async () => {
-    try {
-      await browser.storageState({ path: getSessionPath() });
-    } catch {}
+    await saveFacebookSessionState(browser);
   };
 
   page.on('load', () => {
@@ -333,14 +332,66 @@ export function saveRawFacebookCookies(cUserVal: string, xsVal: string, extraCoo
 }
 
 /**
- * Chuẩn hóa một cookie theo tiêu chuẩn nghiêm ngặt của Chromium DevTools Protocol (CDP) / Playwright
+ * Kiểm tra domain có thuộc hệ sinh thái Facebook/Meta hay không.
+ * Dùng để tránh lưu hoặc nạp nhầm cookie Google/YouTube/TikTok/Zalo vào/từ fb-session.json.
+ */
+export function isFacebookDomain(domain?: string): boolean {
+  if (!domain) return true;
+  const clean = domain.trim().toLowerCase().replace(/^https?:\/\//i, '').replace(/:\d+$/, '').replace(/\/.*$/, '').replace(/^\.+/, '');
+  if (!clean) return true;
+  return (
+    clean === 'facebook.com' ||
+    clean.endsWith('.facebook.com') ||
+    clean === 'messenger.com' ||
+    clean.endsWith('.messenger.com') ||
+    clean === 'fbcdn.net' ||
+    clean.endsWith('.fbcdn.net') ||
+    clean === 'instagram.com' ||
+    clean.endsWith('.instagram.com') ||
+    clean === 'meta.com' ||
+    clean.endsWith('.meta.com')
+  );
+}
+
+/**
+ * Lưu trạng thái phiên Facebook (chỉ lọc cookie và origin thuộc Facebook/Meta)
+ * để tránh ghi đè / làm hỏng cookie của Google/YouTube trên browser-profile dùng chung.
+ */
+export async function saveFacebookSessionState(context: {
+  storageState: () => Promise<{ cookies: any[]; origins: any[] }>;
+}): Promise<void> {
+  try {
+    const state = await context.storageState();
+    const fbCookies = (state.cookies || []).filter((c: any) => c && isFacebookDomain(c.domain));
+    const fbOrigins = (state.origins || []).filter((o: any) => o && isFacebookDomain(o.origin));
+    fs.writeFileSync(
+      getSessionPath(),
+      JSON.stringify({ cookies: fbCookies, origins: fbOrigins }, null, 2),
+      'utf-8'
+    );
+  } catch {}
+}
+
+/**
+ * Chuẩn hóa một cookie Facebook theo tiêu chuẩn nghiêm ngặt của Chromium DevTools Protocol (CDP) / Playwright
  * Tránh lỗi: Protocol error (Storage.setCookies): Invalid cookie fields
+ * Và loại bỏ hoàn toàn các cookie không phải Facebook (đặc biệt Google/YouTube để tránh lỗi CookieMismatch).
  */
 function sanitizeFacebookCookieForPlaywright(c: any): any | null {
   if (!c || typeof c !== 'object') return null;
   const name = String(c.name || '').trim();
   const value = String(c.value || '').trim();
   if (!name) return null;
+
+  // Sanitize domain: loại bỏ scheme (http/https), port, trailing slashes
+  let rawDomain = typeof c.domain === 'string' ? c.domain.trim() : '';
+  rawDomain = rawDomain.replace(/^https?:\/\//i, '').replace(/:\d+$/, '').replace(/\/.*$/, '');
+
+  // CHẶN TUYỆT ĐỐI cookie ngoài Facebook/Meta (ví dụ accounts.google.com, .google.com, .youtube.com)
+  // Nếu nạp nhầm sẽ làm sai scope domain (host-only -> .accounts.google.com) gây lỗi Google CookieMismatch!
+  if (rawDomain && !isFacebookDomain(rawDomain)) {
+    return null;
+  }
 
   const isHostCookie = name.startsWith('__Host-');
   const isSecure = Boolean(c.secure ?? true);
@@ -353,16 +404,15 @@ function sanitizeFacebookCookieForPlaywright(c: any): any | null {
     sameSite = isSecure ? 'None' : 'Lax';
   }
 
-  // Sanitize domain: loại bỏ scheme (http/https), port, trailing slashes
-  let rawDomain = typeof c.domain === 'string' ? c.domain.trim() : '';
-  rawDomain = rawDomain.replace(/^https?:\/\//i, '').replace(/:\d+$/, '').replace(/\/.*$/, '');
+  // Giữ nguyên host-only subdomain (ví dụ www.facebook.com, business.facebook.com),
+  // chỉ chuẩn hóa domain gốc facebook.com -> .facebook.com
   let domain = '.facebook.com';
   if (rawDomain) {
-    domain = rawDomain.startsWith('.') ? rawDomain : `.${rawDomain.replace(/^\.+/, '')}`;
+    domain = rawDomain.toLowerCase() === 'facebook.com' ? '.facebook.com' : rawDomain;
   }
 
   // Sanitize path
-  const path = typeof c.path === 'string' && c.path.trim().startsWith('/') ? c.path.trim() : '/';
+  const cookiePath = typeof c.path === 'string' && c.path.trim().startsWith('/') ? c.path.trim() : '/';
 
   // Sanitize expires: chuyển đổi milliseconds sang seconds nếu cần, loại bỏ nếu âm hoặc session
   let expires: number | undefined;
@@ -379,7 +429,6 @@ function sanitizeFacebookCookieForPlaywright(c: any): any | null {
   const cookieObj: any = {
     name,
     value,
-    path,
     httpOnly: Boolean(c.httpOnly),
     secure: isSecure,
     sameSite,
@@ -390,11 +439,13 @@ function sanitizeFacebookCookieForPlaywright(c: any): any | null {
   }
 
   if (isHostCookie) {
-    // RFC 6265bis: __Host- cookies MUST be secure, path '/', and MUST NOT have domain
+    // RFC 6265bis + Playwright CDP: __Host- cookies MUST be secure, path '/', and use `url` without `domain`
+    const host = rawDomain.replace(/^\.+/, '') || 'www.facebook.com';
+    cookieObj.url = `https://${host}/`;
     cookieObj.secure = true;
-    cookieObj.path = '/';
   } else {
     cookieObj.domain = domain;
+    cookieObj.path = cookiePath;
   }
 
   return cookieObj;
@@ -456,9 +507,11 @@ export function parseAndSaveFacebookCookies(rawInput: string): { success: boolea
     .map((c) => sanitizeFacebookCookieForPlaywright(c))
     .filter((c): c is NonNullable<typeof c> => c !== null);
 
+  const fbOrigins = originsList.filter((o) => o && isFacebookDomain(String((o as any).origin || '')));
+
   const state = {
     cookies: normalizedCookies,
-    origins: originsList,
+    origins: fbOrigins,
   };
 
   fs.writeFileSync(getSessionPath(), JSON.stringify(state, null, 2), 'utf-8');

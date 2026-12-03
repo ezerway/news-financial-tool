@@ -5,7 +5,7 @@ import db, { logActivity, getSetting, resolveHeadless, isDeveloperMode } from '@
 import { replaceDateWildcards } from '@/lib/date';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { PostItem } from '@/types';
-import { isSessionAvailable, getUserDataDir, injectSessionCookies, getSessionPath, getChromiumLaunchArgs, cleanStaleChromeLocks } from './session';
+import { isSessionAvailable, getUserDataDir, injectSessionCookies, saveFacebookSessionState, getSessionPath, getChromiumLaunchArgs, cleanStaleChromeLocks } from './session';
 import { checkDuplicatePublish, markTrendAsPublished } from '../dedup';
 import { sendServerPushNotification } from '../notifications';
 
@@ -198,7 +198,7 @@ async function handleAccountChooserOrLogin(
       // Check if we entered Facebook successfully
       logActivity('SUCCESS', 'AUTH', '[Bypass] Đã kích hoạt tài khoản qua màn hình Continue, đang cập nhật session...');
       try {
-        await context.storageState({ path: getSessionPath() });
+        await saveFacebookSessionState(context);
       } catch { }
 
       // If a target URL was specified (like a Fanpage) and we are currently on facebook.com home, navigate to targetUrl

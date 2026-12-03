@@ -7,6 +7,7 @@ import {
   isSessionAvailable,
   getChromiumLaunchArgs,
   injectSessionCookies,
+  saveFacebookSessionState,
   cleanStaleChromeLocks,
   savePlaywrightDebugVideo,
 } from './session';
@@ -542,10 +543,10 @@ export async function uploadFacebookReel(
       notify('Không thể tự động bình luận vì chưa xác định được link Reel công khai.', 'WARN');
     }
 
-    // Save session state to keep cookies fresh
+    // Save ONLY Facebook session state to keep cookies fresh without leaking Google/YouTube cookies
     try {
       if (context) {
-        await context.storageState({ path: getSessionPath() });
+        await saveFacebookSessionState(context);
       }
     } catch {
       // Ignore

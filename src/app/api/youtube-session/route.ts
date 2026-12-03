@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
     }
 
     const initialUrl = body.url || getYouTubeChannelUrl() || 'https://studio.youtube.com/';
-    launchInteractiveYouTubeLogin(initialUrl).catch((e: unknown) => {
+    const resetCookies = Boolean(body.resetCookies);
+    launchInteractiveYouTubeLogin(initialUrl, { resetCookies }).catch((e: unknown) => {
       const errStr = e instanceof Error ? e.message : String(e);
       console.error('Interactive YouTube login error:', errStr);
     });

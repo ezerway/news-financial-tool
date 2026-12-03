@@ -20,8 +20,16 @@ async function main() {
     output: process.stdout,
   });
 
+  const resetCookies = process.argv.includes('--reset') || process.argv.includes('-r');
+  if (resetCookies) {
+    console.log('🧹 Chế độ --reset: sẽ xóa sạch cookie Google/YouTube cũ trước khi mở trang đăng nhập (giữ nguyên Facebook/TikTok/Zalo).');
+  }
+
   try {
-    const loginPromise = launchInteractiveYouTubeLogin(configuredChannel || 'https://studio.youtube.com/');
+    const loginPromise = launchInteractiveYouTubeLogin(
+      configuredChannel || 'https://studio.youtube.com/',
+      { resetCookies }
+    );
     console.log('💡 Sau khi hoàn tất đăng nhập/chọn kênh, bạn có thể đóng cửa sổ trình duyệt.');
     await loginPromise;
     console.log('\n🎉 Hoàn tất xác minh và lưu trữ phiên YouTube!');
