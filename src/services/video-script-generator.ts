@@ -248,7 +248,7 @@ Trả về DUY NHẤT một JSON hợp lệ dạng:
     {
       "title": "Diễn biến & Số liệu",
       "fragments": [
-        "Diễn biến sự kiện quan trọng nhất vừa được ghi nhận kèm số liệu cốt lõi.",
+        "Diễn biến chính kèm số liệu nổi bật.",
         "Nguyên nhân xuất phát từ các động thái điều chỉnh của các bên liên quan.",
         "Tác động lan tỏa trực tiếp đến thị trường tài chính và tâm lý các nhà đầu tư.",
         "Giới chuyên gia khuyến nghị tiếp tục theo dõi sát các chỉ số trong các phiên tới."
@@ -445,7 +445,7 @@ NGUYÊN TẮC BẮT BUỘC:
     {
       "title": "Diễn biến & Số liệu",
       "fragments": [
-        "Diễn biến sự kiện quan trọng nhất vừa được ghi nhận kèm số liệu cốt lõi.",
+        "Diễn biến chính kèm số liệu nổi bật.",
         "Nguyên nhân xuất phát từ động thái điều chỉnh của các bên liên quan.",
         "Tác động lan tỏa đến thị trường và phản ứng thận trọng của nhà đầu tư."
       ]
