@@ -141,25 +141,59 @@ jobs:
           ssh vps "APP_DIR='$VPS_APP_DIR' FORCE_INSTALL='$FORCE_INSTALL' bash -s" << 'EOF'
             set -e
 
-            # Nạp môi trường Node, NVM, PNPM, PM2 cho non-interactive SSH
-            export NVM_DIR="$HOME/.nvm"
-            if [ -s "$NVM_DIR/nvm.sh" ]; then
-              . "$NVM_DIR/nvm.sh"
-            fi
-            if [ -s "$HOME/.profile" ]; then
-              . "$HOME/.profile" 2>/dev/null || true
-            fi
-            if [ -s "$HOME/.bash_profile" ]; then
-              . "$HOME/.bash_profile" 2>/dev/null || true
+            # 1. Nạp profile người dùng nếu có
+            for profile_file in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bashrc"; do
+              if [ -s "$profile_file" ]; then
+                . "$profile_file" 2>/dev/null || true
+              fi
+            done
+
+            # 2. Tự động dò tìm NVM_DIR ở các đường dẫn phổ biến ($HOME/.nvm, /opt/nvm, /usr/local/nvm)
+            if [ -z "$NVM_DIR" ] || [ ! -s "$NVM_DIR/nvm.sh" ]; then
+              for candidate_nvm in "$HOME/.nvm" "/opt/nvm" "/usr/local/nvm"; do
+                if [ -s "$candidate_nvm/nvm.sh" ]; then
+                  export NVM_DIR="$candidate_nvm"
+                  break
+                fi
+              done
             fi
 
-            export PATH="$HOME/.local/share/pnpm/bin:$HOME/.local/share/pnpm:$HOME/.pnpm-global/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-            if [ -d "$HOME/.nvm/versions/node" ]; then
-              LATEST_NODE=$(ls "$HOME/.nvm/versions/node" 2>/dev/null | tail -n 1)
-              if [ -n "$LATEST_NODE" ]; then
-                export PATH="$HOME/.nvm/versions/node/$LATEST_NODE/bin:$PATH"
-              fi
+            # Kích hoạt nvm (tự dùng alias default của nvm trên VPS, không hardcode version)
+            if [ -n "$NVM_DIR" ] && [ -s "$NVM_DIR/nvm.sh" ]; then
+              . "$NVM_DIR/nvm.sh" --no-use
+              nvm use default >/dev/null 2>&1 || nvm use node >/dev/null 2>&1 || true
             fi
+
+            # 3. Bổ sung các thư mục bin phổ biến & tìm tự động thư mục Node có chứa pm2/node nếu nvm chưa active
+            export PATH="$HOME/.local/share/pnpm/bin:$HOME/.local/share/pnpm:$HOME/.pnpm-global/bin:$HOME/.volta/bin:$HOME/.fnm:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+            if ! command -v pm2 >/dev/null 2>&1; then
+              for nvm_base in "$NVM_DIR" "$HOME/.nvm" "/opt/nvm" "/usr/local/nvm"; do
+                if [ -d "$nvm_base/versions/node" ]; then
+                  # Ưu tiên bản Node nào đã cài sẵn pm2, sắp xếp theo version mới nhất (sort -V)
+                  NODE_WITH_PM2=$(ls -1 "$nvm_base/versions/node" 2>/dev/null | sort -V | tac | while read -r ver; do
+                    if [ -x "$nvm_base/versions/node/$ver/bin/pm2" ]; then
+                      echo "$nvm_base/versions/node/$ver/bin"
+                      break
+                    fi
+                  done)
+                  if [ -n "$NODE_WITH_PM2" ]; then
+                    export PATH="$NODE_WITH_PM2:$PATH"
+                    break
+                  fi
+
+                  # Fallback: lấy bản Node mới nhất theo semver
+                  LATEST_NODE=$(ls -1 "$nvm_base/versions/node" 2>/dev/null | sort -V | tail -n 1)
+                  if [ -n "$LATEST_NODE" ] && [ -d "$nvm_base/versions/node/$LATEST_NODE/bin" ]; then
+                    export PATH="$nvm_base/versions/node/$LATEST_NODE/bin:$PATH"
+                    break
+                  fi
+                fi
+              done
+            fi
+
+            echo "🟢 Node: $(command -v node || echo 'not found') ($(node -v 2>/dev/null || echo 'N/A'))"
+            echo "🟢 PM2:  $(command -v pm2 || echo 'not found')"
 
             echo "📂 Chuyển tới thư mục dự án: $APP_DIR"
             cd "$APP_DIR"
@@ -181,16 +215,18 @@ jobs:
             # Xác định lệnh pnpm & pm2
             if command -v pnpm >/dev/null 2>&1; then
               PNPM_CMD="pnpm"
+            elif command -v corepack >/dev/null 2>&1; then
+              PNPM_CMD="corepack pnpm"
             else
-              PNPM_CMD="npx pnpm"
+              PNPM_CMD="npx --yes pnpm"
             fi
 
             if command -v pm2 >/dev/null 2>&1; then
               PM2_CMD="pm2"
-            elif [ "$PNPM_CMD" = "pnpm" ]; then
+            elif [ "$PNPM_CMD" = "pnpm" ] && pnpm exec pm2 --version >/dev/null 2>&1; then
               PM2_CMD="pnpm exec pm2"
             else
-              PM2_CMD="npx pm2"
+              PM2_CMD="npx --yes pm2"
             fi
 
             if [ "$FORCE_INSTALL" = "true" ] || [ ! -d node_modules ] || [ "$OLD_LOCK_HASH" != "$NEW_LOCK_HASH" ]; then
