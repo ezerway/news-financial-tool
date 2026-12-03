@@ -444,9 +444,16 @@ export async function postCommentsOnTikTokStudio(
   page: Page,
   commentRaw: string,
   notify: (msg: string, level?: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS') => void,
-  targetVideoUrl?: string,
+  targetVideoUrl: string,
   isDirectAfterPost: boolean = false
 ): Promise<{ success: boolean; total: number; sent: number; error?: string }> {
+
+
+  if (isDirectAfterPost) {
+    notify('Bình luận ngay sau khi đăng: Đang đợi 30s để TikTok Studio xử lý video trước khi click [data-icon="Comments"]...');
+    await page.waitForTimeout(30000);
+  }
+
   const comments = commentRaw
     .split(/\r?\n|\|/)
     .map((c) => replaceDateWildcards(c.trim()))
@@ -457,13 +464,15 @@ export async function postCommentsOnTikTokStudio(
   }
 
   try {
-    notify(`Bắt đầu đăng ${comments.length} bình luận qua TikTok Studio...`);
+    const videoIdMatch = targetVideoUrl.match(/\/video\/(\d+)/);
+    const videoId = videoIdMatch ? videoIdMatch[1] : '';
+    notify(`Bắt đầu đăng ${comments.length} bình luận qua TikTok Studio videoID: ${videoId}...`);
 
-    // 1. Vào https://www.tiktok.com/tiktokstudio/content nếu chưa ở trang này
+    // 1. Vào https://www.tiktok.com/tiktokstudio/comment/[id]
     const currentUrl = page.url();
-    if (!currentUrl.includes('/tiktokstudio/content')) {
-      notify('Điều hướng đến TikTok Studio Content (https://www.tiktok.com/tiktokstudio/content)...');
-      await page.goto('https://www.tiktok.com/tiktokstudio/content', {
+    if (!currentUrl.includes('/tiktokstudio/comment')) {
+      notify('Điều hướng đến TikTok Studio Content (https://www.tiktok.com/tiktokstudio/comment)...');
+      await page.goto(`https://www.tiktok.com/tiktokstudio/comment/${videoId}`, {
         waitUntil: 'domcontentloaded',
         timeout: 45000,
       });
@@ -472,63 +481,13 @@ export async function postCommentsOnTikTokStudio(
 
     await dismissAllTooltip(page);
 
-    // 2. Click vào icon Comments
-    // Kiểm tra xem textarea#comment-input đã hiển thị chưa (trường hợp drawer đã mở sẵn)
+    notify('Đang tìm nút mở bình luận [data-icon="Comments"]...');
+
     const textareaSelector = 'textarea#comment-input, #comment-input, textarea[id="comment-input"]';
-    let textarea = page.locator(textareaSelector).first();
-    let isTextareaVisible = await textarea.isVisible({ timeout: 2000 }).catch(() => false);
-
+    const textarea = page.locator(textareaSelector).first();
+    const isTextareaVisible = await textarea.isVisible({ timeout: 8000 }).catch(() => false);
     if (!isTextareaVisible) {
-      if (isDirectAfterPost) {
-        notify('Bình luận ngay sau khi đăng: Đang đợi 30s để TikTok Studio xử lý video trước khi click [data-icon="Comments"]...');
-        await page.waitForTimeout(30000);
-      }
-
-      notify('Đang tìm nút mở bình luận [data-icon="Comments"]...');
-
-      let commentBtn: any = null;
-
-      // Nếu có targetVideoUrl, thử tìm đúng hàng chứa video đó
-      if (targetVideoUrl) {
-        const videoIdMatch = targetVideoUrl.match(/\/video\/(\d+)/);
-        const videoId = videoIdMatch ? videoIdMatch[1] : '';
-
-        if (videoId) {
-          const matchingRow = page
-            .locator(`tr:has(a[href*="${videoId}"]), div[role="row"]:has(a[href*="${videoId}"])`)
-            .first();
-          if (await matchingRow.isVisible({ timeout: 2000 }).catch(() => false)) {
-            const rowBtn = matchingRow
-              .locator('[data-tt="components_ActionCell_Container"] [data-icon="Comments"], [data-icon="Comments"]')
-              .first();
-            if (await rowBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-              commentBtn = rowBtn;
-            }
-          }
-        }
-      }
-
-      // Nếu không chỉ định hoặc không tìm thấy hàng cụ thể, lấy nút comment của video đầu tiên
-      if (!commentBtn) {
-        commentBtn = page
-          .locator('[data-tt="components_ActionCell_Container"] [data-icon="Comments"], [data-icon="Comments"]')
-          .first();
-      }
-
-      if (await commentBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-        await commentBtn.scrollIntoViewIfNeeded().catch(() => { });
-        await commentBtn.click();
-        notify('Đã click mở bảng bình luận TikTok Studio.');
-        await page.waitForTimeout(2500);
-      } else {
-        throw new Error('Không tìm thấy icon Comments ([data-icon="Comments"]) trên TikTok Studio.');
-      }
-
-      textarea = page.locator(textareaSelector).first();
-      isTextareaVisible = await textarea.isVisible({ timeout: 8000 }).catch(() => false);
-      if (!isTextareaVisible) {
-        throw new Error('Đã click icon Comments nhưng ô nhập bình luận (textarea id="comment-input") không xuất hiện.');
-      }
+      throw new Error('(textarea id="comment-input") không xuất hiện.');
     }
 
     let sentCount = 0;

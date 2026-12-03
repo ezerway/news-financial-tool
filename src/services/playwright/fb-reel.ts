@@ -332,7 +332,7 @@ export async function uploadFacebookReel(
     notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
     let musicSelected = false;
     if (musicCount > 0) {
-      const randomIndex = Math.floor(Math.random() * musicCount);
+      const randomIndex = Math.floor(Math.random() * Math.min(musicCount, 6));
       const chosenMusic = musicListItems.nth(randomIndex);
       await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
       await chosenMusic.click({ force: true });
