@@ -1,0 +1,211 @@
+name: Build & Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.env.example'
+  workflow_dispatch:
+    inputs:
+      force_install:
+        description: 'Buộc chạy lại pnpm install trên VPS kể cả khi pnpm-lock.yaml không đổi'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-vps-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build Next.js & Deploy to VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: nextjs-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.ts', 'tsconfig.json') }}
+          restore-keys: |
+            nextjs-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            nextjs-cache-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Next.js production bundle
+        env:
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: pnpm build
+
+      - name: Package .next build artifact
+        run: |
+          tar --exclude='./cache' --exclude='cache' -czf /tmp/trendpulse-next-build.tar.gz -C .next .
+          ls -lh /tmp/trendpulse-next-build.tar.gz
+
+      - name: Validate VPS SSH Secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Thiếu GitHub Secrets (VPS_HOST, VPS_USER, VPS_SSH_KEY). Vui lòng cấu hình trong Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Setup SSH key & known_hosts
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload build artifact to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          scp -i ~/.ssh/deploy_key -P "$VPS_PORT" \
+            /tmp/trendpulse-next-build.tar.gz \
+            "${VPS_USER}@${VPS_HOST}:/tmp/trendpulse-next-build.tar.gz"
+
+      - name: Sync code, swap .next build & restart PM2 on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ezerway-financial-news/news-financial-tool' }}
+          FORCE_INSTALL: ${{ inputs.force_install || false }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" "${VPS_USER}@${VPS_HOST}" \
+            "APP_DIR='$VPS_APP_DIR' FORCE_INSTALL='$FORCE_INSTALL' bash -s" << 'EOF'
+            set -e
+
+            # Nạp môi trường Node, NVM, PNPM, PM2 cho non-interactive SSH
+            export NVM_DIR="$HOME/.nvm"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+              . "$NVM_DIR/nvm.sh"
+            fi
+            if [ -s "$HOME/.profile" ]; then
+              . "$HOME/.profile" 2>/dev/null || true
+            fi
+            if [ -s "$HOME/.bash_profile" ]; then
+              . "$HOME/.bash_profile" 2>/dev/null || true
+            fi
+
+            export PATH="$HOME/.local/share/pnpm/bin:$HOME/.local/share/pnpm:$HOME/.pnpm-global/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+            if [ -d "$HOME/.nvm/versions/node" ]; then
+              LATEST_NODE=$(ls "$HOME/.nvm/versions/node" 2>/dev/null | tail -n 1)
+              if [ -n "$LATEST_NODE" ]; then
+                export PATH="$HOME/.nvm/versions/node/$LATEST_NODE/bin:$PATH"
+              fi
+            fi
+
+            echo "📂 Chuyển tới thư mục dự án: $APP_DIR"
+            cd "$APP_DIR"
+
+            OLD_LOCK_HASH=""
+            if [ -f pnpm-lock.yaml ]; then
+              OLD_LOCK_HASH=$(sha256sum pnpm-lock.yaml | awk '{print $1}')
+            fi
+
+            echo "📥 Đồng bộ source code mới nhất từ origin/main (giữ nguyên .env & storage/)..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            NEW_LOCK_HASH=""
+            if [ -f pnpm-lock.yaml ]; then
+              NEW_LOCK_HASH=$(sha256sum pnpm-lock.yaml | awk '{print $1}')
+            fi
+
+            # Xác định lệnh pnpm & pm2
+            if command -v pnpm >/dev/null 2>&1; then
+              PNPM_CMD="pnpm"
+            else
+              PNPM_CMD="npx pnpm"
+            fi
+
+            if command -v pm2 >/dev/null 2>&1; then
+              PM2_CMD="pm2"
+            elif [ "$PNPM_CMD" = "pnpm" ]; then
+              PM2_CMD="pnpm exec pm2"
+            else
+              PM2_CMD="npx pm2"
+            fi
+
+            if [ "$FORCE_INSTALL" = "true" ] || [ ! -d node_modules ] || [ "$OLD_LOCK_HASH" != "$NEW_LOCK_HASH" ]; then
+              echo "📦 Phát hiện thay đổi dependencies (hoặc yêu cầu cài lại), đang chạy $PNPM_CMD install..."
+              $PNPM_CMD install --frozen-lockfile || $PNPM_CMD install
+            else
+              echo "⏩ pnpm-lock.yaml không thay đổi, bỏ qua bước pnpm install."
+            fi
+
+            echo "📦 Giải nén & cập nhật bản build .next (atomic swap)..."
+            rm -rf .next_incoming .next_old
+            mkdir -p .next_incoming
+            tar -xzf /tmp/trendpulse-next-build.tar.gz -C .next_incoming
+            rm -f /tmp/trendpulse-next-build.tar.gz
+
+            if [ -d .next ]; then
+              mv .next .next_old
+            fi
+            mv .next_incoming .next
+            rm -rf .next_old
+
+            echo "🔄 Khởi động lại dịch vụ PM2..."
+            if $PM2_CMD describe trendpulse-web >/dev/null 2>&1; then
+              $PM2_CMD restart ecosystem.config.js --update-env
+            else
+              $PM2_CMD start ecosystem.config.js
+            fi
+            $PM2_CMD save >/dev/null 2>&1 || true
+
+            echo "🩺 Kiểm tra phản hồi HTTP của trendpulse-web (port 3000)..."
+            HEALTH_OK=false
+            for i in 1 2 3 4 5 6; do
+              sleep 2
+              HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:3000 || true)
+              if echo "$HTTP_CODE" | grep -Eq "^(200|301|302|307|308|401)$"; then
+                HEALTH_OK=true
+                break
+              fi
+            done
+
+            if [ "$HEALTH_OK" = "true" ]; then
+              echo "✅ Deploy hoàn tất và Web Server phản hồi tốt!"
+            else
+              echo "⚠️ PM2 đã restart nhưng chưa nhận được HTTP 200/307 sau 12s, kiểm tra pm2 logs nếu cần."
+            fi
+          EOF
+
+      - name: Cleanup temporary SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key /tmp/trendpulse-next-build.tar.gz
