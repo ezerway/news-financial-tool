@@ -14,16 +14,20 @@ export async function GET() {
   try {
     const storageDir = getStorageDir();
     const screenshotsDir = path.join(/*turbopackIgnore: true*/ storageDir, 'screenshots');
+    const postImagesDir = path.join(/*turbopackIgnore: true*/ storageDir, 'post-images');
     const videosDir = path.join(/*turbopackIgnore: true*/ storageDir, 'videos');
     const tempDir = path.join(/*turbopackIgnore: true*/ storageDir, 'temp');
     const musicDir = path.join(/*turbopackIgnore: true*/ storageDir, 'music');
 
     const scStats = getDirStats(screenshotsDir);
+    const postImgStats = getDirStats(postImagesDir);
     const vdStats = getDirStats(videosDir);
     const tmpStats = getDirStats(tempDir);
     const musicStats = getDirStats(musicDir);
 
-    const totalBytes = scStats.sizeBytes + vdStats.sizeBytes + tmpStats.sizeBytes + musicStats.sizeBytes;
+    const combinedImagesCount = scStats.count + postImgStats.count;
+    const combinedImagesBytes = scStats.sizeBytes + postImgStats.sizeBytes;
+    const totalBytes = combinedImagesBytes + vdStats.sizeBytes + tmpStats.sizeBytes + musicStats.sizeBytes;
 
     let postsCount = 0;
     let reelsCount = 0;
@@ -40,9 +44,14 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       screenshots: {
-        count: scStats.count,
-        sizeBytes: scStats.sizeBytes,
-        sizeFormatted: formatBytes(scStats.sizeBytes),
+        count: combinedImagesCount,
+        sizeBytes: combinedImagesBytes,
+        sizeFormatted: formatBytes(combinedImagesBytes),
+      },
+      postImages: {
+        count: postImgStats.count,
+        sizeBytes: postImgStats.sizeBytes,
+        sizeFormatted: formatBytes(postImgStats.sizeBytes),
       },
       videos: {
         count: vdStats.count,
@@ -59,7 +68,7 @@ export async function GET() {
         sizeBytes: musicStats.sizeBytes,
         sizeFormatted: formatBytes(musicStats.sizeBytes),
       },
-      totalCount: scStats.count + vdStats.count + tmpStats.count + musicStats.count,
+      totalCount: combinedImagesCount + vdStats.count + tmpStats.count + musicStats.count,
       totalSizeBytes: totalBytes,
       totalFormatted: formatBytes(totalBytes),
       postsCount,
@@ -90,10 +99,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (type === 'old_reels' || type === 'reels') {
+    if (type === 'old_posts_reels' || type === 'old_reels' || type === 'reels') {
       const result = await cleanOldReelsStorage(days);
       return NextResponse.json({
-        type: 'old_reels',
+        type: 'old_posts_reels',
         days,
         ...result,
       });

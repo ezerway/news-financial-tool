@@ -2677,8 +2677,8 @@ export default function SettingsTab({
           <div className="pt-2 space-y-3">
             <p className="text-[11px] text-slate-400">
               💡 {lang === 'vi'
-                ? 'Hệ thống tự động kiểm tra và dọn dẹp các generated video & ảnh chụp màn hình cũ (> 1 ngày) định kỳ mỗi 1 giờ và sau mỗi chu kỳ tự động. Bạn cũng có thể bấm xóa dữ liệu hoặc dọn dẹp dung lượng đĩa bên dưới.'
-                : 'The system automatically cleans up generated videos & screenshots older than 1 day every hour and after each automation cycle. You can also manually delete data or clear disk storage below.'}
+                ? 'Hệ thống tự động kiểm tra và dọn dẹp các Trend, Post & Reel cũ (> 1 ngày) cùng toàn bộ video và hình ảnh liên quan định kỳ mỗi 1 giờ và sau mỗi chu kỳ tự động. Bạn cũng có thể bấm xóa dữ liệu hoặc dọn dẹp dung lượng đĩa bên dưới.'
+                : 'The system automatically cleans up trends, posts & reels older than 1 day (along with all associated videos & images) every hour and after each automation cycle. You can also manually delete data or clear disk storage below.'}
             </p>
 
             {/* Khối 1: Xóa dữ liệu nội dung (Database) */}
@@ -2829,20 +2829,20 @@ export default function SettingsTab({
                 <span>{lang === 'vi' ? 'Dung lượng ổ cứng VPS (Tệp tạm & Media):' : 'Disk Storage (Temp & Media Files):'}</span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                {/* Nút Dọn video/Reel cũ (> 1 ngày) */}
+                {/* Nút Dọn Trend, Post & Reel cũ (> 1 ngày) */}
                 <button
                   type="button"
                   onClick={handleCleanOldReels}
                   disabled={isCleaningStorage}
                   className="btn btn-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800/80 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-                  title={lang === 'vi' ? 'Dọn dẹp video & screenshot các bài/Reel đã tạo > 1 ngày' : 'Clean up videos & screenshots older than 1 day'}
+                  title={lang === 'vi' ? 'Dọn dẹp Trend, Post & Reel đã tạo > 1 ngày cùng toàn bộ video và ảnh liên quan' : 'Clean up trends, posts & reels older than 1 day and all associated videos & images'}
                 >
                   {isCleaningStorage ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <Film className="w-3.5 h-3.5" />
                   )}
-                  <span>{lang === 'vi' ? 'Dọn Video cũ (> 1 ngày)' : 'Clean Old Videos (> 1 day)'}</span>
+                  <span>{lang === 'vi' ? 'Dọn Trend, Post & Reel cũ (> 1 ngày)' : 'Clean Old Trends, Posts & Reels (> 1 day)'}</span>
                 </button>
 
                 {/* Nút Xóa hết Screenshot & Video */}

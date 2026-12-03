@@ -29,17 +29,20 @@ function runLogsCleanup(days: number, contextLabel: string) {
 async function runReelsStorageCleanup(days: number, contextLabel: string) {
   try {
     const cleanRes = await cleanOldReelsStorage(days);
-    if (cleanRes.deletedVideos > 0 || cleanRes.deletedScreenshots > 0) {
+    const delTrends = cleanRes.deletedTrends ?? 0;
+    const delPosts = cleanRes.deletedPosts ?? 0;
+    const delReels = cleanRes.deletedReels ?? 0;
+    if (delTrends > 0 || delPosts > 0 || delReels > 0 || cleanRes.deletedVideos > 0 || cleanRes.deletedScreenshots > 0) {
       console.log(
-        `🧹 [${formatTime(new Date())}] [${contextLabel}] Đã dọn dẹp ${cleanRes.deletedVideos} video và ${cleanRes.deletedScreenshots} screenshot của các post Reel cũ (> ${days} ngày), giải phóng ${cleanRes.freedFormatted}.`
+        `🧹 [${formatTime(new Date())}] [${contextLabel}] Đã dọn dẹp ${delTrends} Trend, ${delPosts} Post, ${delReels} Reel, ${cleanRes.deletedVideos} video và ${cleanRes.deletedScreenshots} hình ảnh cũ (> ${days} ngày), giải phóng ${cleanRes.freedFormatted}.`
       );
     } else {
       console.log(
-        `🧹 [${formatTime(new Date())}] [${contextLabel}] Đã kiểm tra bộ nhớ Reel: Không có video/screenshot cũ (> ${days} ngày) cần xóa.`
+        `🧹 [${formatTime(new Date())}] [${contextLabel}] Đã kiểm tra dọn dẹp: Không có Trend/Post/Reel hay media cũ (> ${days} ngày) cần xóa.`
       );
     }
   } catch (err: any) {
-    console.error(`❌ [${formatTime(new Date())}] [${contextLabel}] Lỗi dọn dẹp bộ nhớ Reel:`, err.message);
+    console.error(`❌ [${formatTime(new Date())}] [${contextLabel}] Lỗi dọn dẹp Trend/Post/Reel & bộ nhớ:`, err.message);
   }
 }
 
@@ -83,11 +86,11 @@ async function startDaemon() {
     60;
   const intervalMs = intervalMinutes * 60 * 1000;
 
-  // Số ngày để dọn video & screenshot Reel cũ: ưu tiên CLI -> settings DB -> mặc định 2 ngày
+  // Số ngày để dọn Post, Reel & toàn bộ video/ảnh liên quan cũ: ưu tiên CLI -> settings DB -> mặc định 1 ngày
   const cleanDays =
     customCleanDays ||
-    parseInt(getSetting('clean_reels_days', '2'), 10) ||
-    2;
+    parseInt(getSetting('clean_reels_days', '1'), 10) ||
+    1;
 
   const dailyCfg = getDailyCommodityConfig();
   console.log(`\n======================================================`);
@@ -102,14 +105,14 @@ async function startDaemon() {
         : 'TẮT'
     }`
   );
-  console.log(`🧹 Dọn dẹp hệ thống: Tự động xóa nhật ký (logs) & media Reel tạo từ ${cleanDays} ngày trước`);
+  console.log(`🧹 Dọn dẹp hệ thống: Tự động xóa nhật ký (logs), Trend, Post & Reel cũ (> ${cleanDays} ngày) cùng toàn bộ video & ảnh liên quan`);
   console.log(`🕒 Thời gian bắt đầu: ${new Date().toLocaleString('vi-VN')}`);
   console.log(`======================================================\n`);
 
   logActivity(
     'INFO',
     'AUTO',
-    `Cron daemon khởi động - chu kỳ chạy mỗi ${intervalMinutes} phút, tự động dọn dẹp log & Reel cũ > ${cleanDays} ngày.`
+    `Cron daemon khởi động - chu kỳ chạy mỗi ${intervalMinutes} phút, tự động dọn dẹp log, Trend, Post & Reel cũ > ${cleanDays} ngày cùng toàn bộ video & ảnh liên quan.`
   );
 
   // Vòng lặp đánh thức worker hàng đợi Playwright mỗi 10 giây (đảm bảo job không bao giờ bị bỏ sót giữa các tiến trình)

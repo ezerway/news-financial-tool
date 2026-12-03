@@ -227,7 +227,7 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
     const successfulCount = results.filter((r) => r.success).length;
     logActivity('SUCCESS', 'AUTO', `Hoàn thành chu kỳ tự động hóa: ${successfulCount}/${candidates.length} bài thành công.`);
 
-    // Tự động kiểm tra và dọn dẹp các generated video & ảnh screenshot cũ (> 1 ngày) và temp (> 2 giờ) sau mỗi chu kỳ
+    // Tự động kiểm tra và dọn dẹp Trend, Post & Reel cũ (> 1 ngày) cùng toàn bộ video, ảnh liên quan và temp (> 2 giờ) sau mỗi chu kỳ
     cleanOldReelsStorage(1).catch(() => {});
     try {
       cleanTempStorage(2);

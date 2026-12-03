@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import db, { logActivity } from '@/lib/db';
+import { parseDate } from '@/lib/date';
 import { getStorageDir } from '@/services/playwright/session';
 
 export function formatBytes(bytes: number): string {
@@ -37,8 +38,12 @@ export function getDirStats(dirPath: string): { count: number; sizeBytes: number
 
 export interface CleanupResult {
   success: boolean;
+  deletedTrends?: number;
+  deletedPosts?: number;
+  deletedReels?: number;
   deletedVideos: number;
   deletedScreenshots: number;
+  deletedImages?: number;
   freedBytes: number;
   freedFormatted: string;
   affectedReels?: number;
@@ -46,52 +51,35 @@ export interface CleanupResult {
 }
 
 /**
- * Dọn dẹp video và ảnh chụp màn hình của các post Reel đã tạo từ X ngày trước đó (mặc định 1 ngày).
- * Giữ nguyên bài viết & metadata (caption, status, published_at, URLs) nhưng giải phóng dung lượng đĩa.
+ * Tự động dọn dẹp các Trend, Post & Reel cũ (> X ngày, mặc định 1 ngày) khỏi database
+ * và đảm bảo xóa sạch toàn bộ video, ảnh đính kèm và ảnh chụp màn hình liên quan trên ổ cứng.
  */
 export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupResult> {
   const safeDays = Math.max(1, Number(days) || 1);
   const storageDir = getStorageDir();
   const videosDir = path.join(/*turbopackIgnore: true*/ storageDir, 'videos');
   const screenshotsDir = path.join(/*turbopackIgnore: true*/ storageDir, 'screenshots');
+  const postImagesDir = path.join(/*turbopackIgnore: true*/ storageDir, 'post-images');
 
+  let deletedTrends = 0;
+  let deletedPosts = 0;
+  let deletedReels = 0;
   let deletedVideos = 0;
   let deletedScreenshots = 0;
+  let deletedImages = 0;
   let freedBytes = 0;
   const deletedFilePaths = new Set<string>();
 
   const cutoffMs = Date.now() - safeDays * 24 * 60 * 60 * 1000;
 
-  // 1. Tìm các Reel đã tạo từ `safeDays` ngày trước đó.
-  // Không dọn các Reel đang ở trạng thái 'scheduled' mà thời gian hẹn giờ còn ở tương lai.
-  let oldReels: any[] = [];
-  try {
-    oldReels = db
-      .prepare(
-        `
-        SELECT id, video_path, video_filename, screenshot_path, debug_video_path,
-               tiktok_screenshot_path, tiktok_debug_video_path,
-               youtube_screenshot_path, youtube_debug_video_path,
-               status, scheduled_at, created_at
-        FROM reels
-        WHERE datetime(COALESCE(created_at, 'now')) <= datetime('now', '-' || ? || ' days')
-          AND (status != 'scheduled' OR scheduled_at IS NULL OR datetime(scheduled_at) <= datetime('now'))
-      `
-      )
-      .all(safeDays) as any[];
-  } catch (err: any) {
-    console.error('[Storage Cleanup] Lỗi truy vấn reels cũ:', err.message);
-    oldReels = [];
-  }
+  const isOlderThanCutoff = (ts?: string | null): boolean => {
+    if (!ts) return true;
+    const parsed = parseDate(ts);
+    if (!parsed) return true;
+    return parsed.getTime() <= cutoffMs;
+  };
 
-  // Lọc thêm theo cutoffMs chuẩn xác của JavaScript
-  const eligibleReels = oldReels.filter((r) => {
-    if (!r.created_at) return true;
-    const t = new Date(r.created_at).getTime();
-    return isNaN(t) || t <= cutoffMs;
-  });
-
-  const safelyDeleteFile = (filePath: string, isVideo: boolean): boolean => {
+  const safelyDeleteFile = (filePath: string, kind: 'video' | 'screenshot' | 'image'): boolean => {
     if (!filePath || deletedFilePaths.has(filePath)) return false;
     try {
       if (fs.existsSync(filePath)) {
@@ -100,7 +88,8 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
           freedBytes += stat.size;
           fs.unlinkSync(filePath);
           deletedFilePaths.add(filePath);
-          if (isVideo) deletedVideos++;
+          if (kind === 'video') deletedVideos++;
+          else if (kind === 'image') deletedImages++;
           else deletedScreenshots++;
           return true;
         }
@@ -116,16 +105,13 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
     const trimmed = rawPath.trim();
     if (!trimmed) return null;
 
-    // Ưu tiên đường dẫn trực tiếp trong baseDir
     const inBaseDir = path.join(baseDir, path.basename(trimmed));
     if (fs.existsSync(inBaseDir)) {
       return inBaseDir;
     }
 
-    // Kiểm tra đường dẫn tuyệt đối/tương đối
     const resolved = path.resolve(trimmed);
     if (fs.existsSync(resolved)) {
-      // Chỉ cho phép xóa nếu file nằm trong storageDir hoặc videosDir hoặc screenshotsDir
       if (resolved.startsWith(storageDir) || resolved.startsWith(baseDir)) {
         return resolved;
       }
@@ -134,13 +120,51 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
     return null;
   };
 
-  // Duyệt từng Reel để xóa các file liên quan
+  const deleteFilesMatchingId = (dir: string, entityId: string, kind: 'video' | 'screenshot' | 'image') => {
+    if (!entityId || !fs.existsSync(dir)) return;
+    try {
+      const files = fs.readdirSync(dir);
+      for (const file of files) {
+        if (file === '.gitkeep' || file.startsWith('.')) continue;
+        if (file.includes(entityId)) {
+          safelyDeleteFile(path.join(dir, file), kind);
+        }
+      }
+    } catch {}
+  };
+
+  // ====================================================================
+  // 1. DỌN DẸP REELS CŨ (> safeDays ngày) + TOÀN BỘ VIDEO & ẢNH LIÊN QUAN
+  // ====================================================================
+  let oldReels: any[] = [];
+  try {
+    oldReels = db
+      .prepare(
+        `
+        SELECT id, trend_id, video_path, video_filename, screenshot_path, debug_video_path,
+               tiktok_screenshot_path, tiktok_debug_video_path,
+               youtube_screenshot_path, youtube_debug_video_path,
+               zalo_screenshot_path, zalo_debug_video_path,
+               status, scheduled_at, created_at
+        FROM reels
+        WHERE datetime(COALESCE(created_at, 'now')) <= datetime('now', '-' || ? || ' days')
+          AND status != 'publishing'
+          AND (status != 'scheduled' OR scheduled_at IS NULL OR datetime(scheduled_at) <= datetime('now'))
+      `
+      )
+      .all(safeDays) as any[];
+  } catch (err: any) {
+    console.error('[Storage Cleanup] Lỗi truy vấn reels cũ:', err.message);
+    oldReels = [];
+  }
+
+  const eligibleReels = oldReels.filter((r) => isOlderThanCutoff(r.created_at));
+
   for (const reel of eligibleReels) {
-    // A. Xóa video chính của Reel (nếu nằm trong storage/videos hoặc storageDir)
+    // A. Xóa video chính của Reel (chỉ bỏ qua nếu còn Reel mới hơn dùng chung đúng file này)
     if (reel.video_path) {
       const vidFile = resolveStorageFile(reel.video_path, videosDir);
       if (vidFile) {
-        // Kiểm tra xem có Reel nào khác (chưa quá 1 ngày hoặc đang lên lịch) vẫn đang dùng file này không
         let isSharedWithNewerReel = false;
         try {
           const sharing = db
@@ -150,6 +174,7 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
               WHERE id != ?
                 AND (video_path = ? OR video_filename = ?)
                 AND (datetime(COALESCE(created_at, 'now')) > datetime('now', '-' || ? || ' days')
+                     OR status = 'publishing'
                      OR (status = 'scheduled' AND datetime(scheduled_at) > datetime('now')))
               LIMIT 1
             `
@@ -159,193 +184,304 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
         } catch {}
 
         if (!isSharedWithNewerReel) {
-          safelyDeleteFile(vidFile, true);
+          safelyDeleteFile(vidFile, 'video');
         }
       }
     }
 
-    // B. Xóa video debug lỗi Facebook nếu có
-    if (reel.debug_video_path) {
-      const dbgVid = resolveStorageFile(reel.debug_video_path, videosDir);
-      if (dbgVid) safelyDeleteFile(dbgVid, true);
-    }
-
-    // C. Xóa video debug lỗi TikTok nếu có
-    if (reel.tiktok_debug_video_path) {
-      const ttDbgVid = resolveStorageFile(reel.tiktok_debug_video_path, videosDir);
-      if (ttDbgVid) safelyDeleteFile(ttDbgVid, true);
-    }
-
-    // D. Xóa ảnh screenshot lỗi Facebook nếu có
-    if (reel.screenshot_path) {
-      const sc = resolveStorageFile(reel.screenshot_path, screenshotsDir);
-      if (sc) safelyDeleteFile(sc, false);
-    }
-
-    // E. Xóa ảnh screenshot lỗi TikTok nếu có
-    if (reel.tiktok_screenshot_path) {
-      const ttSc = resolveStorageFile(reel.tiktok_screenshot_path, screenshotsDir);
-      if (ttSc) safelyDeleteFile(ttSc, false);
-    }
-
-    // F. Xóa video debug lỗi YouTube Shorts nếu có
-    if (reel.youtube_debug_video_path) {
-      const ytDbgVid = resolveStorageFile(reel.youtube_debug_video_path, videosDir);
-      if (ytDbgVid) safelyDeleteFile(ytDbgVid, true);
-    }
-
-    // G. Xóa ảnh screenshot lỗi YouTube Shorts nếu có
-    if (reel.youtube_screenshot_path) {
-      const ytSc = resolveStorageFile(reel.youtube_screenshot_path, screenshotsDir);
-      if (ytSc) safelyDeleteFile(ytSc, false);
-    }
-
-    // Cập nhật reset các cột debug screenshot/video về NULL trong DB
-    try {
-      db.prepare(
-        `
-        UPDATE reels
-        SET screenshot_path = NULL,
-            debug_video_path = NULL,
-            tiktok_screenshot_path = NULL,
-            tiktok_debug_video_path = NULL,
-            youtube_screenshot_path = NULL,
-            youtube_debug_video_path = NULL
-        WHERE id = ?
-      `
-      ).run(reel.id);
-    } catch {}
-  }
-
-  // 2. Dọn thêm các file video và ảnh tạm trong storage/videos & storage/screenshots có tuổi đời > safeDays
-  if (fs.existsSync(videosDir)) {
-    try {
-      const vidFiles = fs.readdirSync(videosDir);
-      for (const file of vidFiles) {
-        if (file === '.gitkeep' || file.startsWith('.')) continue;
-        const ext = path.extname(file).toLowerCase();
-        // Quét tất cả file video được tạo: trend_*, reel_*, tiktok_reel_*, hoặc mọi file mp4/webm/mkv
-        if (
-          file.startsWith('trend_') ||
-          file.startsWith('reel_') ||
-          file.startsWith('tiktok_reel_') ||
-          ['.mp4', '.webm', '.mkv'].includes(ext)
-        ) {
-          const filePath = path.join(videosDir, file);
-          try {
-            const stat = fs.statSync(filePath);
-            if (stat.isFile() && stat.mtimeMs <= cutoffMs) {
-              safelyDeleteFile(filePath, true);
-            }
-          } catch {}
-        }
+    // B. Xóa toàn bộ video debug của các nền tảng (Facebook, TikTok, YouTube, Zalo)
+    for (const dbgVidPath of [
+      reel.debug_video_path,
+      reel.tiktok_debug_video_path,
+      reel.youtube_debug_video_path,
+      reel.zalo_debug_video_path,
+    ]) {
+      if (dbgVidPath) {
+        const f = resolveStorageFile(dbgVidPath, videosDir);
+        if (f) safelyDeleteFile(f, 'video');
       }
+    }
+
+    // C. Xóa toàn bộ ảnh screenshot của các nền tảng (Facebook, TikTok, YouTube, Zalo)
+    for (const scPath of [
+      reel.screenshot_path,
+      reel.tiktok_screenshot_path,
+      reel.youtube_screenshot_path,
+      reel.zalo_screenshot_path,
+    ]) {
+      if (scPath) {
+        const f = resolveStorageFile(scPath, screenshotsDir);
+        if (f) safelyDeleteFile(f, 'screenshot');
+      }
+    }
+
+    // D. Quét thêm mọi file video/screenshot mang reel.id trên ổ cứng
+    deleteFilesMatchingId(videosDir, reel.id, 'video');
+    deleteFilesMatchingId(screenshotsDir, reel.id, 'screenshot');
+
+    // E. Hủy job đang chờ trong hàng đợi Playwright (nếu có)
+    try {
+      db.prepare(`
+        UPDATE playwright_jobs
+        SET status = 'cancelled',
+            error_message = 'Reel cũ đã bị tự động dọn dẹp',
+            finished_at = CURRENT_TIMESTAMP
+        WHERE target_id = ? AND status = 'queued'
+      `).run(reel.id);
     } catch {}
+
+    // F. Xóa bản ghi Reel khỏi DB
+    try {
+      const delInfo = db.prepare('DELETE FROM reels WHERE id = ?').run(reel.id);
+      if (delInfo.changes > 0) deletedReels++;
+    } catch (err: any) {
+      console.error(`[Storage Cleanup] Không thể xóa Reel ${reel.id}:`, err.message);
+    }
+
+    // G. Reset trạng thái video trên trends nếu liên kết trend_id
+    if (reel.trend_id) {
+      try {
+        db.prepare(`
+          UPDATE trends
+          SET video_generated = 0,
+              video_path = NULL,
+              slide_script_json = NULL
+          WHERE id = ?
+        `).run(reel.trend_id);
+      } catch {}
+    }
   }
 
-  // 3. Reset trạng thái bảng trends nếu video đã tạo cũ hơn safeDays hoặc file video không còn tồn tại
+  // ====================================================================
+  // 2. DỌN DẸP POSTS CŨ (> safeDays ngày) + TOÀN BỘ VIDEO & ẢNH LIÊN QUAN
+  // ====================================================================
+  let oldPosts: any[] = [];
   try {
-    const oldTrendsWithVideo = db
+    oldPosts = db
       .prepare(
         `
-        SELECT id, video_path
-        FROM trends
-        WHERE (video_generated = 1 OR video_path IS NOT NULL)
-          AND datetime(COALESCE(video_created_at, created_at, 'now')) <= datetime('now', '-' || ? || ' days')
+        SELECT id, trend_id, screenshot_path, video_path, image_paths, status, scheduled_at, created_at
+        FROM posts
+        WHERE datetime(COALESCE(created_at, 'now')) <= datetime('now', '-' || ? || ' days')
+          AND status != 'publishing'
+          AND (scheduled_at IS NULL OR datetime(scheduled_at) <= datetime('now'))
       `
       )
-      .all(safeDays) as { id: string; video_path?: string }[];
-
-    for (const t of oldTrendsWithVideo) {
-      if (t.video_path) {
-        const vidFile = resolveStorageFile(t.video_path, videosDir);
-        if (vidFile) {
-          safelyDeleteFile(vidFile, true);
-        }
-      }
-      db.prepare(`UPDATE trends SET video_generated = 0, video_path = NULL WHERE id = ?`).run(t.id);
-    }
+      .all(safeDays) as any[];
   } catch (err: any) {
-    console.error('[Storage Cleanup] Lỗi cập nhật bảng trends:', err.message);
+    console.error('[Storage Cleanup] Lỗi truy vấn posts cũ:', err.message);
+    oldPosts = [];
   }
 
-  if (fs.existsSync(screenshotsDir)) {
-    try {
-      const scFiles = fs.readdirSync(screenshotsDir);
-      for (const file of scFiles) {
-        if (file === '.gitkeep' || file.startsWith('.')) continue;
-        if (
-          file.startsWith('reel_') ||
-          file.startsWith('tiktok_reel_') ||
-          file.startsWith('tiktok_comment_') ||
-          file.startsWith('upload_err_')
-        ) {
-          const filePath = path.join(screenshotsDir, file);
-          try {
-            const stat = fs.statSync(filePath);
-            if (stat.isFile() && stat.mtimeMs <= cutoffMs) {
-              safelyDeleteFile(filePath, false);
-            }
-          } catch {}
-        }
-      }
-    } catch {}
-  }
+  const eligiblePosts = oldPosts.filter((p) => isOlderThanCutoff(p.created_at));
 
-  // 4. Dọn ảnh đính kèm bài viết (storage/post-images) của các bài ĐÃ XUẤT BẢN cũ hơn safeDays (giữ nguyên draft)
-  const postImagesDir = path.join(/*turbopackIgnore: true*/ storageDir, 'post-images');
-  if (fs.existsSync(/*turbopackIgnore: true*/ postImagesDir)) {
-    try {
-      const oldPublishedPosts = db
-        .prepare(
-          `
-          SELECT id, image_paths FROM posts
-          WHERE status = 'published'
-            AND image_paths IS NOT NULL
-            AND image_paths != ''
-            AND image_paths != '[]'
-            AND datetime(COALESCE(published_at, created_at, 'now')) <= datetime('now', '-' || ? || ' days')
-        `
-        )
-        .all(safeDays) as { id: string; image_paths?: string | null }[];
-
-      for (const p of oldPublishedPosts) {
-        try {
-          const parsed = JSON.parse(p.image_paths || '[]');
-          if (Array.isArray(parsed)) {
-            for (const rawPath of parsed) {
-              if (typeof rawPath === 'string') {
-                const imgFile = resolveStorageFile(rawPath, postImagesDir);
-                if (imgFile) safelyDeleteFile(imgFile, false);
-              }
+  for (const post of eligiblePosts) {
+    // A. Xóa toàn bộ ảnh đính kèm bài viết trong storage/post-images/
+    if (post.image_paths) {
+      try {
+        const parsedImgs = JSON.parse(post.image_paths);
+        if (Array.isArray(parsedImgs)) {
+          for (const rawImg of parsedImgs) {
+            if (typeof rawImg === 'string') {
+              const imgFile = resolveStorageFile(rawImg, postImagesDir);
+              if (imgFile) safelyDeleteFile(imgFile, 'image');
             }
           }
-          db.prepare(`UPDATE posts SET image_paths = '[]' WHERE id = ?`).run(p.id);
+        }
+      } catch {}
+    }
+
+    // B. Xóa ảnh chụp màn hình audit của bài viết trong storage/screenshots/
+    if (post.screenshot_path) {
+      const scFile = resolveStorageFile(post.screenshot_path, screenshotsDir);
+      if (scFile) safelyDeleteFile(scFile, 'screenshot');
+    }
+
+    // C. Xóa video quá trình đăng bài trong storage/videos/
+    if (post.video_path) {
+      const vidFile = resolveStorageFile(post.video_path, videosDir);
+      if (vidFile) safelyDeleteFile(vidFile, 'video');
+    }
+
+    // D. Quét toàn bộ file ảnh/video có chứa post.id (card_*, news_*, upload_*, post_*, publish_*, upload_err_*)
+    deleteFilesMatchingId(postImagesDir, post.id, 'image');
+    deleteFilesMatchingId(screenshotsDir, post.id, 'screenshot');
+    deleteFilesMatchingId(videosDir, post.id, 'video');
+
+    // E. Hủy job đang chờ trong hàng đợi Playwright (nếu có)
+    try {
+      db.prepare(`
+        UPDATE playwright_jobs
+        SET status = 'cancelled',
+            error_message = 'Bài viết cũ đã bị tự động dọn dẹp',
+            finished_at = CURRENT_TIMESTAMP
+        WHERE target_id = ? AND status = 'queued'
+      `).run(post.id);
+    } catch {}
+
+    // F. Xóa bản ghi Post khỏi DB
+    try {
+      const delInfo = db.prepare('DELETE FROM posts WHERE id = ?').run(post.id);
+      if (delInfo.changes > 0) deletedPosts++;
+    } catch (err: any) {
+      console.error(`[Storage Cleanup] Không thể xóa Post ${post.id}:`, err.message);
+    }
+
+    // G. Reset trend về 'discovered' nếu không còn bài viết nào khác của trend đó
+    if (post.trend_id) {
+      try {
+        const otherPost = db
+          .prepare('SELECT id FROM posts WHERE trend_id = ? LIMIT 1')
+          .get(post.trend_id);
+        if (!otherPost) {
+          db.prepare(`UPDATE trends SET status = 'discovered' WHERE id = ?`).run(post.trend_id);
+        }
+      } catch {}
+    }
+  }
+
+  // ====================================================================
+  // 3. DỌN DẸP TRENDS CŨ (> safeDays ngày) + VIDEO LIÊN QUAN
+  // (Chỉ xóa các trend không còn được Post hoặc Reel nào đang hoạt động tham chiếu)
+  // ====================================================================
+  let oldTrends: { id: string; video_path?: string | null; created_at?: string | null }[] = [];
+  try {
+    oldTrends = db
+      .prepare(
+        `
+        SELECT id, video_path, created_at
+        FROM trends
+        WHERE datetime(COALESCE(created_at, 'now')) <= datetime('now', '-' || ? || ' days')
+      `
+      )
+      .all(safeDays) as { id: string; video_path?: string | null; created_at?: string | null }[];
+  } catch (err: any) {
+    console.error('[Storage Cleanup] Lỗi truy vấn trends cũ:', err.message);
+    oldTrends = [];
+  }
+
+  const eligibleTrends = oldTrends.filter((t) => isOlderThanCutoff(t.created_at));
+
+  for (const trend of eligibleTrends) {
+    try {
+      const stillReferencedByPost = db
+        .prepare('SELECT 1 FROM posts WHERE trend_id = ? LIMIT 1')
+        .get(trend.id);
+      const stillReferencedByReel = db
+        .prepare('SELECT 1 FROM reels WHERE trend_id = ? LIMIT 1')
+        .get(trend.id);
+      if (stillReferencedByPost || stillReferencedByReel) {
+        continue;
+      }
+
+      if (trend.video_path) {
+        const vidFile = resolveStorageFile(trend.video_path, videosDir);
+        if (vidFile) safelyDeleteFile(vidFile, 'video');
+      }
+      deleteFilesMatchingId(videosDir, trend.id, 'video');
+
+      const delInfo = db.prepare('DELETE FROM trends WHERE id = ?').run(trend.id);
+      if (delInfo.changes > 0) deletedTrends++;
+    } catch (err: any) {
+      console.error(`[Storage Cleanup] Không thể xóa Trend ${trend.id}:`, err.message);
+    }
+  }
+
+  // ====================================================================
+  // 4. DỌN FILE MỒ CÔI CŨ (> safeDays ngày) KHÔNG CÒN ĐƯỢC TREND/POST/REEL THAM CHIẾU
+  // ====================================================================
+  const referencedBasenames = new Set<string>();
+  try {
+    const activeReels = db
+      .prepare(
+        `SELECT video_path, video_filename, screenshot_path, debug_video_path,
+                tiktok_screenshot_path, tiktok_debug_video_path,
+                youtube_screenshot_path, youtube_debug_video_path,
+                zalo_screenshot_path, zalo_debug_video_path
+         FROM reels`
+      )
+      .all() as Record<string, string | null>[];
+    for (const r of activeReels) {
+      for (const val of Object.values(r)) {
+        if (val && typeof val === 'string') referencedBasenames.add(path.basename(val));
+      }
+    }
+
+    const activePosts = db
+      .prepare(`SELECT screenshot_path, video_path, image_paths FROM posts`)
+      .all() as { screenshot_path?: string | null; video_path?: string | null; image_paths?: string | null }[];
+    for (const p of activePosts) {
+      if (p.screenshot_path) referencedBasenames.add(path.basename(p.screenshot_path));
+      if (p.video_path) referencedBasenames.add(path.basename(p.video_path));
+      if (p.image_paths) {
+        try {
+          const imgs = JSON.parse(p.image_paths);
+          if (Array.isArray(imgs)) {
+            for (const img of imgs) {
+              if (typeof img === 'string') referencedBasenames.add(path.basename(img));
+            }
+          }
+        } catch {}
+      }
+    }
+
+    const activeTrends = db
+      .prepare(`SELECT video_path FROM trends WHERE video_path IS NOT NULL`)
+      .all() as { video_path?: string | null }[];
+    for (const t of activeTrends) {
+      if (t.video_path) referencedBasenames.add(path.basename(t.video_path));
+    }
+  } catch {}
+
+  const sweepOrphanDir = (dir: string, kind: 'video' | 'screenshot' | 'image') => {
+    if (!fs.existsSync(dir)) return;
+    try {
+      const files = fs.readdirSync(dir);
+      for (const file of files) {
+        if (file === '.gitkeep' || file.startsWith('.')) continue;
+        if (referencedBasenames.has(file)) continue;
+        const filePath = path.join(dir, file);
+        try {
+          const stat = fs.statSync(filePath);
+          if (stat.isFile() && stat.mtimeMs <= cutoffMs) {
+            safelyDeleteFile(filePath, kind);
+          }
         } catch {}
       }
     } catch {}
-  }
+  };
 
+  sweepOrphanDir(videosDir, 'video');
+  sweepOrphanDir(screenshotsDir, 'screenshot');
+  sweepOrphanDir(postImagesDir, 'image');
+
+  const totalDeletedImages = deletedScreenshots + deletedImages;
   const freedFormatted = formatBytes(freedBytes);
 
-  if (deletedVideos > 0 || deletedScreenshots > 0) {
+  if (deletedTrends > 0 || deletedPosts > 0 || deletedReels > 0 || deletedVideos > 0 || totalDeletedImages > 0) {
     logActivity(
       'SUCCESS',
       'CLEANUP',
-      `[Tự động dọn dẹp] Đã xóa ${deletedVideos} video và ${deletedScreenshots} screenshot của các post Reel tạo từ ${safeDays} ngày trước, giải phóng ${freedFormatted} dung lượng đĩa.`
+      `[Tự động dọn dẹp] Đã xóa ${deletedTrends} xu hướng, ${deletedPosts} bài viết, ${deletedReels} Reel, ${deletedVideos} video và ${totalDeletedImages} hình ảnh cũ (> ${safeDays} ngày), giải phóng ${freedFormatted} dung lượng đĩa.`
     );
   }
 
   return {
     success: true,
+    deletedTrends,
+    deletedPosts,
+    deletedReels,
     deletedVideos,
-    deletedScreenshots,
+    deletedScreenshots: totalDeletedImages,
+    deletedImages,
     freedBytes,
     freedFormatted,
-    affectedReels: eligibleReels.length,
-    message: `Đã dọn dẹp ${deletedVideos} video và ${deletedScreenshots} ảnh screenshot của các post Reel cũ (> ${safeDays} ngày), giải phóng ${freedFormatted}.`,
+    affectedReels: deletedReels,
+    message: `Đã dọn dẹp ${deletedTrends} xu hướng, ${deletedPosts} bài viết, ${deletedReels} Reel, ${deletedVideos} video và ${totalDeletedImages} hình ảnh cũ (> ${safeDays} ngày), giải phóng ${freedFormatted}.`,
   };
 }
+
+export const cleanOldPostsAndReelsStorage = cleanOldReelsStorage;
 
 /**
  * Dọn dẹp toàn bộ screenshots và videos trong hệ thống (thao tác thủ công từ Cài đặt).
@@ -353,9 +489,11 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
 export async function cleanAllStorage(): Promise<CleanupResult> {
   const storageDir = getStorageDir();
   const screenshotsDir = path.join(/*turbopackIgnore: true*/ storageDir, 'screenshots');
+  const postImagesDir = path.join(/*turbopackIgnore: true*/ storageDir, 'post-images');
   const videosDir = path.join(/*turbopackIgnore: true*/ storageDir, 'videos');
 
   let deletedScreenshots = 0;
+  let deletedImages = 0;
   let deletedVideos = 0;
   let freedBytes = 0;
 
@@ -372,6 +510,25 @@ export async function cleanAllStorage(): Promise<CleanupResult> {
             freedBytes += stat.size;
             fs.unlinkSync(/*turbopackIgnore: true*/ filePath);
             deletedScreenshots++;
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+
+  // 1b. Dọn dẹp post-images
+  if (fs.existsSync(/*turbopackIgnore: true*/ postImagesDir)) {
+    try {
+      const files = fs.readdirSync(/*turbopackIgnore: true*/ postImagesDir);
+      for (const file of files) {
+        if (file === '.gitkeep' || file.startsWith('.')) continue;
+        const filePath = path.join(/*turbopackIgnore: true*/ postImagesDir, file);
+        try {
+          const stat = fs.statSync(/*turbopackIgnore: true*/ filePath);
+          if (stat.isFile()) {
+            freedBytes += stat.size;
+            fs.unlinkSync(/*turbopackIgnore: true*/ filePath);
+            deletedImages++;
           }
         } catch {}
       }
@@ -403,28 +560,30 @@ export async function cleanAllStorage(): Promise<CleanupResult> {
 
   // 4. Reset các đường dẫn trong database
   try {
-    db.prepare(`UPDATE posts SET screenshot_path = NULL, video_path = NULL`).run();
+    db.prepare(`UPDATE posts SET screenshot_path = NULL, video_path = NULL, image_paths = '[]'`).run();
   } catch {}
   try {
     db.prepare(
-      `UPDATE reels SET screenshot_path = NULL, debug_video_path = NULL, tiktok_screenshot_path = NULL, tiktok_debug_video_path = NULL, youtube_screenshot_path = NULL, youtube_debug_video_path = NULL`
+      `UPDATE reels SET screenshot_path = NULL, debug_video_path = NULL, tiktok_screenshot_path = NULL, tiktok_debug_video_path = NULL, youtube_screenshot_path = NULL, youtube_debug_video_path = NULL, zalo_screenshot_path = NULL, zalo_debug_video_path = NULL`
     ).run();
   } catch {}
 
+  const totalImages = deletedScreenshots + deletedImages;
   const freedFormatted = formatBytes(freedBytes);
   logActivity(
     'SUCCESS',
     'CLEANUP',
-    `Đã xóa toàn bộ ${deletedScreenshots} ảnh chụp màn hình, ${deletedVideos} video và ${tempResult.deletedFiles} file tạm, giải phóng ${freedFormatted} dung lượng ổ cứng.`
+    `Đã xóa toàn bộ ${totalImages} hình ảnh, ${deletedVideos} video và ${tempResult.deletedFiles} file tạm, giải phóng ${freedFormatted} dung lượng ổ cứng.`
   );
 
   return {
     success: true,
-    deletedScreenshots,
+    deletedScreenshots: totalImages,
+    deletedImages,
     deletedVideos,
     freedBytes,
     freedFormatted,
-    message: `Đã dọn dẹp thành công! Đã xóa ${deletedScreenshots} ảnh màn hình, ${deletedVideos} video và ${tempResult.deletedFiles} file tạm (${freedFormatted}).`,
+    message: `Đã dọn dẹp thành công! Đã xóa ${totalImages} hình ảnh, ${deletedVideos} video và ${tempResult.deletedFiles} file tạm (${freedFormatted}).`,
   };
 }
 
