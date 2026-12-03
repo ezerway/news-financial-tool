@@ -4,6 +4,7 @@ import fs from 'fs';
 import db, { logActivity, getSetting, resolveHeadless, isDeveloperMode } from '@/lib/db';
 import { replaceDateWildcards } from '@/lib/date';
 import { convertCommentLinks } from '@/lib/link-redirect';
+import { triggerFinancialNewsRebuild } from '@/services/website-sync';
 import { PostItem } from '@/types';
 import { isSessionAvailable, getUserDataDir, injectSessionCookies, saveFacebookSessionState, getSessionPath, getChromiumLaunchArgs, cleanStaleChromeLocks } from './session';
 import { checkDuplicatePublish, markTrendAsPublished } from '../dedup';
@@ -709,6 +710,9 @@ export async function executePublishAndComment(
     `).run(screenshotFileName, savedVideoFileName || null, exactPostUrl, realFbPostId || null, post.id);
 
     markTrendAsPublished({ trend_id: post.trend_id, trend_title: post.trend_title });
+
+    // Tự động kích hoạt rebuild website financial-news (non-blocking)
+    triggerFinancialNewsRebuild(`post_${post.id}`).catch(() => {});
 
     logActivity('SUCCESS', 'PUBLISH', `Post ${post.id} successfully published to Facebook (${exactPostUrl})!`);
 
