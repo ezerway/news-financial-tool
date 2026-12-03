@@ -277,7 +277,8 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
         if (
           file.startsWith('reel_') ||
           file.startsWith('tiktok_reel_') ||
-          file.startsWith('tiktok_comment_')
+          file.startsWith('tiktok_comment_') ||
+          file.startsWith('upload_err_')
         ) {
           const filePath = path.join(screenshotsDir, file);
           try {
@@ -287,6 +288,40 @@ export async function cleanOldReelsStorage(days: number = 1): Promise<CleanupRes
             }
           } catch {}
         }
+      }
+    } catch {}
+  }
+
+  // 4. Dọn ảnh đính kèm bài viết (storage/post-images) của các bài ĐÃ XUẤT BẢN cũ hơn safeDays (giữ nguyên draft)
+  const postImagesDir = path.join(/*turbopackIgnore: true*/ storageDir, 'post-images');
+  if (fs.existsSync(/*turbopackIgnore: true*/ postImagesDir)) {
+    try {
+      const oldPublishedPosts = db
+        .prepare(
+          `
+          SELECT id, image_paths FROM posts
+          WHERE status = 'published'
+            AND image_paths IS NOT NULL
+            AND image_paths != ''
+            AND image_paths != '[]'
+            AND datetime(COALESCE(published_at, created_at, 'now')) <= datetime('now', '-' || ? || ' days')
+        `
+        )
+        .all(safeDays) as { id: string; image_paths?: string | null }[];
+
+      for (const p of oldPublishedPosts) {
+        try {
+          const parsed = JSON.parse(p.image_paths || '[]');
+          if (Array.isArray(parsed)) {
+            for (const rawPath of parsed) {
+              if (typeof rawPath === 'string') {
+                const imgFile = resolveStorageFile(rawPath, postImagesDir);
+                if (imgFile) safelyDeleteFile(imgFile, false);
+              }
+            }
+          }
+          db.prepare(`UPDATE posts SET image_paths = '[]' WHERE id = ?`).run(p.id);
+        } catch {}
       }
     } catch {}
   }

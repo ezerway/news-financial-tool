@@ -31,6 +31,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       updates.push('record_video = ?');
       values.push(body.record_video ? 1 : 0);
     }
+    if (body.image_paths !== undefined) {
+      const normalized = Array.isArray(body.image_paths)
+        ? body.image_paths.filter((x: unknown) => typeof x === 'string')
+        : [];
+      updates.push('image_paths = ?');
+      values.push(JSON.stringify(normalized));
+    }
 
     if (updates.length === 0) {
       return NextResponse.json({ success: true, message: 'No changes provided' });
@@ -53,10 +60,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { id } = await params;
 
     // Lấy thông tin bài viết để xóa ảnh và video liên quan
-    const post = db.prepare('SELECT trend_id, screenshot_path, video_path FROM posts WHERE id = ?').get(id) as {
+    const post = db.prepare('SELECT trend_id, screenshot_path, video_path, image_paths FROM posts WHERE id = ?').get(id) as {
       trend_id?: string;
       screenshot_path?: string;
       video_path?: string;
+      image_paths?: string | null;
     } | undefined;
 
     if (post?.trend_id) {
@@ -65,6 +73,22 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     const screenshotsDir = path.join(process.cwd(), 'storage', 'screenshots');
     const videosDir = path.join(process.cwd(), 'storage', 'videos');
+    const postImagesDir = path.join(process.cwd(), 'storage', 'post-images');
+
+    // 0. Xóa ảnh đính kèm bài viết trong storage/post-images
+    if (post?.image_paths) {
+      try {
+        const parsedImgs = JSON.parse(post.image_paths);
+        if (Array.isArray(parsedImgs)) {
+          for (const p of parsedImgs) {
+            if (typeof p === 'string') {
+              const imgFile = path.join(postImagesDir, path.basename(p));
+              if (fs.existsSync(imgFile)) fs.unlinkSync(imgFile);
+            }
+          }
+        }
+      } catch {}
+    }
 
     // 1. Xóa ảnh screenshot theo đường dẫn lưu trong db
     if (post?.screenshot_path) {

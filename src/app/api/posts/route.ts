@@ -34,11 +34,19 @@ export async function GET(req: NextRequest) {
     const rows = db.prepare(query).all(...params) as any[];
     const posts: PostItem[] = rows.map((r) => {
       const sanitized = sanitizePostAndComment(r.post_content, r.comment_content);
+      let imagePaths: string[] = [];
+      if (r.image_paths) {
+        try {
+          const parsed = JSON.parse(r.image_paths);
+          if (Array.isArray(parsed)) imagePaths = parsed.filter((x) => typeof x === 'string');
+        } catch {}
+      }
       return {
         ...r,
         post_content: sanitized.postContent,
         comment_content: sanitized.commentContent || r.comment_content,
         source_urls: r.source_urls ? JSON.parse(r.source_urls) : [],
+        image_paths: imagePaths,
       };
     });
 
@@ -53,7 +61,7 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || 'failed';
 
-    let selectQuery = 'SELECT id, trend_id, screenshot_path, video_path FROM posts';
+    let selectQuery = 'SELECT id, trend_id, screenshot_path, video_path, image_paths FROM posts';
     const params: any[] = [];
     if (status !== 'all') {
       selectQuery += ' WHERE status = ?';
@@ -65,6 +73,7 @@ export async function DELETE(req: NextRequest) {
       trend_id?: string;
       screenshot_path?: string;
       video_path?: string;
+      image_paths?: string | null;
     }[];
 
     if (postsToDelete.length === 0) {
@@ -73,11 +82,27 @@ export async function DELETE(req: NextRequest) {
 
     const screenshotsDir = path.join(process.cwd(), 'storage', 'screenshots');
     const videosDir = path.join(process.cwd(), 'storage', 'videos');
+    const postImagesDir = path.join(process.cwd(), 'storage', 'post-images');
 
     for (const post of postsToDelete) {
       // 1. Reset trend status về 'discovered'
       if (post.trend_id) {
         db.prepare("UPDATE trends SET status = 'discovered' WHERE id = ?").run(post.trend_id);
+      }
+
+      // 1b. Xóa hình ảnh đính kèm bài viết trong storage/post-images
+      if (post.image_paths) {
+        try {
+          const parsedImgs = JSON.parse(post.image_paths);
+          if (Array.isArray(parsedImgs)) {
+            for (const p of parsedImgs) {
+              if (typeof p === 'string') {
+                const imgFile = path.join(postImagesDir, path.basename(p));
+                if (fs.existsSync(imgFile)) fs.unlinkSync(imgFile);
+              }
+            }
+          }
+        } catch {}
       }
 
       // 2. Xóa ảnh screenshot liên quan

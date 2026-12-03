@@ -359,14 +359,22 @@ async function executeClaimedJob(job: PlaywrightJob): Promise<{
 
     case 'publish_post_fb': {
       const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(job.target_id) as
-        | (Record<string, unknown> & { source_urls?: string | null })
+        | (Record<string, unknown> & { source_urls?: string | null; image_paths?: string | null })
         | undefined;
       if (!row) {
         return { success: false, error: 'Bài viết không tồn tại hoặc đã bị xóa' };
       }
+      let parsedImagePaths: string[] = [];
+      if (row.image_paths) {
+        try {
+          const parsed = JSON.parse(row.image_paths);
+          if (Array.isArray(parsed)) parsedImagePaths = parsed.filter((x): x is string => typeof x === 'string');
+        } catch {}
+      }
       const post: PostItem = {
         ...(row as unknown as PostItem),
         source_urls: row.source_urls ? JSON.parse(row.source_urls) : [],
+        image_paths: parsedImagePaths,
       };
       const force = Boolean(payload.force);
       const triggerAutoVideo = payload.triggerAutoVideo !== false;

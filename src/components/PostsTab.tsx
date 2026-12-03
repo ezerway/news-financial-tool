@@ -23,6 +23,8 @@ import {
   Sparkles,
   Search,
   SlidersHorizontal,
+  Upload,
+  Loader2,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
 import Pagination from './Pagination';
@@ -92,6 +94,88 @@ export default function PostsTab({
   const [correctFbUrl, setCorrectFbUrl] = useState('');
   const [correctMarkPublished, setCorrectMarkPublished] = useState(true);
   const [isSavingCorrectLink, setIsSavingCorrectLink] = useState(false);
+
+  // Attached post images state (manual upload / auto-generated Infographic & News Card)
+  const [localImagesMap, setLocalImagesMap] = useState<Record<string, string[]>>({});
+  const [uploadingImagePostId, setUploadingImagePostId] = useState<string | null>(null);
+  const [generatingImagePostId, setGeneratingImagePostId] = useState<string | null>(null);
+  const [previewPostImage, setPreviewPostImage] = useState<string | null>(null);
+  const [imageActionError, setImageActionError] = useState<Record<string, string>>({});
+
+  const getPostImages = (post: PostItem): string[] => {
+    if (localImagesMap[post.id] !== undefined) {
+      return localImagesMap[post.id];
+    }
+    return Array.isArray(post.image_paths) ? post.image_paths : [];
+  };
+
+  const getPostImageUrl = (rawPath: string): string => {
+    const filename = rawPath.split('/').pop() || rawPath;
+    return `/api/post-images/${encodeURIComponent(filename)}`;
+  };
+
+  const handleUploadPostImages = async (postId: string, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingImagePostId(postId);
+    setImageActionError((prev) => ({ ...prev, [postId]: '' }));
+    try {
+      const formData = new FormData();
+      Array.from(files).forEach((f) => formData.append('files', f));
+      const res = await fetch(`/api/posts/${postId}/images`, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Tải ảnh lên thất bại');
+      }
+      setLocalImagesMap((prev) => ({ ...prev, [postId]: data.image_paths || [] }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setImageActionError((prev) => ({ ...prev, [postId]: msg }));
+    } finally {
+      setUploadingImagePostId(null);
+    }
+  };
+
+  const handleGeneratePostImage = async (postId: string) => {
+    setGeneratingImagePostId(postId);
+    setImageActionError((prev) => ({ ...prev, [postId]: '' }));
+    try {
+      const res = await fetch(`/api/posts/${postId}/images`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'generate' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Tạo ảnh tự động thất bại');
+      }
+      setLocalImagesMap((prev) => ({ ...prev, [postId]: data.image_paths || [] }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setImageActionError((prev) => ({ ...prev, [postId]: msg }));
+    } finally {
+      setGeneratingImagePostId(null);
+    }
+  };
+
+  const handleDeletePostImage = async (postId: string, imgPath: string) => {
+    setImageActionError((prev) => ({ ...prev, [postId]: '' }));
+    try {
+      const res = await fetch(`/api/posts/${postId}/images?path=${encodeURIComponent(imgPath)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Xóa ảnh thất bại');
+      }
+      setLocalImagesMap((prev) => ({ ...prev, [postId]: data.image_paths || [] }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setImageActionError((prev) => ({ ...prev, [postId]: msg }));
+    }
+  };
 
   const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
   const [previewVideo, setPreviewVideo] = useState<string | null>(null);
@@ -562,6 +646,119 @@ export default function PostsTab({
                       )}
                     </div>
 
+                    {/* Attached Post Images (Infographic / News Card / Manual Uploads) */}
+                    {(() => {
+                      const postImages = getPostImages(post);
+                      const isUploadingImg = uploadingImagePostId === post.id;
+                      const isGeneratingImg = generatingImagePostId === post.id;
+                      const imgErr = imageActionError[post.id];
+
+                      return (
+                        <div className="p-3 rounded-lg bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-800 dark:text-indigo-300">
+                              <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                              <span>
+                                {lang === 'vi'
+                                  ? `Hình ảnh đính kèm Facebook (${postImages.length})`
+                                  : `Attached Facebook Images (${postImages.length})`}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <label
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                  isUploadingImg || isPublishing
+                                    ? 'opacity-50 pointer-events-none bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                                    : 'bg-white dark:bg-slate-900 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/50'
+                                }`}
+                              >
+                                {isUploadingImg ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Upload className="w-3 h-3" />
+                                )}
+                                <span>{lang === 'vi' ? 'Upload ảnh' : 'Upload'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  multiple
+                                  className="hidden"
+                                  disabled={isUploadingImg || isPublishing}
+                                  onChange={(e) => {
+                                    handleUploadPostImages(post.id, e.target.files);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+
+                              <button
+                                type="button"
+                                disabled={isGeneratingImg || isPublishing}
+                                onClick={() => handleGeneratePostImage(post.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 transition-colors cursor-pointer"
+                                title={
+                                  lang === 'vi'
+                                    ? 'Tự động tạo lại ảnh Infographic / News Card thương hiệu Financial News'
+                                    : 'Auto-generate branded Financial News Infographic / News Card'
+                                }
+                              >
+                                {isGeneratingImg ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Sparkles className="w-3 h-3" />
+                                )}
+                                <span>{lang === 'vi' ? 'Tạo ảnh Card' : 'Generate Card'}</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {imgErr && (
+                            <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-md px-2 py-1">
+                              {imgErr}
+                            </div>
+                          )}
+
+                          {postImages.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {postImages.map((imgPath) => {
+                                const imgUrl = getPostImageUrl(imgPath);
+                                return (
+                                  <div
+                                    key={imgPath}
+                                    className="relative group w-20 h-24 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900 shrink-0"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={imgUrl}
+                                      alt="Post attachment"
+                                      onClick={() => setPreviewPostImage(imgUrl)}
+                                      className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform"
+                                    />
+                                    {!isPublishing && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeletePostImage(post.id, imgPath)}
+                                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                                        title={lang === 'vi' ? 'Xóa ảnh này' : 'Remove image'}
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {lang === 'vi'
+                                ? 'Chưa có ảnh đính kèm (sẽ đăng text-only). Bấm "Upload ảnh" hoặc "Tạo ảnh Card" để đính kèm.'
+                                : 'No attached images yet (text-only post). Click "Upload" or "Generate Card".'}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* Auto-comment preview */}
                     <div className="p-3 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 text-xs space-y-1">
                       <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-800 dark:text-emerald-400">
@@ -839,6 +1036,41 @@ export default function PostsTab({
             onPageSizeChange={setPageSize}
             pageSizeOptions={[5, 10, 20, 50]}
           />
+        </div>
+      )}
+
+      {/* Attached Post Image Lightbox Modal */}
+      {previewPostImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs pt-safe pb-safe"
+          onClick={() => setPreviewPostImage(null)}
+        >
+          <div
+            className="relative max-w-2xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-indigo-400" />
+                <span>{lang === 'vi' ? 'Xem trước hình ảnh đính kèm Facebook Post' : 'Facebook Post Attached Image Preview'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewPostImage(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="mt-3 max-h-[78vh] overflow-y-auto rounded-xl bg-slate-950 p-2 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewPostImage}
+                alt="Attached post preview"
+                className="max-w-full max-h-[72vh] h-auto rounded-lg border border-slate-800"
+              />
+            </div>
+          </div>
         </div>
       )}
 

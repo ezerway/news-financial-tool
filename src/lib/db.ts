@@ -74,6 +74,7 @@ export function initSchema(database: Database.Database) {
         error_message TEXT,
         screenshot_path TEXT,
         video_path TEXT,
+        image_paths TEXT,
         record_video INTEGER DEFAULT 0,
         scheduled_at DATETIME,
         published_at DATETIME,
@@ -164,6 +165,9 @@ export function initSchema(database: Database.Database) {
   // Safe migration for video_path, fb_post_url, screenshot_path, debug_video_path if tables already exist
   try {
     database.exec(`ALTER TABLE posts ADD COLUMN video_path TEXT`);
+  } catch { }
+  try {
+    database.exec(`ALTER TABLE posts ADD COLUMN image_paths TEXT`);
   } catch { }
   try {
     database.exec(`ALTER TABLE posts ADD COLUMN record_video INTEGER DEFAULT 0`);
@@ -342,6 +346,8 @@ export function initSchema(database: Database.Database) {
       daily_commodity_last_run_gold: '',
       daily_commodity_last_run_oil: '',
       daily_commodity_last_run_gas: '',
+      fb_post_auto_image: 'true',
+      fb_post_image_aspect: '4:5',
     };
 
     const insertSettingStmt = database.prepare(`
@@ -639,6 +645,23 @@ export function isAutoVideoPublishAfterPostEnabled(): boolean {
     return val === 'true' || val === '1';
   } catch {
     return false;
+  }
+}
+
+export function isFbPostAutoImageEnabled(): boolean {
+  try {
+    const val = getSetting('fb_post_auto_image', 'true');
+    return val !== 'false' && val !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function getFbPostImageAspect(): '4:5' | '1:1' {
+  try {
+    return getSetting('fb_post_image_aspect', '4:5') === '1:1' ? '1:1' : '4:5';
+  } catch {
+    return '4:5';
   }
 }
 

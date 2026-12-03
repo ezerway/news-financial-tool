@@ -231,6 +231,89 @@ export interface PublishOptions {
   recordVideo?: boolean;
 }
 
+const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+
+/**
+ * Resolve and validate local image paths attached to a post.
+ */
+function resolveValidPostImagePaths(imagePaths?: string[] | null): string[] {
+  if (!Array.isArray(imagePaths) || imagePaths.length === 0) return [];
+  const valid: string[] = [];
+  for (const raw of imagePaths) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const abs = path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
+    const ext = path.extname(abs).toLowerCase();
+    if (!ALLOWED_IMAGE_EXTS.has(ext)) continue;
+    try {
+      const stat = fs.statSync(abs);
+      if (stat.isFile() && stat.size > 0) {
+        valid.push(abs);
+      }
+    } catch { }
+    if (valid.length >= 10) break;
+  }
+  return valid;
+}
+
+/**
+ * Upload 1 or more images to Meta Business Suite Composer (https://business.facebook.com/latest/composer).
+ * Uses multi-layer strategy (filechooser via Add photo -> Upload from desktop -> direct input[type=file]).
+ * Never throws: returns { uploaded: false, error } so caller can safely fallback to text-only publishing.
+ */
+async function uploadImagesToMetaComposer(
+  page: any,
+  imagePaths: string[],
+  postId: string
+): Promise<{ uploaded: boolean; count: number; error?: string }> {
+  const validFiles = resolveValidPostImagePaths(imagePaths);
+  if (validFiles.length === 0) {
+    return { uploaded: false, count: 0 };
+  }
+
+  const notify = (msg: string, level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS' = 'INFO') => {
+    logActivity(level, 'PUBLISH', msg);
+  };
+
+  notify(
+    `[Bước 1b] Phát hiện ${validFiles.length} hình ảnh đính kèm cho bài ${postId}. Đang tải ảnh lên Meta Business Suite Composer...`,
+    "INFO"
+  );
+
+  try {
+    const addPhotoBtn = page.locator(
+      '[role="button"]:has-text("Add photo"), [role="button"]:has-text("Add photo"), [role="button"]:has-text("Thêm ảnh")'
+    ).first();
+    await addPhotoBtn.waitFor({ state: 'visible', timeout: 35000 });
+
+    notify(`Kích hoạt file chooser để nạp photo...`);
+    const fileChooserPromise = page.waitForEvent('filechooser', { timeout: 30000 });
+    await addPhotoBtn.click();
+    let fileChooser;
+    try {
+      fileChooser = await fileChooserPromise;
+      await fileChooser.setFiles(validFiles);
+      notify('Đã nạp file photo thành công qua file chooser!', 'SUCCESS');
+    } catch (fcErr: any) {
+      notify(`Không bắt được sự kiện filechooser, thử nạp trực tiếp qua input[type="file"]...`, 'WARN');
+      const fileInput = page.locator('input[type="file"]').first();
+      if ((await fileInput.count()) > 0) {
+        await fileInput.setInputFiles(validFiles).catch(() => { });
+      }
+    }
+    await page.waitForTimeout(3000);
+    return { uploaded: true, count: validFiles.length };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    await page.keyboard.press('Escape').catch(() => { });
+    await page.waitForTimeout(400);
+    notify(
+      `[Fallback Text-Only] Tải ảnh lên Composer thất bại (${errorMsg}). Tự động tiếp tục đăng bài dạng chữ (text-only)...`,
+      'WARN',
+    );
+    return { uploaded: false, count: 0, error: errorMsg };
+  }
+}
+
 export async function executePublishAndComment(
   post: PostItem,
   options?: PublishOptions
@@ -349,15 +432,24 @@ export async function executePublishAndComment(
     // Đóng gợi ý mention nếu có
     const mentionsSuggestions = page.locator('[aria-label="Mentions suggestions"]');
     if (await mentionsSuggestions.first().isVisible({ timeout: 1500 }).catch(() => false)) {
-      await page.keyboard.press('Escape').catch(() => {});
+      await page.keyboard.press('Escape').catch(() => { });
       await page.waitForTimeout(500);
+    }
+
+    // BƯỚC 1b: Upload hình ảnh đính kèm nếu bài viết có image_paths (lỗi sẽ tự động fallback text-only)
+    let uploadedImageCount = 0;
+    if (Array.isArray(post.image_paths) && post.image_paths.length > 0) {
+      const uploadRes = await uploadImagesToMetaComposer(page, post.image_paths, post.id);
+      if (uploadRes.uploaded) {
+        uploadedImageCount = uploadRes.count;
+      }
     }
 
     // BƯỚC 2: Click vào input[type="radio"][value="false"]
     logActivity('INFO', 'PUBLISH', '[Bước 2] Click vào input[type="radio"][value="false"]...');
     const radio = page.locator('input[type="radio"][value="false"]').first();
     await radio.waitFor({ state: 'attached', timeout: 15000 });
-    await radio.scrollIntoViewIfNeeded().catch(() => {});
+    await radio.scrollIntoViewIfNeeded().catch(() => { });
     await radio.click({ force: true });
     await page.waitForTimeout(1000);
 
@@ -391,9 +483,22 @@ export async function executePublishAndComment(
     await page.waitForTimeout(2000);
 
     // BƯỚC 5: Click [role="button"]:has-text("Publish")
-    logActivity('INFO', 'PUBLISH', '[Bước 5] Click [role="button"]:has-text("Publish")...');
+    logActivity(
+      'INFO',
+      'PUBLISH',
+      `[Bước 5] Click [role="button"]:has-text("Publish")${uploadedImageCount > 0 ? ` (kèm ${uploadedImageCount} hình ảnh)` : ''}...`
+    );
     const publishBtn = page.locator('[role="button"]:has-text("Publish")').first();
     await publishBtn.waitFor({ state: 'visible', timeout: 20000 });
+    // Nếu có upload ảnh, chờ nút Publish hết trạng thái aria-disabled="true"
+    if (uploadedImageCount > 0) {
+      const readyDeadline = Date.now() + 25000;
+      while (Date.now() < readyDeadline) {
+        const disabledAttr = await publishBtn.getAttribute('aria-disabled').catch(() => null);
+        if (disabledAttr !== 'true') break;
+        await page.waitForTimeout(1000);
+      }
+    }
     await publishBtn.click();
 
     // BƯỚC 6: Chờ 5s nếu có [role="button"]:has-text("Maybe later"), thì click vào nó
@@ -402,7 +507,7 @@ export async function executePublishAndComment(
     const maybeLaterBtn = page.locator('[role="button"]:has-text("Maybe later")').first();
     if (await maybeLaterBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       logActivity('INFO', 'PUBLISH', 'Phát hiện nút "Maybe later", đang click...');
-      await maybeLaterBtn.click().catch(() => {});
+      await maybeLaterBtn.click().catch(() => { });
       await page.waitForTimeout(2000);
     }
 

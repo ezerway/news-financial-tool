@@ -139,6 +139,8 @@ export default function SettingsTab({
     daily_commodity_timezone: settings.daily_commodity_timezone || 'Asia/Ho_Chi_Minh',
     daily_commodity_items: settings.daily_commodity_items || '["gold","oil"]',
     daily_commodity_widget_duration: settings.daily_commodity_widget_duration || '21',
+    fb_post_auto_image: settings.fb_post_auto_image || 'true',
+    fb_post_image_aspect: settings.fb_post_image_aspect || '4:5',
   });
 
   useEffect(() => {
@@ -190,6 +192,8 @@ export default function SettingsTab({
       daily_commodity_timezone: settings.daily_commodity_timezone ?? prev.daily_commodity_timezone,
       daily_commodity_items: settings.daily_commodity_items ?? prev.daily_commodity_items,
       daily_commodity_widget_duration: settings.daily_commodity_widget_duration ?? prev.daily_commodity_widget_duration,
+      fb_post_auto_image: settings.fb_post_auto_image ?? prev.fb_post_auto_image,
+      fb_post_image_aspect: settings.fb_post_image_aspect ?? prev.fb_post_image_aspect,
     }));
   }, [settings]);
 
@@ -2250,6 +2254,57 @@ export default function SettingsTab({
                   {dailyCommodityMsg.text}
                 </div>
               )}
+            </div>
+
+            {/* Facebook Post Auto Image (Infographic & News Card) */}
+            <div className="p-3.5 rounded-xl border border-indigo-500/20 bg-indigo-500/5 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
+                    <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {lang === 'vi'
+                        ? 'Tự động tạo ảnh đính kèm Facebook Post (Infographic & News Card)'
+                        : 'Auto-Generate Facebook Post Images (Infographic & News Card)'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'vi'
+                      ? 'Oil & Gold tự render ảnh Infographic bảng giá; Google Trends tự render News Card thương hiệu Financial News (an toàn bản quyền). Nếu upload ảnh lên Facebook gặp lỗi, hệ thống tự động fallback đăng text-only.'
+                      : 'Oil & Gold auto-render price Infographics; Google Trends auto-render branded Financial News Cards. Automatically falls back to text-only if image upload fails.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      fb_post_auto_image: form.fb_post_auto_image === 'true' ? 'false' : 'true',
+                    })
+                  }
+                  className={`w-12 h-6 sm:w-14 sm:h-7 flex items-center rounded-full p-1 transition-colors duration-200 shrink-0 ${
+                    form.fb_post_auto_image === 'true'
+                      ? 'bg-indigo-600 justify-end'
+                      : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                  }`}
+                >
+                  <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white shadow-md"></div>
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  {lang === 'vi' ? 'Tỷ lệ ảnh tự động tạo:' : 'Auto-generated image aspect ratio:'}
+                </span>
+                <select
+                  value={form.fb_post_image_aspect}
+                  onChange={(e) => setForm({ ...form, fb_post_image_aspect: e.target.value })}
+                  className="app-input h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  <option value="4:5">4:5 (1080×1350 — {lang === 'vi' ? 'Tối ưu Facebook Feed' : 'Best for FB Feed'})</option>
+                  <option value="1:1">1:1 (1080×1080 — {lang === 'vi' ? 'Ảnh vuông chuẩn' : 'Square'})</option>
+                </select>
+              </div>
             </div>
 
             {/* Posts Per Automation Cycle */}

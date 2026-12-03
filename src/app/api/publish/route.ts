@@ -12,15 +12,24 @@ export async function POST(req: NextRequest) {
     }
 
     const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as
-      | (Record<string, unknown> & { source_urls?: string | null })
+      | (Record<string, unknown> & { source_urls?: string | null; image_paths?: string | null })
       | undefined;
     if (!row) {
       return NextResponse.json({ success: false, error: 'Post not found' }, { status: 404 });
     }
 
+    let parsedImagePaths: string[] = [];
+    if (row.image_paths) {
+      try {
+        const parsed = JSON.parse(row.image_paths);
+        if (Array.isArray(parsed)) parsedImagePaths = parsed.filter((x): x is string => typeof x === 'string');
+      } catch {}
+    }
+
     const post: PostItem = {
       ...(row as unknown as PostItem),
       source_urls: row.source_urls ? JSON.parse(row.source_urls) : [],
+      image_paths: parsedImagePaths,
     };
 
     if (post.status === 'published' && !Boolean(force)) {
