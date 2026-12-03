@@ -75,38 +75,70 @@ jobs:
             exit 1
           fi
 
-      - name: Setup SSH key & known_hosts
+      - name: Setup & validate SSH key
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+
+          # Chuẩn hóa key: bỏ CRLF (Windows), đổi chuỗi "\n" literal thành xuống dòng thật
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' | sed 's/\\n/\n/g' > ~/.ssh/deploy_key
+
+          # Hỗ trợ secret được lưu dạng base64 (base64 -w0 ~/.ssh/key)
+          if ! grep -q 'BEGIN' ~/.ssh/deploy_key; then
+            if printf '%s' "$VPS_SSH_KEY" | tr -d '\r\n ' | base64 -d > ~/.ssh/deploy_key.b64 2>/dev/null \
+               && grep -q 'BEGIN' ~/.ssh/deploy_key.b64; then
+              mv ~/.ssh/deploy_key.b64 ~/.ssh/deploy_key
+              echo "ℹ️ VPS_SSH_KEY được giải mã từ base64."
+            fi
+            rm -f ~/.ssh/deploy_key.b64
+          fi
           chmod 600 ~/.ssh/deploy_key
+
+          # Kiểm tra key đọc được (không passphrase) trước khi kết nối
+          if ! ssh-keygen -y -P '' -f ~/.ssh/deploy_key > /dev/null 2>/tmp/keycheck.log; then
+            echo "::error::VPS_SSH_KEY không hợp lệ: $(cat /tmp/keycheck.log)"
+            echo "Kiểm tra: (1) dán PRIVATE key (không phải .pub), đủ dòng BEGIN/END;"
+            echo "           (2) key KHÔNG được có passphrase; (3) không phải định dạng PuTTY .ppk."
+            exit 1
+          fi
+          echo "✅ SSH key hợp lệ (fingerprint: $(ssh-keygen -lf ~/.ssh/deploy_key | awk '{print $2}'))"
+
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Upload build artifact to VPS
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          # Alias "vps" dùng chung cho ssh & rsync
+          cat > ~/.ssh/config << CFG
+          Host vps
+            HostName ${VPS_HOST}
+            User ${VPS_USER}
+            Port ${VPS_PORT}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking accept-new
+            ServerAliveInterval 30
+          CFG
+          chmod 600 ~/.ssh/config
+
+          ssh vps 'echo "🔌 Kết nối SSH tới $(hostname) thành công"; command -v rsync >/dev/null || echo "⚠️ VPS chưa cài rsync"'
+
+      - name: Upload build artifact to VPS (rsync)
         run: |
-          scp -i ~/.ssh/deploy_key -P "$VPS_PORT" \
+          rsync -az --partial --info=progress2 \
+            -e ssh \
             /tmp/trendpulse-next-build.tar.gz \
-            "${VPS_USER}@${VPS_HOST}:/tmp/trendpulse-next-build.tar.gz"
+            vps:/tmp/trendpulse-next-build.tar.gz
 
       - name: Sync code, swap .next build & restart PM2 on VPS
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ezerway-financial-news/news-financial-tool' }}
           FORCE_INSTALL: ${{ inputs.force_install || false }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" "${VPS_USER}@${VPS_HOST}" \
-            "APP_DIR='$VPS_APP_DIR' FORCE_INSTALL='$FORCE_INSTALL' bash -s" << 'EOF'
+          ssh vps "APP_DIR='$VPS_APP_DIR' FORCE_INSTALL='$FORCE_INSTALL' bash -s" << 'EOF'
             set -e
 
             # Nạp môi trường Node, NVM, PNPM, PM2 cho non-interactive SSH
@@ -208,4 +240,4 @@ jobs:
 
       - name: Cleanup temporary SSH key
         if: always()
-        run: rm -f ~/.ssh/deploy_key /tmp/trendpulse-next-build.tar.gz
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/config /tmp/keycheck.log /tmp/trendpulse-next-build.tar.gz
