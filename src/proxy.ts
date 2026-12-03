@@ -7,6 +7,7 @@ export async function proxy(req: NextRequest) {
   // 1. Skip static assets, Next.js internal files, PWA files, and public routes
   if (
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/api/public/') ||
     pathname.startsWith('/api/auth/login') ||
     pathname.startsWith('/api/auth/logout') ||
     pathname.startsWith('/api/auth/session') ||
