@@ -42,6 +42,7 @@ import AdminSecuritySection from './AdminSecuritySection';
 import TemplatesTab from './TemplatesTab';
 import LogsTab from './LogsTab';
 import { useI18n } from '@/context/I18nThemeContext';
+import { POST_IMAGE_THEMES } from '@/lib/post-image-themes';
 import {
   isBrowserNotificationSupported,
   getBrowserNotificationPermission,
@@ -141,6 +142,7 @@ export default function SettingsTab({
     daily_commodity_widget_duration: settings.daily_commodity_widget_duration || '21',
     fb_post_auto_image: settings.fb_post_auto_image || 'true',
     fb_post_image_aspect: settings.fb_post_image_aspect || '4:5',
+    fb_post_image_theme: settings.fb_post_image_theme || 'random',
   });
 
   useEffect(() => {
@@ -194,6 +196,7 @@ export default function SettingsTab({
       daily_commodity_widget_duration: settings.daily_commodity_widget_duration ?? prev.daily_commodity_widget_duration,
       fb_post_auto_image: settings.fb_post_auto_image ?? prev.fb_post_auto_image,
       fb_post_image_aspect: settings.fb_post_image_aspect ?? prev.fb_post_image_aspect,
+      fb_post_image_theme: settings.fb_post_image_theme ?? prev.fb_post_image_theme,
     }));
   }, [settings]);
 
@@ -2303,6 +2306,26 @@ export default function SettingsTab({
                 >
                   <option value="4:5">4:5 (1080×1350 — {lang === 'vi' ? 'Tối ưu Facebook Feed' : 'Best for FB Feed'})</option>
                   <option value="1:1">1:1 (1080×1080 — {lang === 'vi' ? 'Ảnh vuông chuẩn' : 'Square'})</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  {lang === 'vi' ? 'Theme giao diện ảnh Card mặc định:' : 'Default Card style theme:'}
+                </span>
+                <select
+                  value={form.fb_post_image_theme}
+                  onChange={(e) => setForm({ ...form, fb_post_image_theme: e.target.value })}
+                  className="app-input h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  <option value="random">
+                    {lang === 'vi' ? '🎲 Ngẫu nhiên luân phiên (Khuyên dùng)' : '🎲 Random Rotation (Recommended)'}
+                  </option>
+                  {POST_IMAGE_THEMES.map((themeItem) => (
+                    <option key={themeItem.id} value={themeItem.id}>
+                      {lang === 'vi' ? themeItem.labelVi : themeItem.labelEn}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

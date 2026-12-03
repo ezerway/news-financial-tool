@@ -1,8 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import db, { getFbPostImageAspect, logActivity } from '@/lib/db';
+import db, { getFbPostImageAspect, getFbPostImageTheme, logActivity } from '@/lib/db';
 import { formatDateDDMMYYYY } from '@/lib/date';
+import {
+  POST_IMAGE_THEMES,
+  PostImageAspect,
+  PostImageStyleTheme,
+  PostImageThemeMeta,
+  isValidPostImageStyleTheme,
+} from '@/lib/post-image-themes';
 import {
   CommoditySnapshot,
   CommodityType,
@@ -13,7 +20,355 @@ import {
 } from './market-rates';
 import { NewsArticle } from '@/types';
 
-export type PostImageAspect = '4:5' | '1:1';
+export { POST_IMAGE_THEMES, isValidPostImageStyleTheme };
+export type { PostImageAspect, PostImageStyleTheme, PostImageThemeMeta };
+
+let lastUsedStyleTheme: PostImageStyleTheme | null = null;
+
+function resolvePostImageStyleTheme(preferred?: PostImageStyleTheme | 'random' | string): PostImageStyleTheme {
+  const effectivePref = preferred || getFbPostImageTheme();
+  if (effectivePref && effectivePref !== 'random' && isValidPostImageStyleTheme(effectivePref)) {
+    lastUsedStyleTheme = effectivePref;
+    return effectivePref;
+  }
+  const all = POST_IMAGE_THEMES.map((t) => t.id);
+  const candidates = all.length > 1 && lastUsedStyleTheme ? all.filter((id) => id !== lastUsedStyleTheme) : all;
+  const picked = candidates[Math.floor(Math.random() * candidates.length)] || 'obsidian_glow';
+  lastUsedStyleTheme = picked;
+  return picked;
+}
+
+interface CardSurfaceSkin {
+  id: PostImageStyleTheme;
+  isLight: boolean;
+  bgCss: string;
+  patternCss: string;
+  topStripCss: string;
+  innerFrameCss: string;
+  brandMarkBg: string;
+  brandMarkText: string;
+  brandNameColor: string;
+  pillBg: string;
+  pillBorder: string;
+  pillText: string;
+  accentColor: string;
+  accentSoft: string;
+  accentBorder: string;
+  stageBg: string;
+  stageBorder: string;
+  stageRadius: string;
+  stageShadow: string;
+  headlineColor: string;
+  overviewColor: string;
+  footerBorder: string;
+  footerText: string;
+  footerStrong: string;
+  kpiBg: string;
+  kpiLabelColor: string;
+  kpiHintColor: string;
+  kpiValueColor: string;
+  livePrefix?: string;
+  monoMeta?: boolean;
+}
+
+function buildCardSurfaceSkin(
+  styleTheme: PostImageStyleTheme,
+  topicColors: { accent: string; accentSoft: string; bg1: string; bg2: string }
+): CardSurfaceSkin {
+  switch (styleTheme) {
+    case 'bloomberg_terminal':
+      return {
+        id: styleTheme,
+        isLight: false,
+        bgCss: `radial-gradient(circle at 80% 20%, rgba(255, 159, 28, 0.12) 0%, transparent 50%),
+                linear-gradient(180deg, #050608 0%, #0b0f17 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(255, 159, 28, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 159, 28, 0.05) 1px, transparent 1px);
+          background-size: 36px 36px;`,
+        topStripCss: 'linear-gradient(90deg, #ff9f1c 0%, #f59e0b 55%, #22d3ee 100%)',
+        innerFrameCss: 'border: 1.5px solid rgba(255, 159, 28, 0.22); border-radius: 16px;',
+        brandMarkBg: '#ff9f1c',
+        brandMarkText: '#050608',
+        brandNameColor: '#ff9f1c',
+        pillBg: 'rgba(255, 159, 28, 0.1)',
+        pillBorder: 'rgba(255, 159, 28, 0.35)',
+        pillText: '#fde68a',
+        accentColor: '#ff9f1c',
+        accentSoft: 'rgba(255, 159, 28, 0.14)',
+        accentBorder: 'rgba(255, 159, 28, 0.42)',
+        stageBg: 'rgba(8, 12, 20, 0.88)',
+        stageBorder: 'rgba(255, 159, 28, 0.3)',
+        stageRadius: '14px',
+        stageShadow: 'inset 0 0 40px rgba(255, 159, 28, 0.06)',
+        headlineColor: '#f8fafc',
+        overviewColor: '#cbd5e1',
+        footerBorder: 'rgba(255, 159, 28, 0.22)',
+        footerText: '#94a3b8',
+        footerStrong: '#ff9f1c',
+        kpiBg: 'rgba(10, 14, 23, 0.92)',
+        kpiLabelColor: '#cbd5e1',
+        kpiHintColor: '#fbbf24',
+        kpiValueColor: '#ff9f1c',
+        livePrefix: 'TERMINAL • ',
+        monoMeta: true,
+      };
+
+    case 'editorial_ivory':
+      return {
+        id: styleTheme,
+        isLight: true,
+        bgCss: `radial-gradient(circle at 50% 0%, rgba(217, 119, 6, 0.08) 0%, transparent 60%),
+                linear-gradient(165deg, #fcf6ec 0%, #f2e4cf 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+          background-size: 48px 48px;`,
+        topStripCss: 'linear-gradient(90deg, #9a3412 0%, #b45309 50%, #0f172a 100%)',
+        innerFrameCss: 'border: 1.5px solid rgba(15, 23, 42, 0.12); border-radius: 24px;',
+        brandMarkBg: '#0f172a',
+        brandMarkText: '#fcf6ec',
+        brandNameColor: '#0f172a',
+        pillBg: 'rgba(15, 23, 42, 0.06)',
+        pillBorder: 'rgba(15, 23, 42, 0.16)',
+        pillText: '#1e293b',
+        accentColor: '#9a3412',
+        accentSoft: 'rgba(154, 52, 18, 0.1)',
+        accentBorder: 'rgba(154, 52, 18, 0.32)',
+        stageBg: 'linear-gradient(160deg, #0b1120 0%, #172033 100%)',
+        stageBorder: 'rgba(15, 23, 42, 0.85)',
+        stageRadius: '24px',
+        stageShadow: '0 22px 44px -16px rgba(15, 23, 42, 0.28)',
+        headlineColor: '#0f172a',
+        overviewColor: '#334155',
+        footerBorder: 'rgba(15, 23, 42, 0.16)',
+        footerText: '#475569',
+        footerStrong: '#0f172a',
+        kpiBg: 'rgba(255, 252, 245, 0.88)',
+        kpiLabelColor: '#334155',
+        kpiHintColor: '#78350f',
+        kpiValueColor: '#0f172a',
+        livePrefix: 'EDITORIAL • ',
+      };
+
+    case 'swiss_minimal':
+      return {
+        id: styleTheme,
+        isLight: true,
+        bgCss: `linear-gradient(165deg, #ffffff 0%, #eef2f7 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+          background-size: 64px 64px;`,
+        topStripCss: 'linear-gradient(90deg, #dc2626 0%, #2563eb 100%)',
+        innerFrameCss: 'border: 2px solid #0f172a; border-radius: 0px;',
+        brandMarkBg: '#dc2626',
+        brandMarkText: '#ffffff',
+        brandNameColor: '#090d16',
+        pillBg: '#f1f5f9',
+        pillBorder: '#cbd5e1',
+        pillText: '#0f172a',
+        accentColor: '#dc2626',
+        accentSoft: 'rgba(220, 38, 38, 0.09)',
+        accentBorder: 'rgba(15, 23, 42, 0.22)',
+        stageBg: 'linear-gradient(155deg, #090d16 0%, #162032 100%)',
+        stageBorder: '#090d16',
+        stageRadius: '18px',
+        stageShadow: '0 20px 38px -14px rgba(9, 13, 22, 0.22)',
+        headlineColor: '#090d16',
+        overviewColor: '#334155',
+        footerBorder: '#cbd5e1',
+        footerText: '#475569',
+        footerStrong: '#090d16',
+        kpiBg: '#ffffff',
+        kpiLabelColor: '#334155',
+        kpiHintColor: '#64748b',
+        kpiValueColor: '#090d16',
+      };
+
+    case 'emerald_wealth':
+      return {
+        id: styleTheme,
+        isLight: false,
+        bgCss: `radial-gradient(circle at 50% 30%, rgba(245, 184, 61, 0.14) 0%, transparent 55%),
+                linear-gradient(160deg, #031712 0%, #082c22 55%, #041c16 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(245, 184, 61, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(245, 184, 61, 0.035) 1px, transparent 1px);
+          background-size: 54px 54px;`,
+        topStripCss: 'linear-gradient(90deg, #b45309 0%, #fde047 50%, #10b981 100%)',
+        innerFrameCss: 'border: 1.5px solid rgba(245, 184, 61, 0.28); border-radius: 28px;',
+        brandMarkBg: 'linear-gradient(135deg, #fde047, #d97706)',
+        brandMarkText: '#031712',
+        brandNameColor: '#fef3c7',
+        pillBg: 'rgba(245, 184, 61, 0.1)',
+        pillBorder: 'rgba(245, 184, 61, 0.34)',
+        pillText: '#fde68a',
+        accentColor: '#f5b83d',
+        accentSoft: 'rgba(245, 184, 61, 0.14)',
+        accentBorder: 'rgba(245, 184, 61, 0.38)',
+        stageBg: 'rgba(2, 19, 15, 0.68)',
+        stageBorder: 'rgba(52, 211, 153, 0.26)',
+        stageRadius: '28px',
+        stageShadow: 'inset 0 0 48px rgba(16, 185, 129, 0.08)',
+        headlineColor: '#f8fafc',
+        overviewColor: '#d1fae5',
+        footerBorder: 'rgba(245, 184, 61, 0.2)',
+        footerText: '#a7f3d0',
+        footerStrong: '#fde68a',
+        kpiBg: 'rgba(4, 29, 23, 0.85)',
+        kpiLabelColor: '#d1fae5',
+        kpiHintColor: '#6ee7b7',
+        kpiValueColor: '#f5b83d',
+      };
+
+    case 'crimson_gazette':
+      return {
+        id: styleTheme,
+        isLight: false,
+        bgCss: `radial-gradient(circle at 50% 32%, rgba(244, 63, 94, 0.22) 0%, transparent 56%),
+                linear-gradient(160deg, #130509 0%, #280a13 60%, #12060c 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+          background-size: 52px 52px;`,
+        topStripCss: 'linear-gradient(90deg, #e11d48 0%, #fb7185 50%, #f59e0b 100%)',
+        innerFrameCss: 'border: 1.5px solid rgba(244, 63, 94, 0.28); border-radius: 26px;',
+        brandMarkBg: 'linear-gradient(135deg, #f43f5e, #be123c)',
+        brandMarkText: '#ffffff',
+        brandNameColor: '#fff1f2',
+        pillBg: 'rgba(244, 63, 94, 0.14)',
+        pillBorder: 'rgba(251, 113, 133, 0.36)',
+        pillText: '#fecdd3',
+        accentColor: '#fb7185',
+        accentSoft: 'rgba(244, 63, 94, 0.18)',
+        accentBorder: 'rgba(251, 113, 133, 0.4)',
+        stageBg: 'rgba(20, 6, 12, 0.68)',
+        stageBorder: 'rgba(251, 113, 133, 0.24)',
+        stageRadius: '28px',
+        stageShadow: 'inset 0 0 48px rgba(244, 63, 94, 0.1)',
+        headlineColor: '#ffffff',
+        overviewColor: '#ffe4e6',
+        footerBorder: 'rgba(251, 113, 133, 0.2)',
+        footerText: '#fda4af',
+        footerStrong: '#ffffff',
+        kpiBg: 'rgba(28, 8, 16, 0.85)',
+        kpiLabelColor: '#fecdd3',
+        kpiHintColor: '#fda4af',
+        kpiValueColor: '#fb7185',
+        livePrefix: '● LIVE • ',
+      };
+
+    case 'royal_sapphire':
+      return {
+        id: styleTheme,
+        isLight: false,
+        bgCss: `radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.18) 0%, transparent 56%),
+                linear-gradient(160deg, #040d21 0%, #0b224a 55%, #071633 100%)`,
+        patternCss: `background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1.5px, transparent 1.5px);
+          background-size: 32px 32px;`,
+        topStripCss: 'linear-gradient(90deg, #0284c7 0%, #38bdf8 50%, #fbbf24 100%)',
+        innerFrameCss: 'border: 1.5px solid rgba(56, 189, 248, 0.24); border-radius: 28px;',
+        brandMarkBg: 'linear-gradient(135deg, #38bdf8, #1d4ed8)',
+        brandMarkText: '#ffffff',
+        brandNameColor: '#f0f9ff',
+        pillBg: 'rgba(56, 189, 248, 0.12)',
+        pillBorder: 'rgba(56, 189, 248, 0.34)',
+        pillText: '#bae6fd',
+        accentColor: '#38bdf8',
+        accentSoft: 'rgba(56, 189, 248, 0.16)',
+        accentBorder: 'rgba(56, 189, 248, 0.38)',
+        stageBg: 'rgba(7, 19, 44, 0.66)',
+        stageBorder: 'rgba(56, 189, 248, 0.24)',
+        stageRadius: '30px',
+        stageShadow: 'inset 0 0 44px rgba(56, 189, 248, 0.08)',
+        headlineColor: '#ffffff',
+        overviewColor: '#dbeafe',
+        footerBorder: 'rgba(56, 189, 248, 0.2)',
+        footerText: '#93c5fd',
+        footerStrong: '#f8fafc',
+        kpiBg: 'rgba(8, 22, 50, 0.85)',
+        kpiLabelColor: '#dbeafe',
+        kpiHintColor: '#7dd3fc',
+        kpiValueColor: '#fbbf24',
+      };
+
+    case 'cyber_prism':
+      return {
+        id: styleTheme,
+        isLight: false,
+        bgCss: `radial-gradient(circle at 25% 25%, rgba(34, 211, 238, 0.16) 0%, transparent 45%),
+                radial-gradient(circle at 80% 45%, rgba(236, 72, 153, 0.16) 0%, transparent 48%),
+                linear-gradient(160deg, #070414 0%, #170d33 55%, #0c0620 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(168, 85, 247, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+          background-size: 44px 44px;`,
+        topStripCss: 'linear-gradient(90deg, #22d3ee 0%, #a855f7 50%, #ec4899 100%)',
+        innerFrameCss: 'border: 1.5px solid rgba(168, 85, 247, 0.32); border-radius: 28px;',
+        brandMarkBg: 'linear-gradient(135deg, #22d3ee, #a855f7, #ec4899)',
+        brandMarkText: '#ffffff',
+        brandNameColor: '#f5f3ff',
+        pillBg: 'rgba(168, 85, 247, 0.14)',
+        pillBorder: 'rgba(34, 211, 238, 0.38)',
+        pillText: '#e9d5ff',
+        accentColor: '#22d3ee',
+        accentSoft: 'rgba(34, 211, 238, 0.14)',
+        accentBorder: 'rgba(168, 85, 247, 0.44)',
+        stageBg: 'rgba(11, 7, 26, 0.72)',
+        stageBorder: 'rgba(34, 211, 238, 0.28)',
+        stageRadius: '28px',
+        stageShadow: 'inset 0 0 48px rgba(168, 85, 247, 0.12)',
+        headlineColor: '#ffffff',
+        overviewColor: '#e9d5ff',
+        footerBorder: 'rgba(168, 85, 247, 0.25)',
+        footerText: '#c4b5fd',
+        footerStrong: '#22d3ee',
+        kpiBg: 'rgba(15, 9, 34, 0.86)',
+        kpiLabelColor: '#e9d5ff',
+        kpiHintColor: '#22d3ee',
+        kpiValueColor: '#f0abfc',
+        monoMeta: true,
+      };
+
+    case 'obsidian_glow':
+    default:
+      return {
+        id: 'obsidian_glow',
+        isLight: false,
+        bgCss: `radial-gradient(circle at 50% 35%, ${topicColors.accentSoft} 0%, transparent 55%),
+                linear-gradient(160deg, ${topicColors.bg1} 0%, ${topicColors.bg2} 100%)`,
+        patternCss: `background-image:
+          linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+          background-size: 56px 56px;`,
+        topStripCss: `linear-gradient(90deg, ${topicColors.accent}, #6366f1)`,
+        innerFrameCss: '',
+        brandMarkBg: `linear-gradient(135deg, ${topicColors.accent}, #4f46e5)`,
+        brandMarkText: '#ffffff',
+        brandNameColor: '#f8fafc',
+        pillBg: 'rgba(255,255,255,0.07)',
+        pillBorder: 'rgba(255,255,255,0.14)',
+        pillText: '#e2e8f0',
+        accentColor: topicColors.accent,
+        accentSoft: topicColors.accentSoft,
+        accentBorder: `${topicColors.accent}`,
+        stageBg: 'rgba(15, 23, 42, 0.45)',
+        stageBorder: 'rgba(255, 255, 255, 0.09)',
+        stageRadius: '32px',
+        stageShadow: 'none',
+        headlineColor: '#ffffff',
+        overviewColor: '#cbd5e1',
+        footerBorder: 'rgba(255, 255, 255, 0.1)',
+        footerText: '#94a3b8',
+        footerStrong: '#ffffff',
+        kpiBg: 'rgba(15, 23, 42, 0.8)',
+        kpiLabelColor: '#cbd5e1',
+        kpiHintColor: '#94a3b8',
+        kpiValueColor: topicColors.accent,
+      };
+  }
+}
 
 export function getPostImagesDir(): string {
   const dir = path.join(process.cwd(), 'storage', 'post-images');
@@ -397,13 +752,14 @@ function buildCommodityInfographicHtml(params: {
   kpis: CommodityHighlightKpi[];
   trendDirection: 'up' | 'down' | 'flat';
   pageUrl: string;
+  styleTheme: PostImageStyleTheme;
   width: number;
   height: number;
 }): string {
-  const { commodity, displayDate, unit, kpis, trendDirection, pageUrl, width, height } = params;
+  const { commodity, displayDate, unit, kpis, trendDirection, pageUrl, styleTheme, width, height } = params;
   const isCompact = height <= 1080;
 
-  const theme =
+  const baseTheme =
     commodity === 'gold'
       ? {
           bg1: '#090d16',
@@ -434,6 +790,12 @@ function buildCommodityInfographicHtml(params: {
             kicker: 'LPG GAS • VIETNAM',
           };
 
+  const skin = buildCardSurfaceSkin(styleTheme, baseTheme);
+  const effectiveAccent = styleTheme === 'obsidian_glow' ? baseTheme.accent : skin.accentColor;
+  const effectiveAccentSoft = styleTheme === 'obsidian_glow' ? baseTheme.accentSoft : skin.accentSoft;
+  const effectiveAccentBorder = styleTheme === 'obsidian_glow' ? baseTheme.accentBorder : skin.accentBorder;
+  const effectiveKpiValueColor = skin.isLight ? skin.kpiValueColor : baseTheme.accent;
+
   const illustrationSvg = buildCommodityIllustrationSvg(commodity, trendDirection);
 
   const kpiCardsHtml = kpis
@@ -455,6 +817,9 @@ function buildCommodityInfographicHtml(params: {
     .join('');
 
   const shortUrl = pageUrl.replace(/^https?:\/\//i, '');
+  const metaFont = skin.monoMeta
+    ? `'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace`
+    : 'inherit';
 
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -467,15 +832,30 @@ function buildCommodityInfographicHtml(params: {
     height: ${height}px;
     overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    background: radial-gradient(circle at 50% 34%, ${theme.accentSoft} 0%, transparent 55%),
-                linear-gradient(160deg, ${theme.bg1} 0%, ${theme.bg2} 100%);
-    color: #f8fafc;
+    background: ${skin.bgCss};
+    color: ${skin.headlineColor};
+  }
+  .accent-strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background: ${skin.topStripCss};
+    z-index: 4;
+  }
+  .inner-border {
+    position: absolute;
+    inset: 22px;
+    pointer-events: none;
+    z-index: 3;
+    ${skin.innerFrameCss}
   }
   .frame {
     position: relative;
     width: 100%;
     height: 100%;
-    padding: ${isCompact ? '42px 50px' : '52px 54px'};
+    padding: ${isCompact ? '44px 52px' : '54px 56px'};
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -483,10 +863,7 @@ function buildCommodityInfographicHtml(params: {
   .grid-overlay {
     position: absolute;
     inset: 0;
-    background-image:
-      linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
-    background-size: 56px 56px;
+    ${skin.patternCss}
     pointer-events: none;
   }
   .top-bar {
@@ -505,8 +882,8 @@ function buildCommodityInfographicHtml(params: {
     width: 46px;
     height: 46px;
     border-radius: 12px;
-    background: ${theme.accent};
-    color: #090d16;
+    background: ${skin.brandMarkBg};
+    color: ${skin.brandMarkText};
     font-weight: 900;
     font-size: 22px;
     display: flex;
@@ -517,25 +894,28 @@ function buildCommodityInfographicHtml(params: {
     font-size: 24px;
     font-weight: 900;
     letter-spacing: 2px;
+    color: ${skin.brandNameColor};
   }
   .date-pill {
     padding: 11px 22px;
     border-radius: 999px;
-    background: ${theme.accentSoft};
-    border: 1.5px solid ${theme.accentBorder};
-    color: ${theme.accent};
+    background: ${effectiveAccentSoft};
+    border: 1.5px solid ${effectiveAccentBorder};
+    color: ${effectiveAccent};
     font-size: 20px;
     font-weight: 800;
+    font-family: ${metaFont};
   }
   .visual-stage {
     position: relative;
     z-index: 2;
     flex: 1;
-    min-height: ${isCompact ? '420px' : '600px'};
+    min-height: ${isCompact ? '360px' : '520px'};
     margin: ${isCompact ? '14px 0' : '22px 0'};
-    border-radius: 32px;
-    background: rgba(15, 23, 42, 0.42);
-    border: 1.5px solid rgba(255, 255, 255, 0.08);
+    border-radius: ${skin.stageRadius};
+    background: ${skin.stageBg};
+    border: 1.5px solid ${skin.stageBorder};
+    box-shadow: ${skin.stageShadow};
     display: flex;
     align-items: center;
     justify-content: center;
@@ -550,8 +930,9 @@ function buildCommodityInfographicHtml(params: {
     font-size: 16px;
     font-weight: 800;
     letter-spacing: 2.2px;
-    color: ${theme.accent};
+    color: ${effectiveAccent};
     margin-bottom: 8px;
+    font-family: ${metaFont};
   }
   .title-row {
     display: flex;
@@ -565,16 +946,16 @@ function buildCommodityInfographicHtml(params: {
     font-weight: 900;
     line-height: 1.05;
     letter-spacing: -1.2px;
-    color: #ffffff;
+    color: ${skin.headlineColor};
   }
   .unit-pill {
     padding: 8px 14px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: ${skin.pillBg};
+    border: 1px solid ${skin.pillBorder};
     font-size: 15px;
     font-weight: 700;
-    color: #cbd5e1;
+    color: ${skin.pillText};
     white-space: nowrap;
   }
   .kpi-grid {
@@ -583,8 +964,8 @@ function buildCommodityInfographicHtml(params: {
     gap: 18px;
   }
   .kpi-card {
-    background: rgba(15, 23, 42, 0.8);
-    border: 1.5px solid ${theme.accentBorder};
+    background: ${skin.kpiBg};
+    border: 1.5px solid ${effectiveAccentBorder};
     border-radius: 22px;
     padding: ${isCompact ? '20px 24px' : '24px 28px'};
   }
@@ -598,12 +979,12 @@ function buildCommodityInfographicHtml(params: {
   .kpi-label {
     font-size: 20px;
     font-weight: 700;
-    color: #cbd5e1;
+    color: ${skin.kpiLabelColor};
   }
   .kpi-hint {
     font-size: 14px;
     font-weight: 700;
-    color: #94a3b8;
+    color: ${skin.kpiHintColor};
     text-transform: uppercase;
     letter-spacing: 0.8px;
   }
@@ -616,7 +997,7 @@ function buildCommodityInfographicHtml(params: {
   .kpi-value {
     font-size: ${isCompact ? '40px' : '46px'};
     font-weight: 900;
-    color: ${theme.accent};
+    color: ${effectiveKpiValueColor};
     font-variant-numeric: tabular-nums;
     letter-spacing: -1px;
   }
@@ -628,35 +1009,40 @@ function buildCommodityInfographicHtml(params: {
     white-space: nowrap;
   }
   .diff-up {
-    background: rgba(16, 185, 129, 0.2);
-    color: #34d399;
+    background: ${skin.isLight ? 'rgba(5, 150, 105, 0.14)' : 'rgba(16, 185, 129, 0.2)'};
+    color: ${skin.isLight ? '#047857' : '#34d399'};
   }
   .diff-down {
-    background: rgba(244, 63, 94, 0.2);
-    color: #fb7185;
+    background: ${skin.isLight ? 'rgba(225, 29, 72, 0.14)' : 'rgba(244, 63, 94, 0.2)'};
+    color: ${skin.isLight ? '#be123c' : '#fb7185'};
   }
   .diff-flat {
-    background: rgba(148, 163, 184, 0.16);
-    color: #cbd5e1;
+    background: ${skin.isLight ? 'rgba(100, 116, 139, 0.14)' : 'rgba(148, 163, 184, 0.16)'};
+    color: ${skin.isLight ? '#475569' : '#cbd5e1'};
   }
   .footer {
     position: relative;
     z-index: 2;
     margin-top: ${isCompact ? '18px' : '22px'};
+    padding-top: 14px;
+    border-top: 1px solid ${skin.footerBorder};
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 17px;
-    color: #94a3b8;
+    color: ${skin.footerText};
     font-weight: 600;
   }
   .footer-url {
-    color: #e2e8f0;
+    color: ${skin.footerStrong};
     font-weight: 700;
+    font-family: ${metaFont};
   }
 </style>
 </head>
 <body>
+  <div class="accent-strip"></div>
+  ${skin.innerFrameCss ? '<div class="inner-border"></div>' : ''}
   <div class="frame">
     <div class="grid-overlay"></div>
 
@@ -673,9 +1059,9 @@ function buildCommodityInfographicHtml(params: {
     </div>
 
     <div class="bottom-content">
-      <div class="kicker">${theme.kicker}</div>
+      <div class="kicker">${escapeHtml((skin.livePrefix || '') + baseTheme.kicker)}</div>
       <div class="title-row">
-        <div class="title">${theme.title}</div>
+        <div class="title">${baseTheme.title}</div>
         <div class="unit-pill">${escapeHtml(unit)}</div>
       </div>
       <div class="kpi-grid">
@@ -701,8 +1087,10 @@ export async function generateCommodityPostImage(options: {
   snapshot?: CommoditySnapshot | null;
   displayDate?: string;
   aspect?: PostImageAspect;
+  styleTheme?: PostImageStyleTheme | 'random';
 }): Promise<string> {
   const { width, height } = getDimensions(options.aspect);
+  const styleTheme = resolvePostImageStyleTheme(options.styleTheme);
   const marketData = options.marketData ?? (await fetchLatestMarketRates({ forceRefresh: false }));
   const snapshot =
     options.snapshot ?? (marketData ? buildCommoditySnapshot(options.commodity, marketData, 'vi') : null);
@@ -729,6 +1117,7 @@ export async function generateCommodityPostImage(options: {
     kpis,
     trendDirection,
     pageUrl,
+    styleTheme,
     width,
     height,
   });
@@ -743,39 +1132,63 @@ export async function generateCommodityPostImage(options: {
   logActivity(
     'SUCCESS',
     'POST_IMAGE',
-    `Đã tạo ảnh Infographic [${options.commodity.toUpperCase()}] (${width}x${height}) cho bài viết ${options.postId}: ${relPath}`
+    `Đã tạo ảnh Infographic [${options.commodity.toUpperCase()} | ${styleTheme}] (${width}x${height}) cho bài viết ${options.postId}: ${relPath}`
   );
   return relPath;
 }
 
-type NewsIllustrationTheme =
+export type NewsIllustrationTheme =
   | 'stocks'
   | 'banking'
+  | 'forex_currency'
   | 'crypto_tech'
   | 'realestate'
   | 'global_trade'
   | 'commodity'
+  | 'energy_ev'
+  | 'corporate_ma'
+  | 'macro_policy'
+  | 'consumer_retail'
+  | 'cyber_security'
   | 'breaking';
 
 function detectNewsIllustrationTheme(text: string): NewsIllustrationTheme {
   const lower = (text || '').toLowerCase();
-  if (/(chứng khoán|vn-index|cổ phiếu|hose|hnx|nasdaq|s&p|dow jones|khối ngoại|thanh khoản|stock|shares|equity|ipo|nhà đầu tư)/i.test(lower)) {
-    return 'stocks';
-  }
-  if (/(giá vàng|vàng sjc|vàng 24k|xăng dầu|dầu thô|brent|wti|petrolimex|gold|crude oil|energy)/i.test(lower)) {
+  if (/(giá vàng|vàng sjc|vàng 24k|vàng nhẫn|xăng dầu|giá xăng|dầu thô|brent|wti|petrolimex|giá gas|bình gas|\bgold\b|bullion|crude oil|金価格|原油)/i.test(lower)) {
     return 'commodity';
   }
-  if (/(ngân hàng|lãi suất|\bfed\b|tỷ giá|\busd\b|lạm phát|\bgdp\b|tiền tệ|tín dụng|bank|central bank|interest rate|inflation|economy)/i.test(lower)) {
-    return 'banking';
+  if (/(an ninh mạng|lừa đảo|bảo mật|mã độc|hacker|tấn công mạng|rò rỉ dữ liệu|sinh trắc học|định danh|cyber|ransomware|phishing|scam|data breach|セキュリティ|詐欺)/i.test(lower)) {
+    return 'cyber_security';
   }
-  if (/(bitcoin|\bbtc\b|\beth\b|crypto|tiền mã hóa|blockchain|\bai\b|trí tuệ nhân tạo|công nghệ|bán dẫn|chip|nvidia|apple|openai|tech)/i.test(lower)) {
+  if (/(xe điện|\bev\b|vinfast|tesla|\bbyd\b|trạm sạc|pin xe|năng lượng tái tạo|điện mặt trời|điện gió|điện hạt nhân|quy hoạch điện|\bevn\b|giá điện|solar|renewable|clean energy|battery|電気自動車|再生可能エネルギー)/i.test(lower)) {
+    return 'energy_ev';
+  }
+  if (/(tỷ giá|ngoại tệ|ngoại hối|usd\/vnd|\bdxy\b|đồng yên|nhân dân tệ|đồng euro|phá giá tiền|dự trữ ngoại hối|forex|\bfx\b|exchange rate|\bjpy\b|\beur\b|\bcny\b|円安|円高|為替)/i.test(lower)) {
+    return 'forex_currency';
+  }
+  if (/(chứng khoán|vn-index|vnindex|cổ phiếu|hose|hnx|upcom|nasdaq|s&p|dow jones|nikkei|khối ngoại|thanh khoản|cổ tức|\bstock\b|shares|equity|\bipo\b|nhà đầu tư|株価|日経平均|株式)/i.test(lower)) {
+    return 'stocks';
+  }
+  if (/(bitcoin|\bbtc\b|\beth\b|ethereum|crypto|tiền mã hóa|tiền ảo|blockchain|\bai\b|trí tuệ nhân tạo|công nghệ|bán dẫn|chip|nvidia|apple|openai|chatgpt|semiconductor|tech|ビットコイン|半導体|人工知能)/i.test(lower)) {
     return 'crypto_tech';
   }
-  if (/(bất động sản|chung cư|nhà đất|đất đai|đô thị|dự án nhà|real estate|housing|property|mortgage)/i.test(lower)) {
+  if (/(bất động sản|chung cư|nhà đất|đất nền|đất đai|nhà ở xã hội|đô thị|dự án nhà|sổ đỏ|real estate|housing|property|mortgage|不動産|住宅)/i.test(lower)) {
     return 'realestate';
   }
-  if (/(xuất khẩu|nhập khẩu|thuế quan|thương mại|tariff|trade|global|quốc tế|hải quan|vận tải biển|chuỗi cung ứng)/i.test(lower)) {
+  if (/(ngân hàng|lãi suất|\bfed\b|nhnn|lạm phát|\bgdp\b|tiền tệ|tín dụng|nợ xấu|bank|central bank|interest rate|inflation|economy|金利|銀行|インフレ)/i.test(lower)) {
+    return 'banking';
+  }
+  if (/(thuế|ngân sách|đầu tư công|quốc hội|chính phủ|kho bạc|trái phiếu chính phủ|gói kích thích|tài khóa|nghị định|fiscal|treasury|tax|stimulus|public debt|国債|税制|財政)/i.test(lower)) {
+    return 'macro_policy';
+  }
+  if (/(xuất khẩu|nhập khẩu|thuế quan|thương mại|hải quan|vận tải biển|chuỗi cung ứng|logistics|\bfdi\b|tariff|trade|global|supply chain|輸出|輸入|関税|貿易)/i.test(lower)) {
     return 'global_trade';
+  }
+  if (/(sáp nhập|\bm&a\b|thâu tóm|thương vụ|tập đoàn|doanh nghiệp|lợi nhuận|doanh thu|báo cáo tài chính|tỷ phú|\bceo\b|tái cơ cấu|phá sản|earnings|revenue|merger|acquisition|billionaire|決算|買収|企業)/i.test(lower)) {
+    return 'corporate_ma';
+  }
+  if (/(tiêu dùng|bán lẻ|siêu thị|thương mại điện tử|shopee|tiktok shop|hàng không|du lịch|vé máy bay|việc làm|tiền lương|nhân sự|retail|e-commerce|airline|tourism|consumer|layoff|小売|観光|雇用)/i.test(lower)) {
+    return 'consumer_retail';
   }
   return 'breaking';
 }
@@ -1032,6 +1445,261 @@ function buildNewsIllustrationSvg(theme: NewsIllustrationTheme): {
         svg: buildCommodityIllustrationSvg('gold', 'up'),
       };
 
+    case 'forex_currency':
+      return {
+        accent: '#22d3ee',
+        accentSoft: 'rgba(34, 211, 238, 0.18)',
+        bg1: '#05101c',
+        bg2: '#0d263b',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="fxGlow" cx="50%" cy="48%" r="52%">
+              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.38"/>
+              <stop offset="60%" stop-color="#fbbf24" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="#05101c" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="fxCoinGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="50%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+            <linearGradient id="fxCoinCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a5f3fc"/>
+              <stop offset="50%" stop-color="#06b6d4"/>
+              <stop offset="100%" stop-color="#0e7490"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="290" rx="420" ry="240" fill="url(#fxGlow)"/>
+          <!-- Exchange orbital arrows -->
+          <path d="M 270 185 C 380 75 580 75 690 185" fill="none" stroke="#22d3ee" stroke-width="6" stroke-linecap="round"/>
+          <polygon points="704,198 666,188 692,162" fill="#22d3ee"/>
+          <path d="M 690 395 C 580 505 380 505 270 395" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+          <polygon points="256,382 294,392 268,418" fill="#fbbf24"/>
+          <!-- Spread pulse wave -->
+          <path d="M 90 290 Q 200 225 310 290 T 530 290 T 750 290 T 870 250" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="8 8" opacity="0.5"/>
+          <!-- Primary USD Disc -->
+          <g transform="translate(365, 290)">
+            <circle r="112" fill="url(#fxCoinGold)" stroke="#fef9c3" stroke-width="5"/>
+            <circle r="88" fill="none" stroke="#78350f" stroke-width="2.5" stroke-dasharray="6 6" opacity="0.6"/>
+            <text x="0" y="34" text-anchor="middle" fill="#78350f" font-size="102" font-weight="900">$</text>
+          </g>
+          <!-- Secondary Global FX Disc -->
+          <g transform="translate(595, 290)">
+            <circle r="112" fill="url(#fxCoinCyan)" stroke="#ecfeff" stroke-width="5"/>
+            <circle r="88" fill="none" stroke="#083344" stroke-width="2.5" stroke-dasharray="6 6" opacity="0.6"/>
+            <text x="0" y="32" text-anchor="middle" fill="#083344" font-size="94" font-weight="900">¥€</text>
+          </g>
+          <!-- Satellite badges -->
+          <g transform="translate(175, 165)">
+            <circle r="38" fill="rgba(15,23,42,0.85)" stroke="#22d3ee" stroke-width="3"/>
+            <text x="0" y="10" text-anchor="middle" fill="#22d3ee" font-size="28" font-weight="900">₫</text>
+          </g>
+          <g transform="translate(785, 415)">
+            <circle r="38" fill="rgba(15,23,42,0.85)" stroke="#fbbf24" stroke-width="3"/>
+            <text x="0" y="10" text-anchor="middle" fill="#fbbf24" font-size="24" font-weight="900">FX</text>
+          </g>
+        </svg>`,
+      };
+
+    case 'energy_ev':
+      return {
+        accent: '#10b981',
+        accentSoft: 'rgba(16, 185, 129, 0.18)',
+        bg1: '#041410',
+        bg2: '#0b2c24',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="evGlow" cx="50%" cy="48%" r="52%">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.42"/>
+              <stop offset="60%" stop-color="#22d3ee" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#041410" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="evCell" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#34d399"/>
+              <stop offset="100%" stop-color="#059669"/>
+            </linearGradient>
+            <linearGradient id="evBolt" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="100%" stop-color="#34d399"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="290" rx="420" ry="240" fill="url(#evGlow)"/>
+          <!-- Clean energy orbital arcs -->
+          <circle cx="480" cy="290" r="225" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="14 10" opacity="0.35"/>
+          <circle cx="480" cy="290" r="175" fill="none" stroke="#22d3ee" stroke-width="1.5" opacity="0.28"/>
+          <!-- High-capacity EV Power Cell -->
+          <g transform="translate(260, 175)">
+            <rect x="0" y="0" width="410" height="230" rx="32" fill="rgba(6, 36, 28, 0.9)" stroke="#34d399" stroke-width="5"/>
+            <rect x="410" y="72" width="32" height="86" rx="10" fill="#34d399"/>
+            <!--Glowing Charge Bars -->
+            <rect x="34" y="36" width="74" height="158" rx="14" fill="url(#evCell)"/>
+            <rect x="128" y="36" width="74" height="158" rx="14" fill="url(#evCell)"/>
+            <rect x="222" y="36" width="74" height="158" rx="14" fill="url(#evCell)"/>
+            <rect x="316" y="36" width="60" height="158" rx="14" fill="#34d399" opacity="0.35"/>
+          </g>
+          <!-- Center Lightning Surge Emblem -->
+          <polygon points="505,112 418,286 484,286 452,468 562,272 492,272" fill="url(#evBolt)" stroke="#ffffff" stroke-width="3"/>
+          <!-- Energy nodes -->
+          <circle cx="170" cy="210" r="11" fill="#34d399"/>
+          <circle cx="790" cy="200" r="13" fill="#22d3ee"/>
+          <circle cx="775" cy="390" r="9" fill="#fde047"/>
+        </svg>`,
+      };
+
+    case 'corporate_ma':
+      return {
+        accent: '#fbbf24',
+        accentSoft: 'rgba(251, 191, 36, 0.18)',
+        bg1: '#0d0b1e',
+        bg2: '#1d183b',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="maGlow" cx="50%" cy="48%" r="52%">
+              <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.34"/>
+              <stop offset="60%" stop-color="#818cf8" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#0d0b1e" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="maGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="55%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+            <linearGradient id="maIndigo" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a5b4fc"/>
+              <stop offset="100%" stop-color="#4f46e5"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="290" rx="420" ry="240" fill="url(#maGlow)"/>
+          <!-- Ascending quarterly revenue bars backdrop -->
+          <g opacity="0.32">
+            <rect x="150" y="340" width="54" height="140" rx="10" fill="#818cf8"/>
+            <rect x="240" y="290" width="54" height="190" rx="10" fill="#818cf8"/>
+            <rect x="666" y="220" width="54" height="260" rx="10" fill="#fbbf24"/>
+            <rect x="756" y="150" width="54" height="330" rx="10" fill="#fde047"/>
+          </g>
+          <!-- Interlocking M&A Corporate Diamonds -->
+          <g transform="translate(410, 290) rotate(45)">
+            <rect x="-115" y="-115" width="230" height="230" rx="28" fill="rgba(15,23,42,0.82)" stroke="url(#maIndigo)" stroke-width="8"/>
+          </g>
+          <g transform="translate(550, 290) rotate(45)">
+            <rect x="-115" y="-115" width="230" height="230" rx="28" fill="rgba(30,27,75,0.72)" stroke="url(#maGold)" stroke-width="8"/>
+          </g>
+          <!-- Synergy Crown Core -->
+          <circle cx="480" cy="290" r="46" fill="url(#maGold)"/>
+          <polygon points="456,302 464,272 480,288 496,272 504,302" fill="#451a03"/>
+        </svg>`,
+      };
+
+    case 'macro_policy':
+      return {
+        accent: '#eab308',
+        accentSoft: 'rgba(234, 179, 8, 0.18)',
+        bg1: '#0c101a',
+        bg2: '#1a2234',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="mpGlow" cx="50%" cy="46%" r="52%">
+              <stop offset="0%" stop-color="#eab308" stop-opacity="0.36"/>
+              <stop offset="100%" stop-color="#0c101a" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="mpGold" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="100%" stop-color="#ca8a04"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="285" rx="410" ry="235" fill="url(#mpGlow)"/>
+          <!-- Scales of Fiscal & Monetary Policy -->
+          <rect x="340" y="465" width="280" height="28" rx="12" fill="url(#mpGold)"/>
+          <rect x="466" y="135" width="28" height="335" rx="8" fill="url(#mpGold)"/>
+          <circle cx="480" cy="128" r="28" fill="#fef08a" stroke="#ca8a04" stroke-width="5"/>
+          <!-- Balance Beam -->
+          <line x1="210" y1="195" x2="750" y2="175" stroke="#fde047" stroke-width="10" stroke-linecap="round"/>
+          <!-- Left Scale Pan -->
+          <line x1="230" y1="195" x2="180" y2="325" stroke="#cbd5e1" stroke-width="3.5"/>
+          <line x1="230" y1="195" x2="280" y2="325" stroke="#cbd5e1" stroke-width="3.5"/>
+          <path d="M 150 325 Q 230 390 310 325 Z" fill="url(#mpGold)"/>
+          <!-- Right Scale Pan -->
+          <line x1="730" y1="175" x2="680" y2="305" stroke="#cbd5e1" stroke-width="3.5"/>
+          <line x1="730" y1="175" x2="780" y2="305" stroke="#cbd5e1" stroke-width="3.5"/>
+          <path d="M 650 305 Q 730 370 810 305 Z" fill="url(#mpGold)"/>
+        </svg>`,
+      };
+
+    case 'consumer_retail':
+      return {
+        accent: '#fb7185',
+        accentSoft: 'rgba(251, 113, 133, 0.18)',
+        bg1: '#140914',
+        bg2: '#291228',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="crGlow" cx="50%" cy="48%" r="52%">
+              <stop offset="0%" stop-color="#fb7185" stop-opacity="0.38"/>
+              <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#140914" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="crBag" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fb7185"/>
+              <stop offset="100%" stop-color="#e11d48"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="290" rx="420" ry="240" fill="url(#crGlow)"/>
+          <!-- Upward demand trajectory -->
+          <path d="M 120 430 Q 310 390 480 280 T 840 135" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 10"/>
+          <!-- Stylized Commerce Tote / Retail Cube -->
+          <g transform="translate(335, 165)">
+            <path d="M 85 55 C 85 -15 205 -15 205 55" fill="none" stroke="#fde047" stroke-width="12" stroke-linecap="round"/>
+            <rect x="20" y="55" width="250" height="255" rx="30" fill="url(#crBag)" stroke="#ffe4e6" stroke-width="4"/>
+            <circle cx="95" cy="100" r="12" fill="#ffe4e6"/>
+            <circle cx="195" cy="100" r="12" fill="#ffe4e6"/>
+            <!-- Growth tag inside bag -->
+            <rect x="65" y="155" width="160" height="88" rx="18" fill="rgba(15,23,42,0.35)"/>
+            <text x="145" y="212" text-anchor="middle" fill="#ffffff" font-size="44" font-weight="900">▲ +%</text>
+          </g>
+          <!-- Floating rating & commerce badges -->
+          <circle cx="235" cy="220" r="34" fill="#fbbf24" opacity="0.9"/>
+          <circle cx="735" cy="245" r="42" fill="#f43f5e" stroke="#ffe4e6" stroke-width="3"/>
+        </svg>`,
+      };
+
+    case 'cyber_security':
+      return {
+        accent: '#2dd4bf',
+        accentSoft: 'rgba(45, 212, 191, 0.18)',
+        bg1: '#041417',
+        bg2: '#0a292f',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="csGlow" cx="50%" cy="48%" r="52%">
+              <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.4"/>
+              <stop offset="60%" stop-color="#0ea5e9" stop-opacity="0.15"/>
+              <stop offset="100%" stop-color="#041417" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="csShield" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#2dd4bf"/>
+              <stop offset="100%" stop-color="#0284c7"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="290" rx="420" ry="240" fill="url(#csGlow)"/>
+          <!-- Radar scan rings -->
+          <circle cx="480" cy="290" r="230" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="8 10" opacity="0.32"/>
+          <circle cx="480" cy="290" r="175" fill="none" stroke="#38bdf8" stroke-width="2" opacity="0.28"/>
+          <!-- Cyber Shield -->
+          <path d="M 480 95 L 650 162 V 292 C 650 398 576 472 480 505 C 384 472 310 398 310 292 V 162 Z" fill="rgba(8, 32, 38, 0.9)" stroke="url(#csShield)" stroke-width="7"/>
+          <path d="M 480 132 L 616 186 V 288 C 616 372 558 434 480 462 C 402 434 344 372 344 288 V 186 Z" fill="url(#csShield)" opacity="0.2"/>
+          <!-- Padlock Core -->
+          <rect x="432" y="272" width="96" height="82" rx="16" fill="#2dd4bf"/>
+          <path d="M 452 272 V 242 C 452 222 508 222 508 242 V 272" fill="none" stroke="#ccfbf1" stroke-width="12" stroke-linecap="round"/>
+          <circle cx="480" cy="312" r="11" fill="#042f2e"/>
+        </svg>`,
+      };
+
     default:
       return {
         accent: '#f43f5e',
@@ -1104,11 +1772,13 @@ function buildNewsCardHtml(params: {
   geo: string;
   displayDate: string;
   illustration: ReturnType<typeof buildNewsIllustrationSvg>;
+  styleTheme: PostImageStyleTheme;
   width: number;
   height: number;
 }): string {
-  const { headline, overviewLine, categoryLabel, geo, displayDate, illustration, width, height } = params;
+  const { headline, overviewLine, categoryLabel, geo, displayDate, illustration, styleTheme, width, height } = params;
   const isCompact = height <= 1080;
+  const skin = buildCardSurfaceSkin(styleTheme, illustration);
   const headlineLen = headline.length;
   const headlineSize =
     headlineLen > 85
@@ -1123,6 +1793,10 @@ function buildNewsCardHtml(params: {
           ? 52
           : 58;
 
+  const metaFont = skin.monoMeta
+    ? `'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace`
+    : 'inherit';
+
   return `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1134,9 +1808,8 @@ function buildNewsCardHtml(params: {
     height: ${height}px;
     overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    background: radial-gradient(circle at 50% 35%, ${illustration.accentSoft} 0%, transparent 55%),
-                linear-gradient(160deg, ${illustration.bg1} 0%, ${illustration.bg2} 100%);
-    color: #f8fafc;
+    background: ${skin.bgCss};
+    color: ${skin.headlineColor};
   }
   .accent-strip {
     position: absolute;
@@ -1144,13 +1817,21 @@ function buildNewsCardHtml(params: {
     left: 0;
     right: 0;
     height: 10px;
-    background: linear-gradient(90deg, ${illustration.accent}, #6366f1);
+    background: ${skin.topStripCss};
+    z-index: 4;
+  }
+  .inner-border {
+    position: absolute;
+    inset: 22px;
+    pointer-events: none;
+    z-index: 3;
+    ${skin.innerFrameCss}
   }
   .frame {
     position: relative;
     width: 100%;
     height: 100%;
-    padding: ${isCompact ? '44px 50px' : '54px 54px'};
+    padding: ${isCompact ? '44px 52px' : '54px 56px'};
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -1158,10 +1839,7 @@ function buildNewsCardHtml(params: {
   .grid-overlay {
     position: absolute;
     inset: 0;
-    background-image:
-      linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
-    background-size: 56px 56px;
+    ${skin.patternCss}
     pointer-events: none;
   }
   .top-bar {
@@ -1180,8 +1858,8 @@ function buildNewsCardHtml(params: {
     width: 46px;
     height: 46px;
     border-radius: 12px;
-    background: linear-gradient(135deg, ${illustration.accent}, #4f46e5);
-    color: #ffffff;
+    background: ${skin.brandMarkBg};
+    color: ${skin.brandMarkText};
     font-weight: 900;
     font-size: 22px;
     display: flex;
@@ -1192,35 +1870,38 @@ function buildNewsCardHtml(params: {
     font-size: 24px;
     font-weight: 900;
     letter-spacing: 2px;
+    color: ${skin.brandNameColor};
   }
   .meta-pills {
     display: flex;
     align-items: center;
     gap: 10px;
+    font-family: ${metaFont};
   }
   .pill {
     padding: 9px 18px;
     border-radius: 999px;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.14);
+    background: ${skin.pillBg};
+    border: 1px solid ${skin.pillBorder};
     font-size: 18px;
     font-weight: 700;
-    color: #e2e8f0;
+    color: ${skin.pillText};
   }
   .pill-geo {
-    background: ${illustration.accentSoft};
-    border-color: ${illustration.accent};
-    color: ${illustration.accent};
+    background: ${skin.accentSoft};
+    border-color: ${skin.accentBorder};
+    color: ${skin.accentColor};
   }
   .visual-stage {
     position: relative;
     z-index: 2;
     flex: 1;
-    min-height: ${isCompact ? '430px' : '620px'};
+    min-height: ${isCompact ? '370px' : '520px'};
     margin: ${isCompact ? '16px 0' : '24px 0'};
-    border-radius: 32px;
-    background: rgba(15, 23, 42, 0.45);
-    border: 1.5px solid rgba(255, 255, 255, 0.09);
+    border-radius: ${skin.stageRadius};
+    background: ${skin.stageBg};
+    border: 1.5px solid ${skin.stageBorder};
+    box-shadow: ${skin.stageShadow};
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1235,20 +1916,21 @@ function buildNewsCardHtml(params: {
     display: inline-block;
     padding: 7px 16px;
     border-radius: 8px;
-    background: ${illustration.accentSoft};
-    border-left: 5px solid ${illustration.accent};
-    color: ${illustration.accent};
+    background: ${skin.accentSoft};
+    border-left: 5px solid ${skin.accentColor};
+    color: ${skin.accentColor};
     font-size: 16px;
     font-weight: 800;
     letter-spacing: 1.6px;
     margin-bottom: 16px;
+    font-family: ${metaFont};
   }
   .headline {
     font-size: ${headlineSize}px;
     font-weight: 900;
     line-height: 1.16;
     letter-spacing: -1px;
-    color: #ffffff;
+    color: ${skin.headlineColor};
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -1259,7 +1941,7 @@ function buildNewsCardHtml(params: {
     font-size: ${isCompact ? '22px' : '24px'};
     line-height: 1.4;
     font-weight: 500;
-    color: #cbd5e1;
+    color: ${skin.overviewColor};
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -1268,22 +1950,24 @@ function buildNewsCardHtml(params: {
   .footer {
     margin-top: ${isCompact ? '18px' : '24px'};
     padding-top: 16px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid ${skin.footerBorder};
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 17px;
-    color: #94a3b8;
+    color: ${skin.footerText};
     font-weight: 600;
   }
   .footer-brand {
-    color: #ffffff;
+    color: ${skin.footerStrong};
     font-weight: 800;
+    font-family: ${metaFont};
   }
 </style>
 </head>
 <body>
   <div class="accent-strip"></div>
+  ${skin.innerFrameCss ? '<div class="inner-border"></div>' : ''}
   <div class="frame">
     <div class="grid-overlay"></div>
 
@@ -1303,7 +1987,7 @@ function buildNewsCardHtml(params: {
     </div>
 
     <div class="bottom-content">
-      <div class="category-tag">${escapeHtml(categoryLabel)}</div>
+      <div class="category-tag">${escapeHtml((skin.livePrefix || '') + categoryLabel)}</div>
       <div class="headline">${escapeHtml(headline)}</div>
       ${overviewLine ? `<div class="overview">${escapeHtml(overviewLine)}</div>` : ''}
       <div class="footer">
@@ -1328,8 +2012,10 @@ export async function generateNewsPostImage(options: {
   language?: string;
   sources?: string[];
   aspect?: PostImageAspect;
+  styleTheme?: PostImageStyleTheme | 'random';
 }): Promise<string> {
   const { width, height } = getDimensions(options.aspect);
+  const styleTheme = resolvePostImageStyleTheme(options.styleTheme);
   const geo = (options.geo || 'VN').toUpperCase();
   const lang = (options.language || 'vi').toLowerCase();
   const isFinance = (options.category || 'finance') === 'finance';
@@ -1359,6 +2045,7 @@ export async function generateNewsPostImage(options: {
     geo,
     displayDate,
     illustration,
+    styleTheme,
     width,
     height,
   });
@@ -1373,7 +2060,7 @@ export async function generateNewsPostImage(options: {
   logActivity(
     'SUCCESS',
     'POST_IMAGE',
-    `Đã tạo ảnh News Card [${theme}] (${width}x${height}) cho bài viết ${options.postId}: ${relPath}`
+    `Đã tạo ảnh News Card [${theme} | ${styleTheme}] (${width}x${height}) cho bài viết ${options.postId}: ${relPath}`
   );
   return relPath;
 }
@@ -1424,7 +2111,7 @@ export function replaceAutoGeneratedPostImage(existingPaths: string[], newCardPa
  */
 export async function generateAndAttachImageForPost(
   postId: string,
-  options?: { aspect?: PostImageAspect }
+  options?: { aspect?: PostImageAspect; styleTheme?: PostImageStyleTheme | 'random' }
 ): Promise<{ imagePath: string; imagePaths: string[] }> {
   const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as
     | {
@@ -1457,6 +2144,7 @@ export async function generateAndAttachImageForPost(
       marketData,
       displayDate,
       aspect: options?.aspect,
+      styleTheme: options?.styleTheme || 'random',
     });
   } else {
     let category = 'finance';
@@ -1483,6 +2171,7 @@ export async function generateAndAttachImageForPost(
       language: row.language || 'vi',
       sources,
       aspect: options?.aspect,
+      styleTheme: options?.styleTheme,
     });
   }
 

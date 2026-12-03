@@ -348,6 +348,7 @@ export function initSchema(database: Database.Database) {
       daily_commodity_last_run_gas: '',
       fb_post_auto_image: 'true',
       fb_post_image_aspect: '4:5',
+      fb_post_image_theme: 'random',
     };
 
     const insertSettingStmt = database.prepare(`
@@ -662,6 +663,14 @@ export function getFbPostImageAspect(): '4:5' | '1:1' {
     return getSetting('fb_post_image_aspect', '4:5') === '1:1' ? '1:1' : '4:5';
   } catch {
     return '4:5';
+  }
+}
+
+export function getFbPostImageTheme(): string {
+  try {
+    return getSetting('fb_post_image_theme', 'random') || 'random';
+  } catch {
+    return 'random';
   }
 }
 

@@ -4,8 +4,10 @@ import path from 'node:path';
 import db, { logActivity } from '@/lib/db';
 import {
   PostImageAspect,
+  PostImageStyleTheme,
   generateAndAttachImageForPost,
   getPostImagesDir,
+  isValidPostImageStyleTheme,
   parsePostImagePaths,
 } from '@/services/post-image-generator';
 
@@ -106,8 +108,12 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const aspect: PostImageAspect | undefined =
       body.aspect === '1:1' || body.aspect === '4:5' ? body.aspect : undefined;
+    const styleTheme: PostImageStyleTheme | 'random' | undefined =
+      body.styleTheme === 'random' || isValidPostImageStyleTheme(body.styleTheme)
+        ? body.styleTheme
+        : undefined;
 
-    const generated = await generateAndAttachImageForPost(id, { aspect });
+    const generated = await generateAndAttachImageForPost(id, { aspect, styleTheme });
     return NextResponse.json({
       success: true,
       imagePath: generated.imagePath,

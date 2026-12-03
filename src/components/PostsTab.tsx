@@ -27,6 +27,7 @@ import {
 import FacebookIcon from './FacebookIcon';
 import Pagination from './Pagination';
 import { formatDateTime } from '@/lib/date';
+import { POST_IMAGE_THEMES } from '@/lib/post-image-themes';
 import { useI18n } from '@/context/I18nThemeContext';
 
 interface PostsTabProps {
@@ -92,8 +93,18 @@ export default function PostsTab({
   const [localImagesMap, setLocalImagesMap] = useState<Record<string, string[]>>({});
   const [uploadingImagePostId, setUploadingImagePostId] = useState<string | null>(null);
   const [generatingImagePostId, setGeneratingImagePostId] = useState<string | null>(null);
+  const [selectedCardThemeMap, setSelectedCardThemeMap] = useState<Record<string, string>>({});
   const [previewPostImage, setPreviewPostImage] = useState<string | null>(null);
   const [imageActionError, setImageActionError] = useState<Record<string, string>>({});
+
+  const CARD_STYLE_THEME_OPTIONS = [
+    { value: 'random', labelVi: '🎨 Theme: Ngẫu nhiên', labelEn: '🎨 Theme: Random' },
+    ...POST_IMAGE_THEMES.map((t) => ({
+      value: t.id,
+      labelVi: t.labelVi,
+      labelEn: t.labelEn,
+    })),
+  ];
 
   const getPostImages = (post: PostItem): string[] => {
     if (localImagesMap[post.id] !== undefined) {
@@ -134,11 +145,12 @@ export default function PostsTab({
   const handleGeneratePostImage = async (postId: string) => {
     setGeneratingImagePostId(postId);
     setImageActionError((prev) => ({ ...prev, [postId]: '' }));
+    const styleTheme = selectedCardThemeMap[postId] || 'random';
     try {
       const res = await fetch(`/api/posts/${postId}/images`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'generate' }),
+        body: JSON.stringify({ action: 'generate', styleTheme }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -648,7 +660,7 @@ export default function PostsTab({
                                   : `Attached Facebook Images (${postImages.length})`}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <label
                                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
                                   isUploadingImg || isPublishing
@@ -674,6 +686,29 @@ export default function PostsTab({
                                   }}
                                 />
                               </label>
+
+                              <select
+                                value={selectedCardThemeMap[post.id] || 'random'}
+                                disabled={isGeneratingImg || isPublishing}
+                                onChange={(e) =>
+                                  setSelectedCardThemeMap((prev) => ({
+                                    ...prev,
+                                    [post.id]: e.target.value,
+                                  }))
+                                }
+                                className="px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-slate-700 dark:text-slate-200 focus:outline-hidden focus:border-indigo-500 disabled:opacity-50 cursor-pointer"
+                                title={
+                                  lang === 'vi'
+                                    ? 'Chọn giao diện Theme cho ảnh Card'
+                                    : 'Select Card Style Theme'
+                                }
+                              >
+                                {CARD_STYLE_THEME_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {lang === 'vi' ? opt.labelVi : opt.labelEn}
+                                  </option>
+                                ))}
+                              </select>
 
                               <button
                                 type="button"
