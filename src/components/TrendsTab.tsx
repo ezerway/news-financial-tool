@@ -201,6 +201,7 @@ export default function TrendsTab({
               <option value="SG">🇸🇬 Singapore</option>
               <option value="GB">🇬🇧 {lang === 'vi' ? 'Anh' : 'UK'}</option>
               <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản' : 'Japan'}</option>
+              <option value="IN">🇮🇳 {lang === 'vi' ? 'Ấn Độ' : 'India'}</option>
               <option value="all">{t('region_all')}</option>
             </select>
 

@@ -480,6 +480,7 @@ export async function uploadFacebookReel(
       'GB': 'United Kingdom',
       'SG': 'Singapore',
       'JP': 'Japan',
+      'IN': 'India',
       'VN': 'Vietnam',
       'CA': 'Canada',
       'AU': 'Australia',

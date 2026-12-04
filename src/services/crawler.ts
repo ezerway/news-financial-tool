@@ -101,6 +101,22 @@ const REGION_SEARCH_CONFIG: Record<
     preferredDomains: ['nikkei.com', 'news.yahoo.co.jp', 'nhk.or.jp', 'reuters.com', 'bloomberg.co.jp', 'asahi.com', 'mainichi.jp', 'yomiuri.co.jp', 'toyokeizai.net'],
     defaultSource: '日本経済ニュース',
   },
+  IN: {
+    suffix: 'India business financial market news',
+    ddgKl: 'in-en',
+    preferredDomains: [
+      'economictimes.indiatimes.com',
+      'livemint.com',
+      'moneycontrol.com',
+      'business-standard.com',
+      'financialexpress.com',
+      'cnbctv18.com',
+      'ndtvprofit.com',
+      'reuters.com',
+      'bloomberg.com',
+    ],
+    defaultSource: 'India Financial News',
+  },
 };
 
 export async function findExactNewsSources(

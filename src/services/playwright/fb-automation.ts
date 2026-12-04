@@ -446,6 +446,7 @@ export async function executePublishAndComment(
       GB: 'United Kingdom',
       SG: 'Singapore',
       JP: 'Japan',
+      IN: 'India',
     };
     const targetCountry = (post.geo && mapCountries[post.geo.toUpperCase()]) || post.geo || 'Vietnam';
     logActivity('INFO', 'PUBLISH', `Đang nhập target country "${targetCountry}"...`);

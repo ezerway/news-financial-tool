@@ -2385,6 +2385,7 @@ export default function SettingsTab({
                   <option value="SG">🇸🇬 Singapore (SG)</option>
                   <option value="GB">🇬🇧 {lang === 'vi' ? 'Vương quốc Anh (GB)' : 'United Kingdom (GB)'}</option>
                   <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản (JP)' : 'Japan (JP)'}</option>
+                  <option value="IN">🇮🇳 {lang === 'vi' ? 'Ấn Độ (IN)' : 'India (IN)'}</option>
                 </select>
               </div>
             </div>
@@ -2434,6 +2435,7 @@ export default function SettingsTab({
                     { id: 'SG', label: '🇸🇬 SG' },
                     { id: 'GB', label: '🇬🇧 GB' },
                     { id: 'JP', label: '🇯🇵 JP' },
+                    { id: 'IN', label: '🇮🇳 IN' },
                   ].map((g) => {
                     let currentList: string[] = [];
                     try {

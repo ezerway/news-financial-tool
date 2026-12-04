@@ -47,6 +47,7 @@ export function getRegionHashtags(geo?: string, language?: string): string {
     if (g === 'SG') return '#Singapore #SG #GlobalNews';
     if (g === 'US') return '#USA #US #UnitedStates #GlobalNews';
     if (g === 'GB' || g === 'UK') return '#UK #Britain #UnitedKingdom #GlobalNews';
+    if (g === 'IN') return '#India #IN #IndianMarket #GlobalNews';
     if (g === 'CA') return '#Canada #CA #GlobalNews';
     if (g === 'AU') return '#Australia #AU #GlobalNews';
     return '#GlobalNews #WorldNews';
@@ -57,6 +58,7 @@ export function getRegionHashtags(geo?: string, language?: string): string {
   if (g === 'US') return '#TinQuocTe #HoaKy #My #US';
   if (g === 'GB' || g === 'UK') return '#TinQuocTe #AnhQuoc #UK';
   if (g === 'JP') return '#TinQuocTe #NhatBan #JP';
+  if (g === 'IN') return '#TinQuocTe #AnDo #IN';
   return '#TinTrongNuoc #VietNam';
 }
 

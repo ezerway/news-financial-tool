@@ -421,6 +421,7 @@ export default function PostsTab({
             <option value="SG">🇸🇬 Singapore</option>
             <option value="GB">🇬🇧 {lang === 'vi' ? 'Anh' : 'UK'}</option>
             <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản' : 'Japan'}</option>
+            <option value="IN">🇮🇳 {lang === 'vi' ? 'Ấn Độ' : 'India'}</option>
           </select>
 
           {/* Media Filter */}

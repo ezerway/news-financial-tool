@@ -1169,13 +1169,13 @@ function detectNewsIllustrationTheme(text: string): NewsIllustrationTheme {
   if (/(xe điện|\bev\b|vinfast|tesla|\bbyd\b|trạm sạc|pin xe|năng lượng tái tạo|điện mặt trời|điện gió|điện hạt nhân|quy hoạch điện|\bevn\b|giá điện|solar|renewable|clean energy|battery|電気自動車|再生可能エネルギー)/i.test(lower)) {
     return 'energy_ev';
   }
-  if (/(ô tô|xe hơi|xe máy|xe cộ|xe xăng|xe hybrid|xe tải|xe khách|xe buýt|xe sang|siêu xe|đăng kiểm|biển số|giao thông|lệ phí trước bạ|toyota|honda|hyundai|\bkia\b|mazda|ford|mercedes|\bbmw\b|audi|porsche|lexus|mitsubishi|suzuki|yamaha|thaco|automotive|car sales|automaker|vehicle|motorcycle|自動車|バイク|車両)/i.test(lower)) {
+  if (/(ô tô|xe hơi|xe máy|xe cộ|xe xăng|xe hybrid|xe tải|xe khách|xe buýt|xe sang|siêu xe|đăng kiểm|biển số|giao thông|lệ phí trước bạ|toyota|honda|hyundai|\bkia\b|mazda|ford|mercedes|\bbmw\b|audi|porsche|lexus|mitsubishi|suzuki|yamaha|thaco|maruti|mahindra|tata motors|bajaj|automotive|car sales|automaker|vehicle|motorcycle|自動車|バイク|車両)/i.test(lower)) {
     return 'vehicles';
   }
-  if (/(tỷ giá|ngoại tệ|ngoại hối|usd\/vnd|\bdxy\b|đồng yên|nhân dân tệ|đồng euro|phá giá tiền|dự trữ ngoại hối|forex|\bfx\b|exchange rate|\bjpy\b|\beur\b|\bcny\b|円安|円高|為替)/i.test(lower)) {
+  if (/(tỷ giá|ngoại tệ|ngoại hối|usd\/vnd|usd\/inr|\bdxy\b|đồng yên|nhân dân tệ|đồng euro|rupee|\binr\b|phá giá tiền|dự trữ ngoại hối|forex|\bfx\b|exchange rate|\bjpy\b|\beur\b|\bcny\b|円安|円高|為替)/i.test(lower)) {
     return 'forex_currency';
   }
-  if (/(chứng khoán|vn-index|vnindex|cổ phiếu|hose|hnx|upcom|nasdaq|s&p|dow jones|nikkei|khối ngoại|thanh khoản|cổ tức|\bstock\b|shares|equity|\bipo\b|nhà đầu tư|株価|日経平均|株式)/i.test(lower)) {
+  if (/(chứng khoán|vn-index|vnindex|cổ phiếu|hose|hnx|upcom|nasdaq|s&p|dow jones|nikkei|nifty|sensex|\bbse\b|\bnse\b|\bsebi\b|khối ngoại|thanh khoản|cổ tức|\bstock\b|shares|equity|\bipo\b|nhà đầu tư|株価|日経平均|株式)/i.test(lower)) {
     return 'stocks';
   }
   if (/(bitcoin|\bbtc\b|\beth\b|ethereum|crypto|tiền mã hóa|tiền ảo|blockchain|\bai\b|trí tuệ nhân tạo|công nghệ|bán dẫn|chip|nvidia|apple|openai|chatgpt|semiconductor|tech|ビットコイン|半導体|人工知能)/i.test(lower)) {
@@ -1184,10 +1184,10 @@ function detectNewsIllustrationTheme(text: string): NewsIllustrationTheme {
   if (/(bất động sản|chung cư|nhà đất|đất nền|đất đai|nhà ở xã hội|đô thị|dự án nhà|sổ đỏ|real estate|housing|property|mortgage|不動産|住宅)/i.test(lower)) {
     return 'realestate';
   }
-  if (/(ngân hàng|lãi suất|\bfed\b|nhnn|lạm phát|\bgdp\b|tiền tệ|tín dụng|nợ xấu|bank|central bank|interest rate|inflation|economy|金利|銀行|インフレ)/i.test(lower)) {
+  if (/(ngân hàng|lãi suất|\bfed\b|\brbi\b|reserve bank of india|nhnn|lạm phát|\bgdp\b|tiền tệ|tín dụng|nợ xấu|bank|central bank|interest rate|inflation|economy|金利|銀行|インフレ)/i.test(lower)) {
     return 'banking';
   }
-  if (/(tỷ phú|doanh nhân|chủ tịch|tổng giám đốc|thủ tướng|tổng thống|chủ tịch nước|bộ trưởng|thống đốc|nhà sáng lập|người giàu|người dân|người lao động|nhân vật|diễn viên|ca sĩ|cầu thủ|vận động viên|elon musk|donald trump|warren buffett|jensen huang|tim cook|sam altman|phạm nhật vượng|trương gia bình|nguyễn thị phương thảo|billionaire|founder|president|minister|politician|celebrity|people|person|workforce|citizen|人物|大統領|首相|億万長者)/i.test(lower)) {
+  if (/(tỷ phú|doanh nhân|chủ tịch|tổng giám đốc|thủ tướng|tổng thống|chủ tịch nước|bộ trưởng|thống đốc|nhà sáng lập|người giàu|người dân|người lao động|nhân vật|diễn viên|ca sĩ|cầu thủ|vận động viên|elon musk|donald trump|warren buffett|jensen huang|tim cook|sam altman|phạm nhật vượng|trương gia bình|nguyễn thị phương thảo|narendra modi|mukesh ambani|gautam adani|billionaire|founder|president|minister|politician|celebrity|people|person|workforce|citizen|人物|大統領|首相|億万長者)/i.test(lower)) {
     return 'people';
   }
   if (/(thuế|ngân sách|đầu tư công|quốc hội|chính phủ|kho bạc|trái phiếu chính phủ|gói kích thích|tài khóa|nghị định|fiscal|treasury|tax|stimulus|public debt|国債|税制|財政)/i.test(lower)) {
