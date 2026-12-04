@@ -1145,7 +1145,10 @@ export type NewsIllustrationTheme =
   | 'realestate'
   | 'global_trade'
   | 'commodity'
+  | 'fuel_oil'
+  | 'vehicles'
   | 'energy_ev'
+  | 'people'
   | 'corporate_ma'
   | 'macro_policy'
   | 'consumer_retail'
@@ -1154,7 +1157,10 @@ export type NewsIllustrationTheme =
 
 function detectNewsIllustrationTheme(text: string): NewsIllustrationTheme {
   const lower = (text || '').toLowerCase();
-  if (/(giá vàng|vàng sjc|vàng 24k|vàng nhẫn|xăng dầu|giá xăng|dầu thô|brent|wti|petrolimex|giá gas|bình gas|\bgold\b|bullion|crude oil|金価格|原油)/i.test(lower)) {
+  if (/(xăng dầu|giá xăng|xăng ron|xăng e5|xăng e10|dầu diesel|dầu hỏa|dầu mazut|dầu thô|dầu mỏ|khí đốt|khí hóa lỏng|\bbrent\b|\bwti\b|\bopec\b|petrolimex|pvoil|pv gas|giá gas|bình gas|cây xăng|lọc dầu|gasoline|petrol|diesel|crude oil|oil price|natural gas|ガソリン|原油|石油)/i.test(lower)) {
+    return 'fuel_oil';
+  }
+  if (/(giá vàng|vàng sjc|vàng 24k|vàng nhẫn|\bgold\b|bullion|bạc nguyên chất|giá bạc|cà phê|hồ tiêu|lúa gạo|金価格|銀価格)/i.test(lower)) {
     return 'commodity';
   }
   if (/(an ninh mạng|lừa đảo|bảo mật|mã độc|hacker|tấn công mạng|rò rỉ dữ liệu|sinh trắc học|định danh|cyber|ransomware|phishing|scam|data breach|セキュリティ|詐欺)/i.test(lower)) {
@@ -1162,6 +1168,9 @@ function detectNewsIllustrationTheme(text: string): NewsIllustrationTheme {
   }
   if (/(xe điện|\bev\b|vinfast|tesla|\bbyd\b|trạm sạc|pin xe|năng lượng tái tạo|điện mặt trời|điện gió|điện hạt nhân|quy hoạch điện|\bevn\b|giá điện|solar|renewable|clean energy|battery|電気自動車|再生可能エネルギー)/i.test(lower)) {
     return 'energy_ev';
+  }
+  if (/(ô tô|xe hơi|xe máy|xe cộ|xe xăng|xe hybrid|xe tải|xe khách|xe buýt|xe sang|siêu xe|đăng kiểm|biển số|giao thông|lệ phí trước bạ|toyota|honda|hyundai|\bkia\b|mazda|ford|mercedes|\bbmw\b|audi|porsche|lexus|mitsubishi|suzuki|yamaha|thaco|automotive|car sales|automaker|vehicle|motorcycle|自動車|バイク|車両)/i.test(lower)) {
+    return 'vehicles';
   }
   if (/(tỷ giá|ngoại tệ|ngoại hối|usd\/vnd|\bdxy\b|đồng yên|nhân dân tệ|đồng euro|phá giá tiền|dự trữ ngoại hối|forex|\bfx\b|exchange rate|\bjpy\b|\beur\b|\bcny\b|円安|円高|為替)/i.test(lower)) {
     return 'forex_currency';
@@ -1178,13 +1187,16 @@ function detectNewsIllustrationTheme(text: string): NewsIllustrationTheme {
   if (/(ngân hàng|lãi suất|\bfed\b|nhnn|lạm phát|\bgdp\b|tiền tệ|tín dụng|nợ xấu|bank|central bank|interest rate|inflation|economy|金利|銀行|インフレ)/i.test(lower)) {
     return 'banking';
   }
+  if (/(tỷ phú|doanh nhân|chủ tịch|tổng giám đốc|thủ tướng|tổng thống|chủ tịch nước|bộ trưởng|thống đốc|nhà sáng lập|người giàu|người dân|người lao động|nhân vật|diễn viên|ca sĩ|cầu thủ|vận động viên|elon musk|donald trump|warren buffett|jensen huang|tim cook|sam altman|phạm nhật vượng|trương gia bình|nguyễn thị phương thảo|billionaire|founder|president|minister|politician|celebrity|people|person|workforce|citizen|人物|大統領|首相|億万長者)/i.test(lower)) {
+    return 'people';
+  }
   if (/(thuế|ngân sách|đầu tư công|quốc hội|chính phủ|kho bạc|trái phiếu chính phủ|gói kích thích|tài khóa|nghị định|fiscal|treasury|tax|stimulus|public debt|国債|税制|財政)/i.test(lower)) {
     return 'macro_policy';
   }
   if (/(xuất khẩu|nhập khẩu|thuế quan|thương mại|hải quan|vận tải biển|chuỗi cung ứng|logistics|\bfdi\b|tariff|trade|global|supply chain|輸出|輸入|関税|貿易)/i.test(lower)) {
     return 'global_trade';
   }
-  if (/(sáp nhập|\bm&a\b|thâu tóm|thương vụ|tập đoàn|doanh nghiệp|lợi nhuận|doanh thu|báo cáo tài chính|tỷ phú|\bceo\b|tái cơ cấu|phá sản|earnings|revenue|merger|acquisition|billionaire|決算|買収|企業)/i.test(lower)) {
+  if (/(sáp nhập|\bm&a\b|thâu tóm|thương vụ|tập đoàn|doanh nghiệp|lợi nhuận|doanh thu|báo cáo tài chính|\bceo\b|tái cơ cấu|phá sản|earnings|revenue|merger|acquisition|決算|買収|企業)/i.test(lower)) {
     return 'corporate_ma';
   }
   if (/(tiêu dùng|bán lẻ|siêu thị|thương mại điện tử|shopee|tiktok shop|hàng không|du lịch|vé máy bay|việc làm|tiền lương|nhân sự|retail|e-commerce|airline|tourism|consumer|layoff|小売|観光|雇用)/i.test(lower)) {
@@ -1545,6 +1557,178 @@ function buildNewsIllustrationSvg(theme: NewsIllustrationTheme): {
           <circle cx="170" cy="210" r="11" fill="#34d399"/>
           <circle cx="790" cy="200" r="13" fill="#22d3ee"/>
           <circle cx="775" cy="390" r="9" fill="#fde047"/>
+        </svg>`,
+      };
+
+    case 'fuel_oil':
+      return {
+        accent: '#f97316',
+        accentSoft: 'rgba(249, 115, 22, 0.18)',
+        bg1: '#0d0906',
+        bg2: '#23160c',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="oilGlow" cx="50%" cy="48%" r="54%">
+              <stop offset="0%" stop-color="#f97316" stop-opacity="0.4"/>
+              <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#0d0906" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="oilDrop" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="48%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#9a3412"/>
+            </linearGradient>
+            <linearGradient id="pumpBody" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#292018"/>
+              <stop offset="100%" stop-color="#140f0b"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="290" rx="430" ry="240" fill="url(#oilGlow)"/>
+          <circle cx="480" cy="290" r="228" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="12 10" opacity="0.34"/>
+          <circle cx="480" cy="290" r="178" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.22"/>
+          <!-- Modern Fuel Dispenser Station -->
+          <g transform="translate(270, 120)">
+            <rect x="0" y="0" width="210" height="330" rx="26" fill="url(#pumpBody)" stroke="#f97316" stroke-width="4"/>
+            <rect x="26" y="34" width="158" height="92" rx="14" fill="#0c0a09" stroke="#fbbf24" stroke-width="2.5"/>
+            <text x="105" y="76" text-anchor="middle" fill="#fbbf24" font-size="22" font-weight="900" font-family="ui-monospace, monospace">RON95 / OIL</text>
+            <rect x="44" y="92" width="122" height="14" rx="7" fill="#f97316" opacity="0.85"/>
+            <!-- Gauge bars -->
+            <rect x="28" y="156" width="154" height="16" rx="8" fill="#fbbf24" opacity="0.24"/>
+            <rect x="28" y="156" width="114" height="16" rx="8" fill="#f97316"/>
+            <rect x="28" y="188" width="154" height="16" rx="8" fill="#fbbf24" opacity="0.18"/>
+            <rect x="28" y="188" width="84" height="16" rx="8" fill="#fbbf24"/>
+            <!-- Base pedestal -->
+            <rect x="-16" y="324" width="242" height="22" rx="10" fill="#f97316"/>
+            <!-- Fuel hose & nozzle -->
+            <path d="M 210 95 C 268 95, 274 265, 232 285 C 206 298, 210 240, 210 218" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+            <rect x="242" y="76" width="26" height="54" rx="8" fill="#f97316" stroke="#fde68a" stroke-width="2.5"/>
+          </g>
+          <!-- Hero Glowing Oil / Energy Droplet -->
+          <g transform="translate(565, 136)">
+            <path d="M 92 0 C 92 0, 184 128, 184 202 C 184 256, 142 296, 92 296 C 42 296, 0 256, 0 202 C 0 128, 92 0, 92 0 Z" fill="url(#oilDrop)" stroke="#fef08a" stroke-width="3.5"/>
+            <path d="M 56 202 C 56 226, 72 246, 94 252" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.68"/>
+          </g>
+          <!-- Floating market pills -->
+          <g transform="translate(115, 200)">
+            <rect x="0" y="0" width="122" height="44" rx="22" fill="rgba(249, 115, 22, 0.16)" stroke="#f97316" stroke-width="2"/>
+            <text x="61" y="29" text-anchor="middle" fill="#fed7aa" font-size="18" font-weight="800" font-family="ui-monospace, monospace">BRENT</text>
+          </g>
+          <g transform="translate(755, 420)">
+            <rect x="0" y="0" width="110" height="44" rx="22" fill="rgba(251, 191, 36, 0.16)" stroke="#fbbf24" stroke-width="2"/>
+            <text x="55" y="29" text-anchor="middle" fill="#fef08a" font-size="18" font-weight="800" font-family="ui-monospace, monospace">WTI</text>
+          </g>
+        </svg>`,
+      };
+
+    case 'vehicles':
+      return {
+        accent: '#38bdf8',
+        accentSoft: 'rgba(56, 189, 248, 0.18)',
+        bg1: '#070b14',
+        bg2: '#132038',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="vehGlow" cx="50%" cy="54%" r="55%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.38"/>
+              <stop offset="55%" stop-color="#ef4444" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="carBody" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="50%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+            <linearGradient id="speedArc" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="65%" stop-color="#818cf8"/>
+              <stop offset="100%" stop-color="#ef4444"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="310" rx="440" ry="225" fill="url(#vehGlow)"/>
+          <!-- Digital Speedometer Gauge Arc -->
+          <path d="M 225 320 A 255 255 0 0 1 735 320" fill="none" stroke="rgba(148, 163, 184, 0.2)" stroke-width="14" stroke-linecap="round"/>
+          <path d="M 225 320 A 255 255 0 0 1 680 175" fill="none" stroke="url(#speedArc)" stroke-width="14" stroke-linecap="round"/>
+          <!-- Speed Motion Lines -->
+          <line x1="90" y1="255" x2="225" y2="255" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+          <line x1="120" y1="286" x2="210" y2="286" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" opacity="0.4"/>
+          <line x1="745" y1="255" x2="870" y2="255" stroke="#ef4444" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+          <!-- Sleek Aerodynamic Coupe Silhouette -->
+          <g transform="translate(165, 225)">
+            <path d="M 48 152 L 96 104 L 222 54 C 296 36, 398 38, 468 78 L 575 112 C 612 122, 628 144, 628 168 L 628 190 L 36 190 L 36 172 C 36 160, 40 156, 48 152 Z" fill="url(#carBody)" stroke="#38bdf8" stroke-width="4.5" stroke-linejoin="round"/>
+            <!-- Cabin Glass -->
+            <path d="M 218 68 C 288 54, 378 56, 438 88 L 468 112 L 154 112 Z" fill="#0ea5e9" fill-opacity="0.28" stroke="#7dd3fc" stroke-width="2.5"/>
+            <!-- Glowing Front LED Headlight -->
+            <polygon points="552,126 616,136 606,154 544,142" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2"/>
+            <!-- Glowing Rear Crimson Taillight -->
+            <rect x="44" y="132" width="44" height="16" rx="6" fill="#ef4444"/>
+            <!-- Alloy Wheels -->
+            <g transform="translate(158, 190)">
+              <circle cx="0" cy="0" r="54" fill="#090d16" stroke="#94a3b8" stroke-width="8"/>
+              <circle cx="0" cy="0" r="28" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/>
+              <circle cx="0" cy="0" r="9" fill="#38bdf8"/>
+            </g>
+            <g transform="translate(496, 190)">
+              <circle cx="0" cy="0" r="54" fill="#090d16" stroke="#94a3b8" stroke-width="8"/>
+              <circle cx="0" cy="0" r="28" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/>
+              <circle cx="0" cy="0" r="9" fill="#38bdf8"/>
+            </g>
+          </g>
+          <!-- Road Horizon Line -->
+          <line x1="110" y1="472" x2="850" y2="472" stroke="#38bdf8" stroke-width="3" opacity="0.45"/>
+          <line x1="250" y1="490" x2="710" y2="490" stroke="#94a3b8" stroke-width="2" stroke-dasharray="28 18" opacity="0.35"/>
+        </svg>`,
+      };
+
+    case 'people':
+      return {
+        accent: '#c084fc',
+        accentSoft: 'rgba(192, 132, 252, 0.18)',
+        bg1: '#0c0a1d',
+        bg2: '#1f173d',
+        svg: `
+        <svg viewBox="0 0 960 580" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="pplGlow" cx="50%" cy="44%" r="54%">
+              <stop offset="0%" stop-color="#c084fc" stop-opacity="0.42"/>
+              <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#0c0a1d" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="heroFig" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#e9d5ff"/>
+              <stop offset="55%" stop-color="#a855f7"/>
+              <stop offset="100%" stop-color="#6b21a8"/>
+            </linearGradient>
+            <linearGradient id="sideFig" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#94a3b8"/>
+              <stop offset="100%" stop-color="#334155"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="480" cy="275" rx="420" ry="240" fill="url(#pplGlow)"/>
+          <!-- Editorial Portrait Spotlight Rings -->
+          <circle cx="480" cy="285" r="228" fill="none" stroke="#c084fc" stroke-width="2" stroke-dasharray="12 10" opacity="0.38"/>
+          <circle cx="480" cy="285" r="176" fill="none" stroke="#fbbf24" stroke-width="1.8" opacity="0.32"/>
+          <!-- Flanking People Silhouettes -->
+          <g opacity="0.62">
+            <circle cx="280" cy="240" r="46" fill="url(#sideFig)" stroke="#c084fc" stroke-width="2.5"/>
+            <path d="M 192 430 C 192 356, 228 312, 280 312 C 332 312, 368 356, 368 430 Z" fill="url(#sideFig)" stroke="#c084fc" stroke-width="2.5"/>
+            <circle cx="680" cy="240" r="46" fill="url(#sideFig)" stroke="#c084fc" stroke-width="2.5"/>
+            <path d="M 592 430 C 592 356, 628 312, 680 312 C 732 312, 768 356, 768 430 Z" fill="url(#sideFig)" stroke="#c084fc" stroke-width="2.5"/>
+          </g>
+          <!-- Central Spotlight Hero Figure -->
+          <g>
+            <circle cx="480" cy="196" r="64" fill="url(#heroFig)" stroke="#fef08a" stroke-width="4"/>
+            <path d="M 352 456 C 352 356, 404 294, 480 294 C 556 294, 608 356, 608 456 Z" fill="url(#heroFig)" stroke="#fef08a" stroke-width="4"/>
+            <!-- Subtle executive collar accent -->
+            <polygon points="452,296 480,356 508,296" fill="#0c0a1d" opacity="0.72"/>
+            <polygon points="472,306 480,348 488,306" fill="#fbbf24"/>
+          </g>
+          <!-- Editorial Reticle Corners -->
+          <path d="M 210 132 L 210 100 L 242 100" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M 750 132 L 750 100 L 718 100" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M 210 448 L 210 480 L 242 480" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M 750 448 L 750 480 L 718 480" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
         </svg>`,
       };
 
