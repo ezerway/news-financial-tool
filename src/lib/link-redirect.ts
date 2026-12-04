@@ -2,7 +2,7 @@ import { isRedirectProxyEnabled } from './db';
 
 /**
  * Tiện ích chuyển đổi liên kết trong phần bình luận (comment link) sang dạng:
- * https://financial-news.ezerway.com/go/?to=[target_url]&ref=[platform]&pid=[post_or_reel_id]
+ * https://financial-news.ezerway.com/go/?to=[target_url]&ref=[platform]&pid=[post_or_reel_id]&country=[VN|US|GB|SG|JP|IN]
  * Ngoại lệ: Nếu trùng domain (financial-news.ezerway.com hoặc ezerway.com) hoặc tắt Setting thì giữ nguyên.
  */
 
@@ -12,6 +12,7 @@ export const REDIRECT_BASE_URL = `https://${REDIRECT_BASE_DOMAIN}/go/?to=`;
 export interface RedirectTrackingMeta {
   ref?: string;
   pid?: string;
+  country?: string;
 }
 
 /**
@@ -23,7 +24,7 @@ export function isSameDomain(url: string): boolean {
 }
 
 function appendTrackingMeta(redirectUrl: string, meta?: RedirectTrackingMeta): string {
-  if (!meta || (!meta.ref && !meta.pid)) return redirectUrl;
+  if (!meta || (!meta.ref && !meta.pid && !meta.country)) return redirectUrl;
   try {
     const parsed = new URL(redirectUrl);
     if (meta.ref && !parsed.searchParams.has('ref')) {
@@ -31,6 +32,12 @@ function appendTrackingMeta(redirectUrl: string, meta?: RedirectTrackingMeta): s
     }
     if (meta.pid && !parsed.searchParams.has('pid')) {
       parsed.searchParams.set('pid', meta.pid);
+    }
+    if (meta.country && !parsed.searchParams.has('country')) {
+      const normalizedCountry = meta.country.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+      if (normalizedCountry) {
+        parsed.searchParams.set('country', normalizedCountry);
+      }
     }
     return parsed.toString();
   } catch {

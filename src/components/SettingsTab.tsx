@@ -1921,8 +1921,8 @@ export default function SettingsTab({
                 </div>
                 <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
                   {lang === 'vi'
-                    ? 'Tự động convert link nguồn trong bình luận về dạng https://financial-news.ezerway.com/go/?to=[target_url] (trừ các link trùng domain).'
-                    : 'Automatically converts comment links to https://financial-news.ezerway.com/go/?to=[target_url] (except same-domain links).'}
+                    ? 'Tự động convert link nguồn trong bình luận về dạng https://financial-news.ezerway.com/go/?to=[target_url]&country=[geo] (trừ các link trùng domain).'
+                    : 'Automatically converts comment links to https://financial-news.ezerway.com/go/?to=[target_url]&country=[geo] (except same-domain links).'}
                 </p>
               </div>
               <button

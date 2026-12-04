@@ -535,6 +535,7 @@ export async function executePublishAndComment(
       const comments = convertCommentLinks(post.comment_content || '', false, {
         ref: 'fb',
         pid: post.id,
+        country: post.geo || 'VN',
       })
         .split('|')
         .map((c) => replaceDateWildcards(c.trim()))
@@ -788,6 +789,7 @@ export async function executeCommentOnly(
     const comments = convertCommentLinks(post.comment_content || '', false, {
       ref: 'fb',
       pid: post.id,
+      country: post.geo || 'VN',
     })
       .split('|')
       .map((c) => replaceDateWildcards(c.trim()))

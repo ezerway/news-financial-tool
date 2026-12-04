@@ -73,10 +73,12 @@ export function createReel(data: {
   const status = data.status || (data.scheduled_at ? 'scheduled' : 'draft');
   const videoFilename = data.video_filename || path.basename(data.video_path);
   const caption = data.caption || '';
-  const commentContent = data.comment_content ? convertCommentLinks(data.comment_content) : null;
+  const geo = data.geo || 'VN';
+  const commentContent = data.comment_content
+    ? convertCommentLinks(data.comment_content, false, { pid: id, country: geo })
+    : null;
   const commentStatus = commentContent ? 'idle' : null;
   const scheduledAt = data.scheduled_at || null;
-  const geo = data.geo || 'VN';
   const language = data.language || 'vi';
   const trendId = data.trend_id || null;
 
@@ -110,7 +112,11 @@ export function updateReel(
   }
   if (data.comment_content !== undefined) {
     updates.push('comment_content = ?');
-    values.push(data.comment_content ? convertCommentLinks(data.comment_content) : null);
+    values.push(
+      data.comment_content
+        ? convertCommentLinks(data.comment_content, false, { pid: id, country: current.geo || 'VN' })
+        : null
+    );
   }
   if (data.comment_status !== undefined) {
     updates.push('comment_status = ?');
@@ -381,7 +387,11 @@ export async function publishReelById(
         reelId: reel.id,
         filePath: reel.video_path,
         content: reel.caption || '',
-        comment: reel.comment_content || '',
+        comment: convertCommentLinks(reel.comment_content || '', false, {
+          ref: 'fb_reel',
+          pid: reel.id,
+          country: reel.geo || 'VN',
+        }),
         geo: reel.geo || 'VN',
         headless,
       });
@@ -578,7 +588,11 @@ export async function publishTikTokReelById(
       reelId: reel.id,
       filePath: reel.video_path,
       content: reel.caption || '',
-      comment: reel.comment_content || '',
+      comment: convertCommentLinks(reel.comment_content || '', false, {
+        ref: 'tiktok',
+        pid: reel.id,
+        country: reel.geo || 'VN',
+      }),
       headless,
     });
 
@@ -726,7 +740,11 @@ export async function publishYouTubeReelById(
       reelId: reel.id,
       filePath: reel.video_path,
       content: reel.caption || '',
-      comment: reel.comment_content || '',
+      comment: convertCommentLinks(reel.comment_content || '', false, {
+        ref: 'youtube',
+        pid: reel.id,
+        country: reel.geo || 'VN',
+      }),
       geo: reel.geo || 'VN',
       scheduledAt: reel.scheduled_at,
       headless,
@@ -858,7 +876,11 @@ export async function publishZaloReelById(
       reelId: reel.id,
       filePath: reel.video_path,
       content: reel.caption || '',
-      comment: reel.comment_content || '',
+      comment: convertCommentLinks(reel.comment_content || '', false, {
+        ref: 'zalo',
+        pid: reel.id,
+        country: reel.geo || 'VN',
+      }),
       headless,
     });
 
@@ -1188,7 +1210,12 @@ export async function postCommentToPlatform(
   if (!rawComment) {
     return { success: false, message: 'Reel chưa có nội dung bình luận' };
   }
-  const commentToPost = convertCommentLinks(rawComment);
+  const refPlatform = platform === 'facebook' ? 'fb_reel' : platform;
+  const commentToPost = convertCommentLinks(rawComment, false, {
+    ref: refPlatform,
+    pid: reel.id,
+    country: reel.geo || 'VN',
+  });
 
   const targetUrl = config.getUrl(reel);
   if (!targetUrl) {

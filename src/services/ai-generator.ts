@@ -583,9 +583,9 @@ ${articleSummaries}
     commentContent = buildCanonicalSourceComment(exactArticles, sourceUrls, targetLang);
   }
 
-  // Tự động chuyển đổi các link nguồn sang dạng https://financial-news.ezerway.com/go/?to=[target_url]
+  // Tự động chuyển đổi các link nguồn sang dạng https://financial-news.ezerway.com/go/?to=[target_url]&country=[geo]
   if (commentContent) {
-    commentContent = convertCommentLinks(commentContent);
+    commentContent = convertCommentLinks(commentContent, false, { country: trend.geo || 'VN' });
   }
 
   // ĐẢM BẢO BẢO VỆ ĐA TẦNG: Tuyệt đối không lưu raw JSON { "post_content": ... } vào DB
