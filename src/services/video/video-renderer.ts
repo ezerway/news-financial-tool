@@ -441,7 +441,7 @@ export async function renderTrendVideo(
 
     const articlesList = (trend.articles || [])
       .filter((a) => a.url && !a.url.includes('google.com'))
-      .map((a, i) => `${i + 1}. 【${a.source || '報道'}】: ${convertToRedirectUrl(a.url)}`)
+      .map((a, i) => `${i + 1}. 【${a.source || '報道'}】: ${convertToRedirectUrl(a.url, false, { country: trend.geo || 'JP' })}`)
       .join('\n');
 
     commentContent = articlesList
@@ -452,7 +452,7 @@ export async function renderTrendVideo(
 
     const articlesList = (trend.articles || [])
       .filter((a) => a.url && !a.url.includes('google.com'))
-      .map((a, i) => `${i + 1}. [${a.source || 'News'}]: ${convertToRedirectUrl(a.url)}`)
+      .map((a, i) => `${i + 1}. [${a.source || 'News'}]: ${convertToRedirectUrl(a.url, false, { country: trend.geo || 'US' })}`)
       .join('\n');
 
     commentContent = articlesList
@@ -463,7 +463,7 @@ export async function renderTrendVideo(
 
     const articlesList = (trend.articles || [])
       .filter((a) => a.url && !a.url.includes('google.com'))
-      .map((a, i) => `${i + 1}. [${a.source || 'Báo chí'}]: ${convertToRedirectUrl(a.url)}`)
+      .map((a, i) => `${i + 1}. [${a.source || 'Báo chí'}]: ${convertToRedirectUrl(a.url, false, { country: trend.geo || 'VN' })}`)
       .join('\n');
 
     commentContent = articlesList

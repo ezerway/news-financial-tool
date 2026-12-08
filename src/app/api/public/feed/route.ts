@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
     const limitParam = parseInt(searchParams.get('limit') || '50', 10);
     const limit = Math.min(Math.max(Number.isFinite(limitParam) ? limitParam : 50, 1), 200);
     const statusFilter = searchParams.get('status') || 'published';
-    const geoFilter = searchParams.get('geo')?.toUpperCase() || '';
+    const geoFilter = (searchParams.get('country') || searchParams.get('geo') || '').trim().toUpperCase();
     const langFilter = searchParams.get('lang')?.toLowerCase() || '';
     const sinceFilter = searchParams.get('since') || '';
 
@@ -214,19 +214,33 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    // Latest active trending keywords (public summary)
-    const trendingRows = db
-      .prepare(
-        `
-        SELECT id, title, geo, approx_traffic, category, created_at
-        FROM trends
-        ORDER BY created_at DESC
-        LIMIT 12
-      `
-      )
-      .all() as any[];
+    // Latest active trending keywords (public summary, filtered by country/geo if requested)
+    const trendingRows = geoFilter
+      ? (db
+          .prepare(
+            `
+            SELECT id, title, geo, approx_traffic, category, created_at
+            FROM trends
+            WHERE UPPER(geo) = ?
+            ORDER BY created_at DESC
+            LIMIT 12
+          `
+          )
+          .all(geoFilter) as any[])
+      : (db
+          .prepare(
+            `
+            SELECT id, title, geo, approx_traffic, category, created_at
+            FROM trends
+            ORDER BY created_at DESC
+            LIMIT 12
+          `
+          )
+          .all() as any[]);
 
     // Published 9:16 short videos (Reels / TikTok / Shorts / Zalo) for /videos/ hub
+    const videoGeoClause = geoFilter ? 'AND UPPER(r.geo) = ?' : '';
+    const videoParams = geoFilter ? [geoFilter] : [];
     const videoRows = db
       .prepare(
         `
@@ -252,11 +266,12 @@ export async function GET(req: NextRequest) {
           (r.youtube_post_url IS NOT NULL AND r.youtube_post_url != '') OR
           (r.zalo_post_url IS NOT NULL AND r.zalo_post_url != '')
         )
+        ${videoGeoClause}
         ORDER BY COALESCE(r.published_at, r.created_at) DESC
         LIMIT 30
       `
       )
-      .all() as any[];
+      .all(...videoParams) as any[];
 
     const videos = videoRows.map((v) => {
       const socialLinks: Record<string, string> = {};
@@ -282,6 +297,7 @@ export async function GET(req: NextRequest) {
       {
         success: true,
         generated_at: new Date().toISOString(),
+        country: geoFilter || null,
         count: articles.length,
         articles,
         videos,

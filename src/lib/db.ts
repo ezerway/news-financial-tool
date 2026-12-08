@@ -773,6 +773,7 @@ export function resolveTargetLanguage(geo = 'VN'): string {
     case 'US':
     case 'GB':
     case 'SG':
+    case 'IN':
       return 'en';
     default:
       return 'en';

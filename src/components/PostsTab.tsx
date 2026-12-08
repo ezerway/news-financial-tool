@@ -421,6 +421,7 @@ export default function PostsTab({
             <option value="SG">🇸🇬 Singapore</option>
             <option value="GB">🇬🇧 {lang === 'vi' ? 'Anh' : 'UK'}</option>
             <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản' : 'Japan'}</option>
+            <option value="IN">🇮🇳 {lang === 'vi' ? 'Ấn Độ' : 'India'}</option>
           </select>
 
           {/* Media Filter */}
@@ -798,7 +799,7 @@ export default function PostsTab({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--app-border)] text-xs">
                   {/* Left: Meta links & options */}
                   <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
-                    <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar">
+                    <div className="flex flex-wrap items-center gap-1.5 py-0.5">
                       {post.fb_post_url && (
                         <a
                           href={post.fb_post_url}
@@ -847,11 +848,11 @@ export default function PostsTab({
                     ) : (
                       <>
                         {/* Secondary Toolbar: Edit, Regenerate, Comment, Edit link, Delete */}
-                        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                           <button
                             type="button"
                             onClick={() => handleStartEdit(post)}
-                            className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center cursor-pointer h-8"
+                            className="btn btn-sm btn-secondary px-2.5 justify-center cursor-pointer h-8 shrink-0"
                           >
                             {t('btn_edit')}
                           </button>
@@ -861,10 +862,10 @@ export default function PostsTab({
                             type="button"
                             onClick={() => handleLocalRegenerate(post.id)}
                             disabled={isPublishing || isCommenting || regeneratingId === post.id || localRegeneratingId === post.id}
-                            className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 h-8 whitespace-nowrap"
+                            className="btn btn-sm btn-secondary px-2.5 flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 h-8 whitespace-nowrap"
                             title={lang === 'vi' ? 'Yêu cầu AI viết lại nội dung bài đăng này' : 'Regenerate post content with AI'}
                           >
-                            <Sparkles className={`w-3.5 h-3.5 text-indigo-500 ${(regeneratingId === post.id || localRegeneratingId === post.id) ? 'animate-spin' : ''}`} />
+                            <Sparkles className={`w-3.5 h-3.5 shrink-0 text-indigo-500 ${(regeneratingId === post.id || localRegeneratingId === post.id) ? 'animate-spin' : ''}`} />
                             <span>
                               {(regeneratingId === post.id || localRegeneratingId === post.id)
                                 ? (lang === 'vi' ? 'Đang viết...' : 'Regenerating...')
@@ -892,7 +893,7 @@ export default function PostsTab({
                                 setCustomPostUrl(post.fb_post_url || '');
                               }}
                               disabled={isCommenting || isCommentQueued}
-                              className="btn btn-sm btn-secondary flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 h-8"
+                              className="btn btn-sm btn-secondary px-2.5 flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 h-8 whitespace-nowrap"
                               title={t('btn_comment')}
                             >
                               {isCommentQueued ? (

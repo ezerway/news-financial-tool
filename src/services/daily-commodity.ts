@@ -214,7 +214,7 @@ function getCommodityHashtagsVi(commodity: CommodityType): string {
 }
 
 function buildCommodityCommentVi(pageUrl: string): string {
-  return convertCommentLinks(`Chi tiết xem tại: ${pageUrl}`);
+  return convertCommentLinks(`Chi tiết xem tại: ${pageUrl}`, false, { country: 'VN' });
 }
 
 function buildDeterministicPostVi(

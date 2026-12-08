@@ -1921,8 +1921,8 @@ export default function SettingsTab({
                 </div>
                 <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
                   {lang === 'vi'
-                    ? 'Tự động convert link nguồn trong bình luận về dạng https://financial-news.ezerway.com/go/?to=[target_url] (trừ các link trùng domain).'
-                    : 'Automatically converts comment links to https://financial-news.ezerway.com/go/?to=[target_url] (except same-domain links).'}
+                    ? 'Tự động convert link nguồn trong bình luận về dạng https://financial-news.ezerway.com/go/?to=[target_url]&country=[geo] (trừ các link trùng domain).'
+                    : 'Automatically converts comment links to https://financial-news.ezerway.com/go/?to=[target_url]&country=[geo] (except same-domain links).'}
                 </p>
               </div>
               <button
@@ -2385,6 +2385,7 @@ export default function SettingsTab({
                   <option value="SG">🇸🇬 Singapore (SG)</option>
                   <option value="GB">🇬🇧 {lang === 'vi' ? 'Vương quốc Anh (GB)' : 'United Kingdom (GB)'}</option>
                   <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản (JP)' : 'Japan (JP)'}</option>
+                  <option value="IN">🇮🇳 {lang === 'vi' ? 'Ấn Độ (IN)' : 'India (IN)'}</option>
                 </select>
               </div>
             </div>
@@ -2434,6 +2435,7 @@ export default function SettingsTab({
                     { id: 'SG', label: '🇸🇬 SG' },
                     { id: 'GB', label: '🇬🇧 GB' },
                     { id: 'JP', label: '🇯🇵 JP' },
+                    { id: 'IN', label: '🇮🇳 IN' },
                   ].map((g) => {
                     let currentList: string[] = [];
                     try {

@@ -446,6 +446,7 @@ export async function executePublishAndComment(
       GB: 'United Kingdom',
       SG: 'Singapore',
       JP: 'Japan',
+      IN: 'India',
     };
     const targetCountry = (post.geo && mapCountries[post.geo.toUpperCase()]) || post.geo || 'Vietnam';
     logActivity('INFO', 'PUBLISH', `Đang nhập target country "${targetCountry}"...`);
@@ -534,6 +535,7 @@ export async function executePublishAndComment(
       const comments = convertCommentLinks(post.comment_content || '', false, {
         ref: 'fb',
         pid: post.id,
+        country: post.geo || 'VN',
       })
         .split('|')
         .map((c) => replaceDateWildcards(c.trim()))
@@ -787,6 +789,7 @@ export async function executeCommentOnly(
     const comments = convertCommentLinks(post.comment_content || '', false, {
       ref: 'fb',
       pid: post.id,
+      country: post.geo || 'VN',
     })
       .split('|')
       .map((c) => replaceDateWildcards(c.trim()))

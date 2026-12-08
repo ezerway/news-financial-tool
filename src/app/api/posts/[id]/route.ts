@@ -15,8 +15,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       values.push(body.post_content);
     }
     if (body.comment_content !== undefined) {
+      const existingPost = db.prepare('SELECT geo FROM posts WHERE id = ?').get(id) as { geo?: string } | undefined;
+      const postCountry = (body.geo || existingPost?.geo || 'VN').toUpperCase();
       updates.push('comment_content = ?');
-      values.push(body.comment_content ? convertCommentLinks(body.comment_content) : body.comment_content);
+      values.push(
+        body.comment_content
+          ? convertCommentLinks(body.comment_content, false, { pid: id, country: postCountry })
+          : body.comment_content
+      );
     }
     if (body.fb_post_url !== undefined) {
       updates.push('fb_post_url = ?');

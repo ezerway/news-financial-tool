@@ -508,14 +508,16 @@ export async function uploadYouTubeShortVideo(options: {
         await languageInput.click({ timeout: 10000 });
         await page.waitForTimeout(1000);
 
-        const mapCountries: any = {
+        const mapCountries: Record<string, string> = {
           'US': 'United States',
           'GB': 'United Kingdom',
           'SG': 'Singapore',
           'JP': 'Japan',
+          'IN': 'India',
+          'VN': 'Vietnam',
         };
 
-        const targetCountry = mapCountries[options.geo] ?? 'Vietnam';
+        const targetCountry = (options.geo && mapCountries[options.geo.toUpperCase()]) ?? 'Vietnam';
         await page.keyboard.type(targetCountry, { delay: 25 });
         await page.waitForTimeout(1000);
 
