@@ -954,7 +954,7 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
     }
 
     notify('Đang chờ TikTok hoàn tất xử lý xuất bản video...');
-    await page.waitForTimeout(15000);
+    await page.waitForTimeout(35000);
 
     // Bước 7: Làm mới https://www.tiktok.com/tiktokstudio/content, search theo ID để lấy link bài viết
     // Selector người dùng: [placeholder="Search for post description"] + Enter, link: target="_blank" data-tt="components_PostInfoCell_a"
