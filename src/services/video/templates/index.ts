@@ -13,6 +13,10 @@ import { prismKineticTemplate } from './template-prism-kinetic';
 import { neoBrutalistTemplate } from './template-neo-brutalist';
 import { cinemaNoirTemplate } from './template-cinema-noir';
 import { origamiHorizonTemplate } from './template-origami-horizon';
+import { liquidChromeTemplate } from './template-liquid-chrome';
+import { viralSocialCardTemplate } from './template-viral-social-card';
+import { acidRaveKineticTemplate } from './template-acid-rave-kinetic';
+import { warmClayPodcastTemplate } from './template-warm-clay-podcast';
 
 export * from './types';
 export { modernDarkTemplate } from './template-modern-dark';
@@ -28,6 +32,10 @@ export { prismKineticTemplate } from './template-prism-kinetic';
 export { neoBrutalistTemplate } from './template-neo-brutalist';
 export { cinemaNoirTemplate } from './template-cinema-noir';
 export { origamiHorizonTemplate } from './template-origami-horizon';
+export { liquidChromeTemplate } from './template-liquid-chrome';
+export { viralSocialCardTemplate } from './template-viral-social-card';
+export { acidRaveKineticTemplate } from './template-acid-rave-kinetic';
+export { warmClayPodcastTemplate } from './template-warm-clay-podcast';
 
 export interface TemplateStrings {
   htmlLang: string;
@@ -142,9 +150,17 @@ export const TEMPLATES: Record<VideoTemplateId, VideoTemplateDefinition> = {
   neo_brutalist: neoBrutalistTemplate,
   cinema_noir: cinemaNoirTemplate,
   origami_horizon: origamiHorizonTemplate,
+  liquid_chrome: liquidChromeTemplate,
+  viral_social_card: viralSocialCardTemplate,
+  acid_rave_kinetic: acidRaveKineticTemplate,
+  warm_clay_podcast: warmClayPodcastTemplate,
 };
 
 export const TEMPLATE_LIST: VideoTemplateDefinition[] = [
+  liquidChromeTemplate,
+  viralSocialCardTemplate,
+  acidRaveKineticTemplate,
+  warmClayPodcastTemplate,
   neoBrutalistTemplate,
   cinemaNoirTemplate,
   origamiHorizonTemplate,
@@ -309,6 +325,10 @@ export function getRandomTemplateId(): VideoTemplateId {
     'neo_brutalist',
     'cinema_noir',
     'origami_horizon',
+    'liquid_chrome',
+    'viral_social_card',
+    'acid_rave_kinetic',
+    'warm_clay_podcast',
   ];
   const randomIndex = Math.floor(Math.random() * ids.length);
   return ids[randomIndex];

@@ -52,6 +52,10 @@ const TEMPLATE_OPTIONS = [
   { id: 'neo_brutalist', nameVi: '🎨 Neo-Brutalist Pop Zine', nameEn: '🎨 Neo-Brutalist Pop Zine', descVi: 'Pop-Art viền đen đậm, sticker vàng & Card Slam', descEn: 'Bold ink borders, stickers & Card Slam' },
   { id: 'cinema_noir', nameVi: '🎞️ Cinema Noir 35mm Film', nameEn: '🎞️ Cinema Noir 35mm Film', descVi: 'Phim tài liệu 35mm, timecode & Film Gate-Roll', descEn: '35mm film strip, SMPTE timecode & Gate-Roll' },
   { id: 'origami_horizon', nameVi: '🌗 Liquid Split-Horizon', nameEn: '🌗 Liquid Split-Horizon', descVi: 'Chia đôi Sáng/Tối sang trọng & Split-Horizon Iris', descEn: 'Dark/Light split horizon & Iris Curtain' },
+  { id: 'liquid_chrome', nameVi: '🫧 Liquid Glass Aura', nameEn: '🫧 Liquid Glass Aura', descVi: 'Kính lỏng 2026, cực quang & lấy nét quang học', descEn: '2026 Liquid Glass, aura mesh & optical focus' },
+  { id: 'viral_social_card', nameVi: '📱 Viral Social Thread', nameEn: '📱 Viral Social Thread', descVi: 'Bài đăng tích xanh, Story bar & cuộn Feed', descEn: 'Verified thread post, Story bar & Feed snap' },
+  { id: 'acid_rave_kinetic', nameVi: '⚡ Acid Lime Kinetic', nameEn: '⚡ Acid Lime Kinetic', descVi: 'Đen tuyền × Acid Lime, ticker & Laser Wipe', descEn: 'Obsidian × Acid Lime, marquee & Laser Wipe' },
+  { id: 'warm_clay_podcast', nameVi: '🎙️ Warm Editorial Podcast', nameEn: '🎙️ Warm Editorial Podcast', descVi: 'Giấy kem ấm, đất nung & sóng âm Podcast', descEn: 'Warm paper, terracotta & live audio waveform' },
 ];
 
 export default function SlidePreviewModal({

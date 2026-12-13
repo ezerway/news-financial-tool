@@ -1965,6 +1965,10 @@ export default function SettingsTab({
                 <option value="neo_brutalist">🎨 {lang === 'vi' ? 'Neo-Brutalist Pop Zine (Card Slam)' : 'Neo-Brutalist Pop Zine'}</option>
                 <option value="cinema_noir">🎞️ {lang === 'vi' ? 'Cinema Noir 35mm Film (Gate-Roll)' : 'Cinema Noir 35mm Film'}</option>
                 <option value="origami_horizon">🌗 {lang === 'vi' ? 'Liquid Split-Horizon (Iris Curtain)' : 'Liquid Split-Horizon'}</option>
+                <option value="liquid_chrome">🫧 {lang === 'vi' ? 'Liquid Glass Aura (Kính lỏng & Cực quang 2026)' : 'Liquid Glass Aura'}</option>
+                <option value="viral_social_card">📱 {lang === 'vi' ? 'Viral Social Thread (Tích xanh & Story Bar)' : 'Viral Social Thread'}</option>
+                <option value="acid_rave_kinetic">⚡ {lang === 'vi' ? 'Acid Lime Kinetic (Obsidian × Laser Wipe)' : 'Acid Lime Kinetic'}</option>
+                <option value="warm_clay_podcast">🎙️ {lang === 'vi' ? 'Warm Editorial Podcast (Giấy kem & Sóng âm)' : 'Warm Editorial Podcast'}</option>
               </select>
             </div>
 

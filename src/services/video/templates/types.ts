@@ -13,7 +13,11 @@ export type VideoTemplateId =
   | 'prism_kinetic'
   | 'neo_brutalist'
   | 'cinema_noir'
-  | 'origami_horizon';
+  | 'origami_horizon'
+  | 'liquid_chrome'
+  | 'viral_social_card'
+  | 'acid_rave_kinetic'
+  | 'warm_clay_podcast';
 
 export interface TemplateRenderOptions {
   width?: number; // 720 hoặc 1080
