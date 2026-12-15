@@ -202,11 +202,11 @@ export async function runAutomationCycle(options?: AutomationCycleOptions) {
 
           // Delay between posts to protect Facebook account from spam triggers
           if (i < candidates.length - 1) {
-            const pauseSec = 25;
+            const pauseSec = 120;
             logActivity(
               'INFO',
               'AUTO',
-              `[Chống spam Facebook] Nghỉ ${pauseSec}s trước khi xuất bản bài tiếp theo (${i + 2}/${candidates.length})...`
+              `[Chống spam Facebook] Nghỉ ${pauseSec}s (2 phút) trước khi xuất bản bài tiếp theo (${i + 2}/${candidates.length})...`
             );
             await new Promise((resolve) => setTimeout(resolve, pauseSec * 1000));
           }
@@ -421,11 +421,11 @@ export async function retryTrendSourcesAndPublish(options: RetryTrendOptions): P
 
       // Giãn cách giữa các bài để bảo vệ tài khoản Facebook khỏi checkpoint
       if (i < candidates.length - 1 && forcePublish) {
-        const pauseSec = 25;
+        const pauseSec = 120;
         logActivity(
           'INFO',
           'RETRY',
-          `[Chống spam Facebook] Nghỉ ${pauseSec}s trước khi xử lý bài tiếp theo (${i + 2}/${candidates.length})...`
+          `[Chống spam Facebook] Nghỉ ${pauseSec}s (2 phút) trước khi xử lý bài tiếp theo (${i + 2}/${candidates.length})...`
         );
         await new Promise((r) => setTimeout(r, pauseSec * 1000));
       }
