@@ -17,7 +17,11 @@ export type VideoTemplateId =
   | 'liquid_chrome'
   | 'viral_social_card'
   | 'acid_rave_kinetic'
-  | 'warm_clay_podcast';
+  | 'warm_clay_podcast'
+  | 'matcha_quiet_luxury'
+  | 'retro_y2k_crt'
+  | 'cobalt_morning_brief'
+  | 'paper_collage_scrapbook';
 
 export interface TemplateRenderOptions {
   width?: number; // 720 hoặc 1080

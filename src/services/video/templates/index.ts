@@ -17,6 +17,10 @@ import { liquidChromeTemplate } from './template-liquid-chrome';
 import { viralSocialCardTemplate } from './template-viral-social-card';
 import { acidRaveKineticTemplate } from './template-acid-rave-kinetic';
 import { warmClayPodcastTemplate } from './template-warm-clay-podcast';
+import { matchaQuietLuxuryTemplate } from './template-matcha-quiet-luxury';
+import { retroY2kCrtTemplate } from './template-retro-y2k-crt';
+import { cobaltMorningBriefTemplate } from './template-cobalt-morning-brief';
+import { paperCollageScrapbookTemplate } from './template-paper-collage-scrapbook';
 
 export * from './types';
 export { modernDarkTemplate } from './template-modern-dark';
@@ -36,6 +40,10 @@ export { liquidChromeTemplate } from './template-liquid-chrome';
 export { viralSocialCardTemplate } from './template-viral-social-card';
 export { acidRaveKineticTemplate } from './template-acid-rave-kinetic';
 export { warmClayPodcastTemplate } from './template-warm-clay-podcast';
+export { matchaQuietLuxuryTemplate } from './template-matcha-quiet-luxury';
+export { retroY2kCrtTemplate } from './template-retro-y2k-crt';
+export { cobaltMorningBriefTemplate } from './template-cobalt-morning-brief';
+export { paperCollageScrapbookTemplate } from './template-paper-collage-scrapbook';
 
 export interface TemplateStrings {
   htmlLang: string;
@@ -154,9 +162,17 @@ export const TEMPLATES: Record<VideoTemplateId, VideoTemplateDefinition> = {
   viral_social_card: viralSocialCardTemplate,
   acid_rave_kinetic: acidRaveKineticTemplate,
   warm_clay_podcast: warmClayPodcastTemplate,
+  matcha_quiet_luxury: matchaQuietLuxuryTemplate,
+  retro_y2k_crt: retroY2kCrtTemplate,
+  cobalt_morning_brief: cobaltMorningBriefTemplate,
+  paper_collage_scrapbook: paperCollageScrapbookTemplate,
 };
 
 export const TEMPLATE_LIST: VideoTemplateDefinition[] = [
+  matchaQuietLuxuryTemplate,
+  retroY2kCrtTemplate,
+  cobaltMorningBriefTemplate,
+  paperCollageScrapbookTemplate,
   liquidChromeTemplate,
   viralSocialCardTemplate,
   acidRaveKineticTemplate,
@@ -329,6 +345,10 @@ export function getRandomTemplateId(): VideoTemplateId {
     'viral_social_card',
     'acid_rave_kinetic',
     'warm_clay_podcast',
+    'matcha_quiet_luxury',
+    'retro_y2k_crt',
+    'cobalt_morning_brief',
+    'paper_collage_scrapbook',
   ];
   const randomIndex = Math.floor(Math.random() * ids.length);
   return ids[randomIndex];

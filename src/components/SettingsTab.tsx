@@ -1969,6 +1969,10 @@ export default function SettingsTab({
                 <option value="viral_social_card">📱 {lang === 'vi' ? 'Viral Social Thread (Tích xanh & Story Bar)' : 'Viral Social Thread'}</option>
                 <option value="acid_rave_kinetic">⚡ {lang === 'vi' ? 'Acid Lime Kinetic (Obsidian × Laser Wipe)' : 'Acid Lime Kinetic'}</option>
                 <option value="warm_clay_podcast">🎙️ {lang === 'vi' ? 'Warm Editorial Podcast (Giấy kem & Sóng âm)' : 'Warm Editorial Podcast'}</option>
+                <option value="matcha_quiet_luxury">🍵 {lang === 'vi' ? 'Matcha Quiet Luxury (Xanh trầm & Đồng xước)' : 'Matcha Quiet Luxury'}</option>
+                <option value="retro_y2k_crt">📺 {lang === 'vi' ? 'Retro Y2K CRT Broadcast (VHS & Phosphor)' : 'Retro Y2K CRT Broadcast'}</option>
+                <option value="cobalt_morning_brief">☀️ {lang === 'vi' ? 'Cobalt Morning Brief (Bản tin sáng sắc nét)' : 'Cobalt Morning Brief'}</option>
+                <option value="paper_collage_scrapbook">📎 {lang === 'vi' ? 'Paper Collage Scrapbook (Cắt dán & Dạ quang)' : 'Paper Collage Scrapbook'}</option>
               </select>
             </div>
 

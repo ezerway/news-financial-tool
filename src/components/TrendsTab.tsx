@@ -107,6 +107,10 @@ export default function TrendsTab({
     { id: 'viral_social_card', nameVi: '📱 Viral Social Thread', nameEn: '📱 Viral Social Thread', descVi: 'Bài đăng tích xanh, Story bar & cuộn Feed', descEn: 'Verified thread post, Story bar & Feed snap' },
     { id: 'acid_rave_kinetic', nameVi: '⚡ Acid Lime Kinetic', nameEn: '⚡ Acid Lime Kinetic', descVi: 'Đen tuyền × Acid Lime, ticker & Laser Wipe', descEn: 'Obsidian × Acid Lime, marquee & Laser Wipe' },
     { id: 'warm_clay_podcast', nameVi: '🎙️ Warm Editorial Podcast', nameEn: '🎙️ Warm Editorial Podcast', descVi: 'Giấy kem ấm, đất nung & sóng âm Podcast', descEn: 'Warm paper, terracotta & live audio waveform' },
+    { id: 'matcha_quiet_luxury', nameVi: '🍵 Matcha Quiet Luxury', nameEn: '🍵 Matcha Quiet Luxury', descVi: 'Xanh Matcha trầm, đồng xước & Botanical Veil', descEn: 'Deep matcha, brushed brass & Botanical Veil' },
+    { id: 'retro_y2k_crt', nameVi: '📺 Retro Y2K CRT Broadcast', nameEn: '📺 Retro Y2K CRT Broadcast', descVi: 'Màn hình CRT, VHS REC & xanh phosphor', descEn: 'CRT screen, VHS REC & phosphor mint' },
+    { id: 'cobalt_morning_brief', nameVi: '☀️ Cobalt Morning Brief', nameEn: '☀️ Cobalt Morning Brief', descVi: 'Bản tin sáng xanh Cobalt, trắng & vàng nắng', descEn: 'Morning brief in electric cobalt & sun yellow' },
+    { id: 'paper_collage_scrapbook', nameVi: '📎 Paper Collage Scrapbook', nameEn: '📎 Paper Collage Scrapbook', descVi: 'Giấy Kraft, washi tape & bút dạ quang kiểu Vox', descEn: 'Kraft paper, washi tape & highlighter collage' },
   ];
 
   const toggleExpand = (id: string) => {
