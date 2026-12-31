@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const acidRaveKineticTemplate: VideoTemplateDefinition = {
   id: 'acid_rave_kinetic',
@@ -11,7 +12,7 @@ export const acidRaveKineticTemplate: VideoTemplateDefinition = {
   category: 'Bold & Kinetic',
   previewColor: 'linear-gradient(135deg, #070709 0%, #111318 60%, #CCFF00 100%)',
   accentColor: '#CCFF00',
-  fontFamily: 'Space Grotesk / JetBrains Mono',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Bảng màu Fintech / Gen-Z chuẩn xu hướng: Đen Obsidian × Vàng Chanh Acid Lime (#CCFF00)',
     'Chuyển cảnh Kinetic Laser Wipe (dải sáng Acid Lime quét cắt ngang khung hình dứt khoát)',
@@ -92,7 +93,7 @@ function buildAcidRaveKineticHtml(
       overflow: hidden;
       background-color: #070709;
       color: #FAFAFA;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -160,7 +161,7 @@ function buildAcidRaveKineticHtml(
     .marquee-track {
       display: flex;
       white-space: nowrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 0.12em;
@@ -227,7 +228,7 @@ function buildAcidRaveKineticHtml(
       align-self: flex-start;
       background: #CCFF00;
       color: #070709;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 0.14em;
@@ -237,9 +238,9 @@ function buildAcidRaveKineticHtml(
 
     .intro-title {
       font-size: 56px;
-      font-weight: 950;
-      line-height: 1.05;
-      letter-spacing: -0.035em;
+      font-weight: 900;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #FFFFFF;
       text-transform: uppercase;
     }
@@ -257,7 +258,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .rule-tag {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 12px;
       font-weight: 800;
       letter-spacing: 0.14em;
@@ -267,7 +268,7 @@ function buildAcidRaveKineticHtml(
 
     .intro-tagline {
       font-size: 25px;
-      font-weight: 550;
+      font-weight: 600;
       line-height: 1.45;
       color: #D4D4D8;
     }
@@ -290,7 +291,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .cat-box {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 0.12em;
@@ -301,7 +302,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .time-box {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 700;
       color: #A1A1AA;
@@ -312,8 +313,8 @@ function buildAcidRaveKineticHtml(
     .headline-text {
       font-size: ${headlineSize};
       font-weight: 900;
-      line-height: 1.14;
-      letter-spacing: -0.025em;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       color: #FFFFFF;
     }
 
@@ -342,7 +343,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .acid-chip {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 0.12em;
@@ -353,7 +354,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .mono-page {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 17px;
       font-weight: 800;
       color: #CCFF00;
@@ -393,7 +394,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .acid-num {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 900;
       letter-spacing: 0.14em;
@@ -408,7 +409,7 @@ function buildAcidRaveKineticHtml(
 
     .acid-card-text {
       font-size: 31px;
-      font-weight: 750;
+      font-weight: 800;
       line-height: 1.4;
       color: #F4F4F5;
     }
@@ -436,7 +437,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .outro-sub {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 0.16em;
@@ -446,8 +447,8 @@ function buildAcidRaveKineticHtml(
 
     .outro-headline {
       font-size: 40px;
-      font-weight: 950;
-      line-height: 1.12;
+      font-weight: 900;
+      line-height: 1.18;
       color: #FFFFFF;
     }
 
@@ -456,7 +457,7 @@ function buildAcidRaveKineticHtml(
       background: #CCFF00;
       color: #070709;
       font-size: 22px;
-      font-weight: 950;
+      font-weight: 900;
       padding: 18px 28px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -508,7 +509,7 @@ function buildAcidRaveKineticHtml(
     }
 
     .hud-clock {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 900;
       color: #CCFF00;

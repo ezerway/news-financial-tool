@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const emeraldWealthTemplate: VideoTemplateDefinition = {
   id: 'emerald_wealth',
@@ -93,7 +94,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
       padding: 0;
       overflow: hidden;
       background: #021B17;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: ${VI_SANS_STACK};
       color: #F8FAFC;
       -webkit-font-smoothing: antialiased;
     }
@@ -192,7 +193,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
       color: #FBBF24;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     /* Bottom Bar */
@@ -277,7 +278,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
       font-size: 46px;
       font-weight: 900;
       line-height: 1.2;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       text-transform: uppercase;
       color: #FFFFFF;
       margin-bottom: 26px;
@@ -332,7 +333,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
     .headline-timestamp {
       font-size: 13px;
       color: #A7F3D0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     .headline-main-text {
@@ -426,7 +427,7 @@ export function buildEmeraldWealthHtml(script: VideoSlideScript, options: Templa
       font-size: 10px;
       font-weight: 800;
       color: #FDE68A;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.05em;
     }
 

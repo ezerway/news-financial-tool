@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const bloombergTerminalTemplate: VideoTemplateDefinition = {
   id: 'bloomberg_terminal',
@@ -11,7 +12,7 @@ export const bloombergTerminalTemplate: VideoTemplateDefinition = {
   category: 'Thị trường & Chứng khoán',
   previewColor: 'linear-gradient(135deg, #0A0E17 0%, #020408 100%)',
   accentColor: '#F59E0B',
-  fontFamily: 'JetBrains Mono / Inter',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Tone đen sâu `#020408` chuẩn màn hình giao dịch',
     'Chỉ số và số liệu sáng rực rỡ với sắc vàng & xanh emerald',
@@ -89,7 +90,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       height: ${height}px;
       overflow: hidden;
       background-color: #04060A;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: ${VI_SANS_STACK};
       color: #F1F5F9;
       position: relative;
       user-select: none;
@@ -145,7 +146,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       border: 1px solid rgba(245, 158, 11, 0.45);
       font-size: 20px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.08em;
       color: #FBBF24;
       flex-shrink: 0;
@@ -164,7 +165,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .header-category {
       font-size: 19px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #94A3B8;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -209,7 +210,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       display: inline-block;
       font-size: 24px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.14em;
       color: #F59E0B;
       text-transform: uppercase;
@@ -223,8 +224,8 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .intro-title {
       font-size: 74px;
       font-weight: 900;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
       margin-bottom: 24px;
       color: #FFFFFF;
       text-shadow: 0 0 30px rgba(245, 158, 11, 0.35);
@@ -258,7 +259,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       gap: 10px;
       font-size: 22px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.08em;
       color: #F59E0B;
       text-transform: uppercase;
@@ -275,7 +276,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       font-weight: 900;
       line-height: 1.25;
       color: #FFFFFF;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
     }
 
     .headline-footer {
@@ -285,7 +286,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       border-top: 1px dashed rgba(255, 255, 255, 0.15);
       padding-top: 22px;
       font-size: 20px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #94A3B8;
       font-weight: 700;
     }
@@ -308,7 +309,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .terminal-header-title {
       font-size: 20px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: #F59E0B;
@@ -321,7 +322,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .terminal-header-status {
       font-size: 16px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #10B981;
       background: rgba(16, 185, 129, 0.12);
       border: 1px solid rgba(16, 185, 129, 0.35);
@@ -371,7 +372,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .terminal-tag-bracket {
       font-size: 16px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #64748B;
       letter-spacing: 0.1em;
     }
@@ -391,7 +392,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       display: inline-block !important;
       color: #10B981 !important;
       font-weight: 900 !important;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+      font-family: ${VI_MONO_STACK} !important;
       background: rgba(16, 185, 129, 0.12) !important;
       padding: 0 6px !important;
       border-radius: 4px !important;
@@ -416,7 +417,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .outro-thanks {
       font-size: 24px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: #10B981;
@@ -427,7 +428,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
       font-weight: 900;
       line-height: 1.25;
       color: #FFFFFF;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       max-width: 580px;
     }
 
@@ -456,7 +457,7 @@ export function buildBloombergTerminalHtml(script: VideoSlideScript, options: Te
     .cta-text {
       font-size: 28px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.02em;
       white-space: nowrap;
     }

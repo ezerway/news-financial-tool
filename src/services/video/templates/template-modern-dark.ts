@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK } from './fonts';
 
 export const modernDarkTemplate: VideoTemplateDefinition = {
   id: 'modern_dark',
@@ -87,7 +88,7 @@ export function buildModernDarkHtml(script: VideoSlideScript, options: TemplateR
       height: ${height}px;
       overflow: hidden;
       background-color: #070A12;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: ${VI_SANS_STACK};
       color: #F8FAFC;
       position: relative;
       user-select: none;
@@ -240,8 +241,8 @@ export function buildModernDarkHtml(script: VideoSlideScript, options: TemplateR
     .intro-title {
       font-size: 76px;
       font-weight: 900;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
+      letter-spacing: -0.015em;
+      line-height: 1.18;
       margin-bottom: 24px;
       background: linear-gradient(135deg, #FFFFFF 30%, #93C5FD 100%);
       -webkit-background-clip: text;
@@ -292,7 +293,7 @@ export function buildModernDarkHtml(script: VideoSlideScript, options: TemplateR
       font-weight: 900;
       line-height: 1.25;
       color: #FFFFFF;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
     }
 
     .headline-footer {
@@ -425,7 +426,7 @@ export function buildModernDarkHtml(script: VideoSlideScript, options: TemplateR
       font-weight: 900;
       line-height: 1.25;
       color: #FFFFFF;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       max-width: 580px;
     }
 

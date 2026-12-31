@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SERIF, VI_SANS_STACK, VI_MONO_STACK, VI_SERIF_CINEMA_STACK } from './fonts';
 
 export const cinemaNoirTemplate: VideoTemplateDefinition = {
   id: 'cinema_noir',
@@ -11,7 +12,7 @@ export const cinemaNoirTemplate: VideoTemplateDefinition = {
   category: 'Documentary & Cinema',
   previewColor: 'linear-gradient(135deg, #0B0B0D 0%, #1F1912 60%, #F5A623 100%)',
   accentColor: '#F5A623',
-  fontFamily: 'Georgia Serif + Mono Timecode',
+  fontFamily: 'Playfair Display / Be Vietnam Pro / JetBrains Mono',
   features: [
     'Lỗ cuộn phim 35mm chạy dọc 2 biên + SMPTE Timecode đồng bộ từng frame',
     'Chuyển cảnh 35mm Vertical Film Gate-Roll kèm vệt sáng ấm (Amber Light-Leak)',
@@ -89,7 +90,7 @@ function buildCinemaNoirHtml(
       overflow: hidden;
       background-color: #0B0B0D;
       color: #F3EFE6;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -182,7 +183,7 @@ function buildCinemaNoirHtml(
     }
 
     .hud-tc {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 700;
       letter-spacing: 0.1em;
@@ -216,7 +217,7 @@ function buildCinemaNoirHtml(
     }
 
     .film-slate-tag {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 700;
       letter-spacing: 0.2em;
@@ -235,11 +236,11 @@ function buildCinemaNoirHtml(
     }
 
     .intro-title {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_CINEMA_STACK};
       font-size: 56px;
       font-weight: 700;
-      line-height: 1.08;
-      letter-spacing: -0.02em;
+      line-height: 1.18;
+      letter-spacing: -0.01em;
       color: #F3EFE6;
     }
 
@@ -268,7 +269,7 @@ function buildCinemaNoirHtml(
       display: flex;
       align-items: center;
       gap: 14px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       letter-spacing: 0.14em;
       text-transform: uppercase;
@@ -287,7 +288,7 @@ function buildCinemaNoirHtml(
     }
 
     .headline-text {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_CINEMA_STACK};
       font-size: ${headlineSize};
       font-weight: 700;
       line-height: 1.18;
@@ -311,7 +312,7 @@ function buildCinemaNoirHtml(
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     .reel-chip {
@@ -329,7 +330,7 @@ function buildCinemaNoirHtml(
     }
 
     .content-title {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_CINEMA_STACK};
       font-size: 28px;
       font-weight: 700;
       color: #F3EFE6;
@@ -361,7 +362,7 @@ function buildCinemaNoirHtml(
     }
 
     .take-label {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.16em;
@@ -395,7 +396,7 @@ function buildCinemaNoirHtml(
     }
 
     .outro-credit {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       letter-spacing: 0.2em;
       text-transform: uppercase;
@@ -403,7 +404,7 @@ function buildCinemaNoirHtml(
     }
 
     .outro-headline {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_CINEMA_STACK};
       font-size: 40px;
       font-weight: 700;
       line-height: 1.18;
@@ -453,7 +454,7 @@ function buildCinemaNoirHtml(
     .hud-bottom-meta {
       display: flex;
       justify-content: space-between;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 12px;
       letter-spacing: 0.14em;
       color: rgba(243, 239, 230, 0.5);

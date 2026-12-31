@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const origamiHorizonTemplate: VideoTemplateDefinition = {
   id: 'origami_horizon',
@@ -11,7 +12,7 @@ export const origamiHorizonTemplate: VideoTemplateDefinition = {
   category: 'Architectural & Luxury',
   previewColor: 'linear-gradient(180deg, #0F172A 0%, #0F172A 49%, #10B981 50%, #F0FDF4 51%, #F8FAFC 100%)',
   accentColor: '#10B981',
-  fontFamily: 'Inter / Modern Architectural Sans',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Màn hình chia đôi tương phản Dark Indigo × Alabaster Mint với tia xanh ngọc dịch chuyển theo cảnh',
     'Chuyển cảnh Split-Horizon Iris: 2 nửa trên/dưới khép mở đồng bộ dọc đường chân trời',
@@ -88,7 +89,7 @@ function buildOrigamiHorizonHtml(
       overflow: hidden;
       background-color: #F4F7F6;
       color: #0F172A;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -231,8 +232,8 @@ function buildOrigamiHorizonHtml(
     .intro-title {
       font-size: 56px;
       font-weight: 900;
-      line-height: 1.08;
-      letter-spacing: -0.03em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #FFFFFF;
     }
 
@@ -310,8 +311,8 @@ function buildOrigamiHorizonHtml(
     .headline-text {
       font-size: ${headlineSize};
       font-weight: 900;
-      line-height: 1.16;
-      letter-spacing: -0.025em;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       color: #0F172A;
     }
 
@@ -355,7 +356,7 @@ function buildOrigamiHorizonHtml(
     }
 
     .fraction-light {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 18px;
       font-weight: 800;
       color: #94A3B8;
@@ -397,7 +398,7 @@ function buildOrigamiHorizonHtml(
       background: #ECFDF5;
       border: 1.5px solid #10B981;
       color: #059669;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 20px;
       font-weight: 900;
       display: flex;
@@ -445,7 +446,7 @@ function buildOrigamiHorizonHtml(
     .outro-headline {
       font-size: 40px;
       font-weight: 900;
-      line-height: 1.15;
+      line-height: 1.2;
       color: #FFFFFF;
     }
 

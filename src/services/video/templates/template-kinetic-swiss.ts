@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const kineticSwissTemplate: VideoTemplateDefinition = {
   id: 'kinetic_swiss',
@@ -101,7 +102,7 @@ export function buildKineticSwissHtml(
       overflow: hidden;
       background-color: #F5F4EE;
       color: #0D1117;
-      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -195,7 +196,7 @@ export function buildKineticSwissHtml(
     .issue-tag {
       font-size: 15px;
       font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.08em;
       color: #525866;
       text-transform: uppercase;
@@ -252,8 +253,8 @@ export function buildKineticSwissHtml(
     .intro-title {
       font-size: 62px;
       font-weight: 900;
-      line-height: 1.06;
-      letter-spacing: -0.035em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #0D1117;
       margin-bottom: 28px;
     }
@@ -295,7 +296,7 @@ export function buildKineticSwissHtml(
     .headline-time {
       font-size: 16px;
       font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #525866;
     }
 
@@ -309,8 +310,8 @@ export function buildKineticSwissHtml(
     .headline-text {
       font-size: 50px;
       font-weight: 900;
-      line-height: 1.15;
-      letter-spacing: -0.03em;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
       color: #0D1117;
     }
 
@@ -357,7 +358,7 @@ export function buildKineticSwissHtml(
     .page-fraction {
       font-size: 40px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #FF3B1D;
       line-height: 1;
     }
@@ -371,7 +372,7 @@ export function buildKineticSwissHtml(
       font-size: 28px;
       font-weight: 900;
       line-height: 1.2;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.01em;
       color: #0D1117;
       white-space: nowrap;
       overflow: hidden;
@@ -409,7 +410,7 @@ export function buildKineticSwissHtml(
     .swiss-index {
       font-size: 18px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #FF3B1D;
     }
 
@@ -451,8 +452,8 @@ export function buildKineticSwissHtml(
     .outro-title {
       font-size: 52px;
       font-weight: 900;
-      line-height: 1.12;
-      letter-spacing: -0.03em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #FFFFFF;
       margin-bottom: 36px;
       max-width: 92%;
@@ -520,7 +521,7 @@ export function buildKineticSwissHtml(
     .time-code {
       font-size: 14px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #0D1117;
       min-width: 58px;
       text-align: right;

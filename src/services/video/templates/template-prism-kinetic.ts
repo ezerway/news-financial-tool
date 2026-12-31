@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const prismKineticTemplate: VideoTemplateDefinition = {
   id: 'prism_kinetic',
@@ -11,7 +12,7 @@ export const prismKineticTemplate: VideoTemplateDefinition = {
   category: 'Năng lượng & Tốc độ cao',
   previewColor: 'linear-gradient(135deg, #07070D 0%, #141726 55%, #C6FF00 100%)',
   accentColor: '#C6FF00',
-  fontFamily: 'Space Grotesk / Inter',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Chuyển cảnh Diagonal Shutter Slash (Acid Lime + Hyper Cyan) chém chéo toàn khung hình',
     'Thẻ nội dung Whip-Slide lao vào xen kẽ trái/phải kèm hiệu ứng nghiêng tốc độ skewX',
@@ -91,7 +92,7 @@ export function buildPrismKineticHtml(
       overflow: hidden;
       background-color: #07070D;
       color: #F8FAFC;
-      font-family: -apple-system, BlinkMacSystemFont, "Space Grotesk", "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -187,7 +188,7 @@ export function buildPrismKineticHtml(
       color: #00F0FF;
       font-size: 14px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.08em;
     }
 
@@ -235,8 +236,8 @@ export function buildPrismKineticHtml(
     .intro-title {
       font-size: 60px;
       font-weight: 900;
-      line-height: 1.07;
-      letter-spacing: -0.03em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #FFFFFF;
       text-shadow: 3px 0 0 rgba(0, 240, 255, 0.45), -3px 0 0 rgba(198, 255, 0, 0.45);
       margin-bottom: 28px;
@@ -285,7 +286,7 @@ export function buildPrismKineticHtml(
 
     .headline-ts {
       font-size: 15px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #94A3B8;
       font-weight: 700;
     }
@@ -293,8 +294,8 @@ export function buildPrismKineticHtml(
     .headline-text {
       font-size: 46px;
       font-weight: 900;
-      line-height: 1.16;
-      letter-spacing: -0.025em;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       color: #FFFFFF;
       margin-bottom: 24px;
     }
@@ -331,7 +332,7 @@ export function buildPrismKineticHtml(
     .step-counter {
       font-size: 26px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       color: #00F0FF;
     }
 
@@ -376,7 +377,7 @@ export function buildPrismKineticHtml(
     .prism-card-tag {
       font-size: 14px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       letter-spacing: 0.1em;
       color: #94A3B8;
       margin-bottom: 10px;
@@ -411,7 +412,7 @@ export function buildPrismKineticHtml(
     .outro-title {
       font-size: 46px;
       font-weight: 900;
-      line-height: 1.14;
+      line-height: 1.2;
       color: #FFFFFF;
       margin-bottom: 34px;
     }

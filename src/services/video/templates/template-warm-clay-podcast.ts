@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SERIF, VI_SANS_STACK, VI_MONO_STACK, VI_SERIF_WARM_STACK } from './fonts';
 
 export const warmClayPodcastTemplate: VideoTemplateDefinition = {
   id: 'warm_clay_podcast',
@@ -11,7 +12,7 @@ export const warmClayPodcastTemplate: VideoTemplateDefinition = {
   category: 'Editorial & Premium',
   previewColor: 'linear-gradient(135deg, #F6F1E7 0%, #EFE5D5 60%, #D95D39 100%)',
   accentColor: '#D95D39',
-  fontFamily: 'Georgia Serif / Inter Sans',
+  fontFamily: 'Lora / Be Vietnam Pro / JetBrains Mono',
   features: [
     'Tông màu Warm Minimalist 2026: Giấy kem (#F6F1E7) × Đất nung Terracotta × Chữ Espresso trầm ấm',
     'Thanh sóng âm Podcast 16 cột chuyển động mượt mà đồng bộ theo thời gian thực',
@@ -95,7 +96,7 @@ function buildWarmClayPodcastHtml(
       overflow: hidden;
       background-color: #F6F1E7;
       color: #1C1917;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -149,7 +150,7 @@ function buildWarmClayPodcastHtml(
     }
 
     .brand-title {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_WARM_STACK};
       font-size: 20px;
       font-weight: 700;
       letter-spacing: 0.04em;
@@ -211,11 +212,11 @@ function buildWarmClayPodcastHtml(
     }
 
     .intro-title {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_WARM_STACK};
       font-size: 52px;
       font-weight: 700;
       line-height: 1.1;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       color: #1C1917;
     }
 
@@ -271,7 +272,7 @@ function buildWarmClayPodcastHtml(
     }
 
     .headline-text {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_WARM_STACK};
       font-size: ${headlineSize};
       font-weight: 700;
       line-height: 1.18;
@@ -312,14 +313,14 @@ function buildWarmClayPodcastHtml(
     }
 
     .chapter-num {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 15px;
       font-weight: 800;
       color: #78716C;
     }
 
     .content-title {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_WARM_STACK};
       font-size: 29px;
       font-weight: 700;
       color: #1C1917;
@@ -355,7 +356,7 @@ function buildWarmClayPodcastHtml(
     }
 
     .paper-num {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_WARM_STACK};
       font-size: 24px;
       font-weight: 700;
       color: #D95D39;
@@ -371,7 +372,7 @@ function buildWarmClayPodcastHtml(
 
     .paper-text {
       font-size: 30px;
-      font-weight: 650;
+      font-weight: 700;
       line-height: 1.44;
       color: #1C1917;
     }
@@ -407,10 +408,10 @@ function buildWarmClayPodcastHtml(
     }
 
     .outro-headline {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: ${VI_SERIF_WARM_STACK};
       font-size: 40px;
       font-weight: 700;
-      line-height: 1.15;
+      line-height: 1.2;
       color: #FFFDF9;
     }
 
@@ -419,7 +420,7 @@ function buildWarmClayPodcastHtml(
       background: #F6F1E7;
       color: #1C1917;
       font-size: 22px;
-      font-weight: 850;
+      font-weight: 800;
       padding: 18px 28px;
       border-radius: 999px;
     }

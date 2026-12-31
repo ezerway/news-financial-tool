@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const neoBrutalistTemplate: VideoTemplateDefinition = {
   id: 'neo_brutalist',
@@ -11,7 +12,7 @@ export const neoBrutalistTemplate: VideoTemplateDefinition = {
   category: 'Creative & Viral',
   previewColor: 'linear-gradient(135deg, #FFF8E7 0%, #FFE600 55%, #FF4D6D 100%)',
   accentColor: '#FF4D6D',
-  fontFamily: 'Space Grotesk / System Sans',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Nền giấy kem chấm bi + viền mực đen 4px & đổ bóng cứng chuẩn Neo-Brutalism',
     'Chuyển cảnh Card Fling & Stamp Slam (thẻ cũ văng ngang, thẻ mới dập xuống bật nảy)',
@@ -92,7 +93,7 @@ function buildNeoBrutalistHtml(
       overflow: hidden;
       background-color: #FFF8E7;
       color: #111111;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -229,9 +230,9 @@ function buildNeoBrutalistHtml(
 
     .intro-title {
       font-size: 56px;
-      font-weight: 950;
-      line-height: 1.06;
-      letter-spacing: -0.03em;
+      font-weight: 900;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #111111;
     }
 
@@ -290,8 +291,8 @@ function buildNeoBrutalistHtml(
     .headline-text {
       font-size: ${headlineSize};
       font-weight: 900;
-      line-height: 1.15;
-      letter-spacing: -0.025em;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       color: #111111;
     }
 
@@ -332,7 +333,7 @@ function buildNeoBrutalistHtml(
     .page-stamp {
       font-size: 20px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       background: #111111;
       color: #FFFFFF;
       padding: 6px 14px;
@@ -369,7 +370,7 @@ function buildNeoBrutalistHtml(
       left: 22px;
       font-size: 16px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       padding: 4px 12px;
       border: 3px solid #111111;
       box-shadow: 3px 3px 0 #111111;
@@ -418,7 +419,7 @@ function buildNeoBrutalistHtml(
     .outro-headline {
       font-size: 40px;
       font-weight: 900;
-      line-height: 1.15;
+      line-height: 1.2;
       color: #FFFFFF;
     }
 
@@ -483,7 +484,7 @@ function buildNeoBrutalistHtml(
     .time-pill {
       font-size: 14px;
       font-weight: 900;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       background: #111111;
       color: #FFFFFF;
       padding: 5px 10px;

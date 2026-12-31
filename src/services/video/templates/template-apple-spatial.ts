@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const appleSpatialTemplate: VideoTemplateDefinition = {
   id: 'apple_spatial',
@@ -11,7 +12,7 @@ export const appleSpatialTemplate: VideoTemplateDefinition = {
   category: 'Không gian 3D & Glassmorphism',
   previewColor: 'linear-gradient(135deg, #06091A 0%, #1E1B4B 52%, #0EA5E9 100%)',
   accentColor: '#38BDF8',
-  fontFamily: 'SF Pro Display / Inter',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Chuyển cảnh 3D Depth Zoom + Bokeh Blur tạo chiều sâu chuẩn Keynote',
     'Thẻ Bento kính mờ có vệt sáng Specular quét ngang khi xuất hiện',
@@ -101,7 +102,7 @@ export function buildAppleSpatialHtml(
       overflow: hidden;
       background-color: #050816;
       color: #F8FAFC;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -277,8 +278,8 @@ export function buildAppleSpatialHtml(
     .hero-title {
       font-size: 54px;
       font-weight: 900;
-      line-height: 1.12;
-      letter-spacing: -0.03em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -332,7 +333,7 @@ export function buildAppleSpatialHtml(
       font-size: 46px;
       font-weight: 900;
       line-height: 1.18;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.01em;
       color: #FFFFFF;
       margin-bottom: 26px;
     }
@@ -372,14 +373,14 @@ export function buildAppleSpatialHtml(
       font-size: 17px;
       font-weight: 700;
       color: rgba(203, 213, 225, 0.8);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     .content-title {
       font-size: 28px;
       font-weight: 800;
       line-height: 1.2;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       color: #FFFFFF;
       white-space: nowrap;
       overflow: hidden;
@@ -431,7 +432,7 @@ export function buildAppleSpatialHtml(
       color: #7DD3FC;
       font-size: 14px;
       font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     .bento-dot {
@@ -473,7 +474,7 @@ export function buildAppleSpatialHtml(
     .outro-head {
       font-size: 44px;
       font-weight: 900;
-      line-height: 1.16;
+      line-height: 1.2;
       color: #FFFFFF;
       margin-bottom: 34px;
     }

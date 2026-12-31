@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const viralSocialCardTemplate: VideoTemplateDefinition = {
   id: 'viral_social_card',
@@ -11,7 +12,7 @@ export const viralSocialCardTemplate: VideoTemplateDefinition = {
   category: 'Social & Viral',
   previewColor: 'linear-gradient(135deg, #FFFFFF 0%, #F1F5F9 55%, #0EA5E9 100%)',
   accentColor: '#0EA5E9',
-  fontFamily: 'Inter / Native Social UI',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Giao diện bài đăng Verified tích xanh + thanh tiến trình Story phân đoạn như Instagram/TikTok',
     'Chuyển cảnh Vertical Feed Snap (vuốt cuộn dọc đàn hồi tự nhiên như lướt Reels)',
@@ -107,7 +108,7 @@ function buildViralSocialCardHtml(
       overflow: hidden;
       background: linear-gradient(180deg, #F8FAFC 0%, #EEF2F7 100%);
       color: #0F172A;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -197,7 +198,7 @@ function buildViralSocialCardHtml(
     }
 
     .time-chip {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 700;
       color: #64748B;
@@ -276,7 +277,7 @@ function buildViralSocialCardHtml(
 
     .author-name {
       font-size: 19px;
-      font-weight: 850;
+      font-weight: 800;
       color: #0F172A;
     }
 
@@ -293,7 +294,7 @@ function buildViralSocialCardHtml(
     }
 
     .thread-pill {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 15px;
       font-weight: 800;
       color: #0284C7;
@@ -318,14 +319,14 @@ function buildViralSocialCardHtml(
     .intro-title {
       font-size: 52px;
       font-weight: 900;
-      line-height: 1.09;
-      letter-spacing: -0.03em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       color: #0F172A;
     }
 
     .intro-tagline {
       font-size: 25px;
-      font-weight: 550;
+      font-weight: 600;
       line-height: 1.45;
       color: #334155;
     }
@@ -362,8 +363,8 @@ function buildViralSocialCardHtml(
     .headline-text {
       font-size: ${headlineSize};
       font-weight: 900;
-      line-height: 1.16;
-      letter-spacing: -0.025em;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       color: #0F172A;
     }
 
@@ -381,7 +382,7 @@ function buildViralSocialCardHtml(
     /* CONTENT THREAD */
     .thread-topic {
       font-size: 24px;
-      font-weight: 850;
+      font-weight: 800;
       color: #0F172A;
       letter-spacing: -0.015em;
       white-space: nowrap;
@@ -487,7 +488,7 @@ function buildViralSocialCardHtml(
     .outro-headline {
       font-size: 38px;
       font-weight: 900;
-      line-height: 1.15;
+      line-height: 1.2;
       color: #0F172A;
     }
 
@@ -496,7 +497,7 @@ function buildViralSocialCardHtml(
       background: #0F172A;
       color: #FFFFFF;
       font-size: 22px;
-      font-weight: 850;
+      font-weight: 800;
       padding: 18px 28px;
       border-radius: 999px;
       box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);

@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const neonCyberTemplate: VideoTemplateDefinition = {
   id: 'neon_cyber',
@@ -11,7 +12,7 @@ export const neonCyberTemplate: VideoTemplateDefinition = {
   category: 'Công nghệ & Fintech',
   previewColor: 'radial-gradient(circle at 50% 15%, #18052B 0%, #06020C 85%)',
   accentColor: '#06B6D4',
-  fontFamily: 'Space Grotesk / JetBrains Mono',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Tone tím đen công nghệ tương lai `#06020C`',
     'Hiệu ứng viền Neon Cyan `#06B6D4` & Magenta `#EC4899` phản quang',
@@ -79,9 +80,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
   <meta charset="UTF-8">
   <meta name="viewport" content="width=${width}, height=${height}, initial-scale=1.0">
   <title>${script.intro.mainTitle}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+  ${VI_GOOGLE_FONTS_SANS}
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     
@@ -92,7 +91,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
       padding: 0;
       overflow: hidden;
       background: #06020C;
-      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      font-family: ${VI_SANS_STACK};
       color: #F8FAFC;
       -webkit-font-smoothing: antialiased;
     }
@@ -186,7 +185,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .brand-badge {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 800;
       letter-spacing: 2px;
@@ -212,7 +211,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .header-clock {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 700;
       color: #94A3B8;
@@ -253,7 +252,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .footer-terminal {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 12px;
       font-weight: 600;
       color: #64748B;
@@ -308,7 +307,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     .intro-tag {
       display: inline-flex;
       align-items: center;
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 800;
       letter-spacing: 2.5px;
@@ -351,7 +350,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .headline-pill {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 800;
       color: #06B6D4;
@@ -371,7 +370,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .headline-time {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       color: #94A3B8;
       font-weight: 600;
@@ -383,7 +382,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .content-badge {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 12px;
       font-weight: 800;
       letter-spacing: 2px;
@@ -483,7 +482,7 @@ export function buildNeonCyberHtml(script: VideoSlideScript, options: TemplateRe
     }
 
     .outro-thanks {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 14px;
       font-weight: 800;
       letter-spacing: 3px;

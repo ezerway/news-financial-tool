@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { VideoTemplateDefinition, TemplateRenderOptions } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const liquidChromeTemplate: VideoTemplateDefinition = {
   id: 'liquid_chrome',
@@ -11,7 +12,7 @@ export const liquidChromeTemplate: VideoTemplateDefinition = {
   category: 'Futuristic & Spatial',
   previewColor: 'linear-gradient(135deg, #070B19 0%, #1E1B4B 45%, #06B6D4 85%, #E0F2FE 100%)',
   accentColor: '#38BDF8',
-  fontFamily: 'SF Pro Display / Inter',
+  fontFamily: 'Be Vietnam Pro / JetBrains Mono',
   features: [
     'Thẻ Liquid Glass trong suốt với viền khúc xạ specular & dải sáng lướt đồng bộ theo thời gian',
     'Chuyển cảnh Optical Focus Morph (mờ quang học sang sắc nét kèm vệt sáng lăng kính)',
@@ -92,7 +93,7 @@ function buildLiquidChromeHtml(
       overflow: hidden;
       background-color: #050816;
       color: #F8FAFC;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: ${VI_SANS_STACK};
       position: relative;
       user-select: none;
       -webkit-font-smoothing: antialiased;
@@ -288,8 +289,8 @@ function buildLiquidChromeHtml(
     .intro-title {
       font-size: 54px;
       font-weight: 900;
-      line-height: 1.08;
-      letter-spacing: -0.03em;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
       background: linear-gradient(180deg, #FFFFFF 20%, #BAE6FD 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -339,9 +340,9 @@ function buildLiquidChromeHtml(
 
     .headline-text {
       font-size: ${headlineSize};
-      font-weight: 850;
-      line-height: 1.16;
-      letter-spacing: -0.025em;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
       color: #FFFFFF;
     }
 
@@ -382,7 +383,7 @@ function buildLiquidChromeHtml(
     }
 
     .glass-counter {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 18px;
       font-weight: 800;
       color: #CBD5E1;
@@ -443,7 +444,7 @@ function buildLiquidChromeHtml(
     }
 
     .liquid-index {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 16px;
       font-weight: 900;
       color: #38BDF8;
@@ -491,7 +492,7 @@ function buildLiquidChromeHtml(
     .outro-headline {
       font-size: 40px;
       font-weight: 900;
-      line-height: 1.15;
+      line-height: 1.2;
       color: #FFFFFF;
     }
 
@@ -561,7 +562,7 @@ function buildLiquidChromeHtml(
     }
 
     .dock-time {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
       font-size: 13px;
       font-weight: 800;
       color: #E2E8F0;

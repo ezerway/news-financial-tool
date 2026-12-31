@@ -1,6 +1,7 @@
 import { VideoSlideScript } from '../../video-script-generator';
 import { TemplateRenderOptions, VideoTemplateDefinition } from './types';
 import { calculateVideoDuration, paginateContentFragments, getTemplateStrings } from './index';
+import { VI_GOOGLE_FONTS_SANS, VI_SANS_STACK, VI_MONO_STACK } from './fonts';
 
 export const crimsonBreakingTemplate: VideoTemplateDefinition = {
   id: 'crimson_breaking',
@@ -93,7 +94,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
       padding: 0;
       overflow: hidden;
       background: #090305;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: ${VI_SANS_STACK};
       color: #F8FAFC;
       -webkit-font-smoothing: antialiased;
     }
@@ -191,7 +192,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
       color: #FCA5A5;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     /* Bottom Ticker Line */
@@ -272,7 +273,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
       font-size: 46px;
       font-weight: 900;
       line-height: 1.18;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       text-transform: uppercase;
       color: #FFFFFF;
       margin-bottom: 28px;
@@ -327,7 +328,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
     .headline-timestamp {
       font-size: 13px;
       color: #94A3B8;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     .headline-main-text {
@@ -431,7 +432,7 @@ export function buildCrimsonBreakingHtml(script: VideoSlideScript, options: Temp
       font-size: 11px;
       font-weight: 800;
       color: #F87171;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ${VI_MONO_STACK};
     }
 
     .block-body {

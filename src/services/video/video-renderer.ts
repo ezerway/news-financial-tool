@@ -319,6 +319,18 @@ export async function renderTrendVideo(
       const htmlFileUrl = pathToFileURL(tempHtmlPath).href;
       await page.goto(htmlFileUrl, { waitUntil: 'load' });
 
+      // Chờ Google Fonts (tiếng Việt) tải xong với timeout an toàn 4 giây tránh treo khi mất mạng
+      await page.evaluate(async () => {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await Promise.race([
+              document.fonts.ready,
+              new Promise((resolve) => setTimeout(resolve, 4000)),
+            ]);
+          }
+        } catch {}
+      });
+
       // Đợi đúng thời lượng video (20 giây) + đệm 0.5 giây
       await page.waitForTimeout((duration + 0.5) * 1000);
 
