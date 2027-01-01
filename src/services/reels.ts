@@ -13,7 +13,7 @@ import { isTikTokAutoPostEnabled, isYouTubeAutoPostEnabled, isZaloAutoPostEnable
 import { sendServerPushNotification } from './notifications';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { cleanOldReelsStorage } from './storage-cleanup';
-import { getCurrentProfileId } from '@/lib/profile-context';
+import { DEFAULT_PROFILE_ID, getCurrentProfileId, runWithProfile } from '@/lib/profile-context';
 import { ReelItem } from '@/types';
 
 export function getReels(status?: string, geo?: string): ReelItem[] {
@@ -376,6 +376,7 @@ export async function publishReelById(
       status: 'failed',
       title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Reel Facebook'),
       error: errorMsg,
+      profileId: reel.profile_id || getCurrentProfileId(),
     }).catch(() => { });
 
     fbResult = {
@@ -444,6 +445,7 @@ export async function publishReelById(
           status: 'success',
           title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Reel Facebook'),
           url: fbResult.reelUrl,
+          profileId: reel.profile_id || getCurrentProfileId(),
         }).catch(() => { });
       } else {
         const errorMsg = fbResult.error || fbResult.message;
@@ -464,6 +466,7 @@ export async function publishReelById(
           status: 'failed',
           title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Reel Facebook'),
           error: errorMsg,
+          profileId: reel.profile_id || getCurrentProfileId(),
         }).catch(() => { });
       }
     } catch (error: any) {
@@ -572,6 +575,7 @@ export async function publishTikTokReelById(
       status: 'failed',
       title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Video TikTok'),
       error: errorMsg,
+      profileId: reel.profile_id || getCurrentProfileId(),
     }).catch(() => { });
 
     return {
@@ -639,6 +643,7 @@ export async function publishTikTokReelById(
         status: 'success',
         title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Video TikTok'),
         url: result.tiktokUrl,
+        profileId: reel.profile_id || getCurrentProfileId(),
       }).catch(() => { });
 
       return result;
@@ -661,6 +666,7 @@ export async function publishTikTokReelById(
         status: 'failed',
         title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Video TikTok'),
         error: errorMsg,
+        profileId: reel.profile_id || getCurrentProfileId(),
       }).catch(() => { });
 
       return result;
@@ -721,10 +727,11 @@ export async function publishYouTubeReelById(
 
     logActivity('WARN', 'POST_YOUTUBE_SHORTS', `[YouTube] Bỏ qua đăng YouTube Shorts [${id}]: ${errorMsg}`);
     await sendServerPushNotification({
-      type: 'reel_youtube' as any,
+      type: 'reel_youtube',
       status: 'failed',
       title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'YouTube Shorts'),
       error: errorMsg,
+      profileId: reel.profile_id || getCurrentProfileId(),
     }).catch(() => { });
 
     return {
@@ -783,10 +790,11 @@ export async function publishYouTubeReelById(
       );
 
       await sendServerPushNotification({
-        type: 'reel_youtube' as any,
+        type: 'reel_youtube',
         status: 'success',
         title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'YouTube Shorts'),
         url: result.youtubeUrl,
+        profileId: reel.profile_id || getCurrentProfileId(),
       }).catch(() => { });
 
       return result;
@@ -804,10 +812,11 @@ export async function publishYouTubeReelById(
       logActivity('WARN', 'POST_YOUTUBE_SHORTS', `Xuất bản video YouTube Shorts thất bại: ${errorMsg}`);
 
       await sendServerPushNotification({
-        type: 'reel_youtube' as any,
+        type: 'reel_youtube',
         status: 'failed',
         title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'YouTube Shorts'),
         error: errorMsg,
+        profileId: reel.profile_id || getCurrentProfileId(),
       }).catch(() => { });
 
       return result;
@@ -857,10 +866,11 @@ export async function publishZaloReelById(
 
     logActivity('WARN', 'POST_ZALO_VIDEO', `[Zalo Video] Bỏ qua đăng Zalo Video [${id}]: ${errorMsg}`);
     await sendServerPushNotification({
-      type: 'reel_zalo' as any,
+      type: 'reel_zalo',
       status: 'failed',
       title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Zalo Video'),
       error: errorMsg,
+      profileId: reel.profile_id || getCurrentProfileId(),
     }).catch(() => { });
 
     return {
@@ -917,10 +927,11 @@ export async function publishZaloReelById(
       );
 
       await sendServerPushNotification({
-        type: 'reel_zalo' as any,
+        type: 'reel_zalo',
         status: 'success',
         title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Zalo Video'),
         url: result.zaloUrl,
+        profileId: reel.profile_id || getCurrentProfileId(),
       }).catch(() => { });
 
       return result;
@@ -938,10 +949,11 @@ export async function publishZaloReelById(
       logActivity('WARN', 'POST_ZALO_VIDEO', `Xuất bản video Zalo Video thất bại: ${errorMsg}`);
 
       await sendServerPushNotification({
-        type: 'reel_zalo' as any,
+        type: 'reel_zalo',
         status: 'failed',
         title: reel.caption ? reel.caption.slice(0, 100) : (reel.video_filename || 'Zalo Video'),
         error: errorMsg,
+        profileId: reel.profile_id || getCurrentProfileId(),
       }).catch(() => { });
 
       return result;
@@ -1006,42 +1018,51 @@ export async function processScheduledReels(): Promise<{
 
     for (let i = 0; i < dueReels.length; i++) {
       const reel = dueReels[i];
+      const reelProfileId = reel.profile_id || DEFAULT_PROFILE_ID;
       const targetLabel = (reel.caption?.split('\n')[0] || reel.video_filename || reel.id).slice(0, 100);
       const isVnGeo = (reel.geo || 'VN').toUpperCase() === 'VN';
 
-      const fbOutcome = await enqueueAndWaitPlaywrightJob({
-        type: 'publish_reel_fb',
-        targetId: reel.id,
-        targetLabel,
-        payload: { headless: true },
+      const fbOutcome = await runWithProfile(reelProfileId, async () => {
+        const fbRes = await enqueueAndWaitPlaywrightJob({
+          type: 'publish_reel_fb',
+          targetId: reel.id,
+          targetLabel,
+          payload: { headless: true },
+          profileId: reelProfileId,
+        });
+
+        if (isTikTokAutoPostEnabled() && isVnGeo) {
+          await enqueueAndWaitPlaywrightJob({
+            type: 'publish_reel_tiktok',
+            targetId: reel.id,
+            targetLabel,
+            payload: { headless: true },
+            profileId: reelProfileId,
+          }).catch(() => {});
+        }
+
+        if (isYouTubeAutoPostEnabled()) {
+          await enqueueAndWaitPlaywrightJob({
+            type: 'publish_reel_youtube',
+            targetId: reel.id,
+            targetLabel,
+            payload: { headless: true },
+            profileId: reelProfileId,
+          }).catch(() => {});
+        }
+
+        if (isZaloAutoPostEnabled() && isVnGeo) {
+          await enqueueAndWaitPlaywrightJob({
+            type: 'publish_reel_zalo',
+            targetId: reel.id,
+            targetLabel,
+            payload: { headless: true },
+            profileId: reelProfileId,
+          }).catch(() => {});
+        }
+
+        return fbRes;
       });
-
-      if (isTikTokAutoPostEnabled() && isVnGeo) {
-        await enqueueAndWaitPlaywrightJob({
-          type: 'publish_reel_tiktok',
-          targetId: reel.id,
-          targetLabel,
-          payload: { headless: true },
-        }).catch(() => {});
-      }
-
-      if (isYouTubeAutoPostEnabled()) {
-        await enqueueAndWaitPlaywrightJob({
-          type: 'publish_reel_youtube',
-          targetId: reel.id,
-          targetLabel,
-          payload: { headless: true },
-        }).catch(() => {});
-      }
-
-      if (isZaloAutoPostEnabled() && isVnGeo) {
-        await enqueueAndWaitPlaywrightJob({
-          type: 'publish_reel_zalo',
-          targetId: reel.id,
-          targetLabel,
-          payload: { headless: true },
-        }).catch(() => {});
-      }
 
       processed++;
       if (fbOutcome.success) {

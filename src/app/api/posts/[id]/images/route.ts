@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import db, { logActivity } from '@/lib/db';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 import {
   PostImageAspect,
   PostImageStyleTheme,
@@ -26,15 +27,18 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const requestProfileId = resolveRequestProfileId(req);
     const { id } = await params;
     const row = db
-      .prepare('SELECT id, image_paths FROM posts WHERE id = ?')
-      .get(id) as { id: string; image_paths?: string | null } | undefined;
+      .prepare('SELECT id, profile_id, image_paths FROM posts WHERE id = ?')
+      .get(id) as { id: string; profile_id?: string; image_paths?: string | null } | undefined;
 
     if (!row) {
       return NextResponse.json({ success: false, error: 'Post not found' }, { status: 404 });
     }
 
+    const activeProfileId = row.profile_id || requestProfileId;
+    return await runWithProfile(activeProfileId, async () => {
     const contentType = req.headers.get('content-type') || '';
 
     // Mode 1: Upload manual images via multipart/form-data
@@ -118,6 +122,7 @@ export async function POST(
       success: true,
       imagePath: generated.imagePath,
       image_paths: generated.imagePaths,
+    });
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

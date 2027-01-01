@@ -2,6 +2,7 @@ import { crawlGoogleTrends, getStoredTrends, findExactNewsSources } from './craw
 import { generateSocialPost } from './ai-generator';
 import { enqueueAndWaitPlaywrightJob } from './playwright-queue';
 import db, { getSetting, logActivity, repairInconsistentTrendStatuses, isAutoVideoPublishAfterPostEnabled, cleanOldActivityLogs, getActiveGeos } from '@/lib/db';
+import { DEFAULT_PROFILE_ID, runWithProfile } from '@/lib/profile-context';
 import { TrendItem, NewsArticle, PostItem } from '@/types';
 import { findDuplicatePost, getExistingPosts } from './dedup';
 import { handleAutoVideoGenerationAndPublishing } from './video/auto-video-publisher';
@@ -475,23 +476,39 @@ export async function processScheduledPosts(): Promise<{
       ...row,
       source_urls: row.source_urls ? JSON.parse(row.source_urls) : [],
     };
-    try {
-      logActivity('INFO', 'SCHEDULE_POST', `Đến hẹn đăng bài viết [${post.id}]: ${post.trend_title}`);
-      const res = await enqueueAndWaitPlaywrightJob({
-        type: 'publish_post_fb',
-        targetId: post.id,
-        targetLabel: post.trend_title,
-        payload: { post },
-      });
-      if (res?.success) {
-        successful++;
-      } else {
+    const postProfileId = post.profile_id || DEFAULT_PROFILE_ID;
+    await runWithProfile(postProfileId, async () => {
+      try {
+        logActivity(
+          'INFO',
+          'SCHEDULE_POST',
+          `Đến hẹn đăng bài viết [${post.id}]: ${post.trend_title}`,
+          undefined,
+          postProfileId
+        );
+        const res = await enqueueAndWaitPlaywrightJob({
+          type: 'publish_post_fb',
+          targetId: post.id,
+          targetLabel: post.trend_title,
+          payload: { post },
+          profileId: postProfileId,
+        });
+        if (res?.success) {
+          successful++;
+        } else {
+          failed++;
+        }
+      } catch (err: any) {
         failed++;
+        logActivity(
+          'ERROR',
+          'SCHEDULE_POST',
+          `Lỗi đăng bài viết hẹn giờ [${post.id}]: ${err?.message || err}`,
+          undefined,
+          postProfileId
+        );
       }
-    } catch (err: any) {
-      failed++;
-      logActivity('ERROR', 'SCHEDULE_POST', `Lỗi đăng bài viết hẹn giờ [${post.id}]: ${err?.message || err}`);
-    }
+    });
   }
 
   return { processed: duePosts.length, successful, failed };

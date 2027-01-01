@@ -177,14 +177,17 @@ export default function DashboardPage() {
                 } catch {}
               }
 
+              const jobProfileId = job.profile_id || 'default';
+              const profileTag = `[${jobProfileId}] `;
+
               if (job.status === 'completed') {
                 showToast(
                   currentLang === 'vi'
-                    ? `${actionLabel} thành công: ${targetLabel}`
-                    : `${actionLabel} succeeded: ${targetLabel}`,
+                    ? `${profileTag}${actionLabel} thành công: ${targetLabel}`
+                    : `${profileTag}${actionLabel} succeeded: ${targetLabel}`,
                   'success'
                 );
-                showBrowserNotification(`✅ ${actionLabel}`, {
+                showBrowserNotification(`✅ ${profileTag}${actionLabel}`, {
                   body: targetLabel,
                   url: resultUrl,
                 });
@@ -192,11 +195,11 @@ export default function DashboardPage() {
                 const errText = job.error_message || (currentLang === 'vi' ? 'Có lỗi xảy ra' : 'An error occurred');
                 showToast(
                   currentLang === 'vi'
-                    ? `${actionLabel} thất bại: ${errText}`
-                    : `${actionLabel} failed: ${errText}`,
+                    ? `${profileTag}${actionLabel} thất bại: ${errText}`
+                    : `${profileTag}${actionLabel} failed: ${errText}`,
                   'error'
                 );
-                showBrowserNotification(`❌ ${actionLabel}`, {
+                showBrowserNotification(`❌ ${profileTag}${actionLabel}`, {
                   body: `${targetLabel}: ${errText}`,
                 });
               }

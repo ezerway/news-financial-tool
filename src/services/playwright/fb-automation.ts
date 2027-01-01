@@ -683,6 +683,7 @@ export async function executePublishAndComment(
       title: post.trend_title,
       url: exactPostUrl,
       details: `Đã đăng lên Facebook (${exactPostUrl})`,
+      profileId: post.profile_id || undefined,
     }).catch(() => { });
 
     return {
@@ -720,6 +721,7 @@ export async function executePublishAndComment(
       status: 'failed',
       title: post.trend_title,
       error: errorMsg,
+      profileId: post.profile_id || undefined,
     }).catch(() => { });
 
     return {

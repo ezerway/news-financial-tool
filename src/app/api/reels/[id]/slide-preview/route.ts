@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db, { logActivity, resolveTargetLanguage } from '@/lib/db';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 import { TrendItem } from '@/types';
 import { generateVideoSlideScript, sanitizeAndFormatScript } from '@/services/video-script-generator';
 
@@ -8,6 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const requestProfileId = resolveRequestProfileId(req);
     const { id } = await params;
     const reel = db.prepare('SELECT * FROM reels WHERE id = ?').get(id) as any;
     if (!reel) {
@@ -17,6 +19,8 @@ export async function GET(
       );
     }
 
+    const activeProfileId = reel.profile_id || requestProfileId;
+    return await runWithProfile(activeProfileId, async () => {
     // 1. Tìm xu hướng liên kết với Reel
     let trendRow: any = null;
     if (reel.trend_id) {
@@ -121,6 +125,7 @@ export async function GET(
         video_path: reel.video_path,
       },
     });
+    });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || 'Lỗi khi tải bản xem trước slide cho Reel' },
@@ -134,6 +139,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const requestProfileId = resolveRequestProfileId(req);
     const { id } = await params;
     const reel = db.prepare('SELECT * FROM reels WHERE id = ?').get(id) as any;
     if (!reel) {
@@ -143,6 +149,8 @@ export async function POST(
       );
     }
 
+    const activeProfileId = reel.profile_id || requestProfileId;
+    return await runWithProfile(activeProfileId, async () => {
     let trendRow: any = null;
     if (reel.trend_id) {
       trendRow = db.prepare('SELECT * FROM trends WHERE id = ?').get(reel.trend_id);
@@ -199,6 +207,7 @@ export async function POST(
         video_generated: 1,
         video_path: reel.video_path,
       },
+    });
     });
   } catch (err: any) {
     return NextResponse.json(

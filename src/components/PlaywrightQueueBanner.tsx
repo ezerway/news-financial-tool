@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react';
 import { Loader2, Clock, X, ListOrdered, ChevronDown, ChevronUp } from 'lucide-react';
-import { PlaywrightJobType, PlaywrightQueueSnapshot } from '@/types';
+import { PlaywrightJobType, PlaywrightQueueSnapshot, ProfileItem } from '@/types';
 import { useI18n } from '@/context/I18nThemeContext';
 
 interface PlaywrightQueueBannerProps {
   queue: PlaywrightQueueSnapshot;
   onCancelJob: (jobId: string) => Promise<void>;
+  profiles?: ProfileItem[];
 }
 
 export function getPlaywrightJobLabel(type: PlaywrightJobType, lang: string): string {
@@ -54,6 +55,7 @@ function getJobTypeBadgeClass(type: PlaywrightJobType): string {
 export default function PlaywrightQueueBanner({
   queue,
   onCancelJob,
+  profiles,
 }: PlaywrightQueueBannerProps) {
   const { lang } = useI18n();
   const [expanded, setExpanded] = useState(true);
@@ -62,6 +64,16 @@ export default function PlaywrightQueueBanner({
   if (!queue.running && queue.queued.length === 0) {
     return null;
   }
+
+  const getWorkspaceMeta = (profileId?: string) => {
+    const id = profileId || 'default';
+    const matched = profiles?.find((p) => p.id === id);
+    return {
+      id,
+      label: matched?.brand_name || matched?.name || id,
+      color: matched?.accent_color || '#6366f1',
+    };
+  };
 
   const totalCount = (queue.running ? 1 : 0) + queue.queued.length;
 
@@ -97,12 +109,24 @@ export default function PlaywrightQueueBanner({
       </div>
 
       {/* Currently running job */}
-      {queue.running && (
+      {queue.running && (() => {
+        const ws = getWorkspaceMeta(queue.running.profile_id);
+        return (
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-indigo-200/70 dark:border-indigo-800/50">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500 shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 shrink-0">
               {lang === 'vi' ? 'Đang chạy' : 'Running'}
+            </span>
+            <span
+              className="px-1.5 py-0.5 rounded border text-[10px] font-semibold shrink-0 inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300/70 dark:border-slate-700"
+              title={`profile_id: ${ws.id}`}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: ws.color }}
+              />
+              {ws.label}
             </span>
             <span
               className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold shrink-0 ${getJobTypeBadgeClass(queue.running.type)}`}
@@ -117,20 +141,33 @@ export default function PlaywrightQueueBanner({
             </span>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Queued jobs list */}
       {expanded && queue.queued.length > 0 && (
         <div className="space-y-1">
-          {queue.queued.map((job, idx) => (
+          {queue.queued.map((job, idx) => {
+            const ws = getWorkspaceMeta(job.profile_id);
+            return (
             <div
               key={job.id}
               className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-white/50 dark:bg-slate-900/40 border border-[var(--app-border)]/70"
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                 <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 shrink-0">
                   #{idx + 1}
+                </span>
+                <span
+                  className="px-1.5 py-0.5 rounded border text-[10px] font-medium shrink-0 inline-flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-300/60 dark:border-slate-700"
+                  title={`profile_id: ${ws.id}`}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: ws.color }}
+                  />
+                  {ws.label}
                 </span>
                 <span
                   className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold shrink-0 ${getJobTypeBadgeClass(job.type)}`}
@@ -169,7 +206,8 @@ export default function PlaywrightQueueBanner({
                 )}
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

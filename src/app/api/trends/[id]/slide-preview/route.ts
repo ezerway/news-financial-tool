@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db, { logActivity, resolveTargetLanguage } from '@/lib/db';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 import { TrendItem } from '@/types';
 import { generateVideoSlideScript, sanitizeAndFormatScript } from '@/services/video-script-generator';
 
@@ -8,6 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const requestProfileId = resolveRequestProfileId(req);
     const { id } = await params;
     const row = db.prepare('SELECT * FROM trends WHERE id = ?').get(id) as any;
     if (!row) {
@@ -17,6 +19,8 @@ export async function GET(
       );
     }
 
+    const activeProfileId = row.profile_id || requestProfileId;
+    return await runWithProfile(activeProfileId, async () => {
     const trend: TrendItem = {
       ...row,
       articles: row.articles_json ? JSON.parse(row.articles_json) : [],
@@ -68,6 +72,7 @@ export async function GET(
         video_path: trend.video_path,
       },
     });
+    });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || 'Lỗi khi tạo bản xem trước slide' },
@@ -81,6 +86,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const requestProfileId = resolveRequestProfileId(req);
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
 
@@ -92,6 +98,8 @@ export async function POST(
       );
     }
 
+    const activeProfileId = row.profile_id || requestProfileId;
+    return await runWithProfile(activeProfileId, async () => {
     const trend: TrendItem = {
       ...row,
       articles: row.articles_json ? JSON.parse(row.articles_json) : [],
@@ -118,6 +126,7 @@ export async function POST(
         video_generated: trend.video_generated,
         video_path: trend.video_path,
       },
+    });
     });
   } catch (err: any) {
     return NextResponse.json(

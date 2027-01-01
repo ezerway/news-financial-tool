@@ -3,7 +3,12 @@ import db, {
   logActivity,
   isAutoVideoPublishAfterPostEnabled,
 } from '@/lib/db';
-import { DEFAULT_PROFILE_ID, getCurrentProfileId, runWithProfile } from '@/lib/profile-context';
+import {
+  DEFAULT_PROFILE_ID,
+  getCurrentProfileId,
+  runWithProfile,
+  sanitizeProfileId,
+} from '@/lib/profile-context';
 import {
   PlaywrightJob,
   PlaywrightJobType,
@@ -74,6 +79,7 @@ export interface EnqueueJobInput {
   targetId: string;
   targetLabel?: string | null;
   payload?: Record<string, unknown>;
+  profileId?: string | null;
 }
 
 export interface EnqueueJobResult {
@@ -159,7 +165,9 @@ function recoverStaleRunningJobs(): number {
       logActivity(
         'WARN',
         'PLAYWRIGHT_QUEUE',
-        `[Queue] Tự động thu hồi tác vụ bị treo [${job.id}] (${job.type} / ${job.target_id}): ${reason}`
+        `[Queue] Tự động thu hồi tác vụ bị treo [${job.id}] (${job.type} / ${job.target_id}): ${reason}`,
+        undefined,
+        job.profile_id || DEFAULT_PROFILE_ID
       );
       recovered++;
     }
@@ -504,7 +512,9 @@ async function runWorkerLoop(): Promise<void> {
         logActivity(
           'ERROR',
           'PLAYWRIGHT_QUEUE',
-          `[Queue] Lỗi ngoại lệ khi chạy [${job.type}] (${job.id}): ${errorMsg}`
+          `[Queue] Lỗi ngoại lệ khi chạy [${job.type}] (${job.id}): ${errorMsg}`,
+          undefined,
+          jobProfileId
         );
       } finally {
         clearInterval(heartbeatTimer);
@@ -554,7 +564,7 @@ export function enqueuePlaywrightJob(input: EnqueueJobInput): EnqueueJobResult {
     const id = `job_${crypto.randomBytes(6).toString('hex')}`;
     const payloadJson = input.payload ? JSON.stringify(input.payload) : null;
     const label = input.targetLabel ? String(input.targetLabel).slice(0, 120) : null;
-    const profileId = getCurrentProfileId();
+    const profileId = sanitizeProfileId(input.profileId) || getCurrentProfileId();
 
     db.prepare(
       `INSERT INTO playwright_jobs (id, profile_id, type, target_id, target_label, payload_json, status)
@@ -578,7 +588,9 @@ export function enqueuePlaywrightJob(input: EnqueueJobInput): EnqueueJobResult {
     logActivity(
       'INFO',
       'PLAYWRIGHT_QUEUE',
-      `[Queue] Đã xếp hàng [${input.type}] cho "${input.targetLabel || input.targetId}" (vị trí #${result.position}).`
+      `[Queue] Đã xếp hàng [${input.type}] cho "${input.targetLabel || input.targetId}" (vị trí #${result.position}).`,
+      undefined,
+      result.job.profile_id || DEFAULT_PROFILE_ID
     );
   }
 
@@ -682,7 +694,9 @@ export function cancelQueuedJob(jobId: string): {
     logActivity(
       'INFO',
       'PLAYWRIGHT_QUEUE',
-      `[Queue] Người dùng đã hủy tác vụ chờ [${existing.type}] cho "${existing.target_label || existing.target_id}".`
+      `[Queue] Người dùng đã hủy tác vụ chờ [${existing.type}] cho "${existing.target_label || existing.target_id}".`,
+      undefined,
+      existing.profile_id || DEFAULT_PROFILE_ID
     );
     return { cancelled: true };
   }
