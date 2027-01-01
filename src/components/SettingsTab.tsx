@@ -2643,7 +2643,7 @@ export default function SettingsTab({
           const origin = typeof window !== 'undefined' ? window.location.origin : 'https://your-domain.com';
           const webhookUrl = `${origin}/api/webhooks/posts?profileId=${encodeURIComponent(activeProfileId)}`;
           const sampleSecret = form.webhook_secret || 'YOUR_WEBHOOK_SECRET';
-          const curlSnippet = `curl -X POST "${webhookUrl}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${sampleSecret}" \\\n  -H "X-Profile-Id: ${activeProfileId}" \\\n  -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'`;
+          const curlSnippet = `curl -X POST "${webhookUrl}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${sampleSecret}" \\\n  -H "X-Profile-Id: ${activeProfileId}" \\\n  -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","image_urls":["https://example.com/photo.jpg"],"source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'`;
 
           const copyWebhookText = (key: string, text: string) => {
             if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -2875,6 +2875,11 @@ export default function SettingsTab({
                 <pre className="p-2.5 rounded-lg bg-slate-950 text-slate-200 text-[11px] font-mono overflow-x-auto leading-relaxed border border-slate-800">
                   {curlSnippet}
                 </pre>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  🖼️ {lang === 'vi'
+                    ? 'Hỗ trợ 3 cách gửi ảnh (tối đa 4 ảnh, ≤ 10MB/ảnh): link ảnh (image_url / image_urls), base64 (image_base64 / images_base64), hoặc upload file trực tiếp bằng multipart/form-data (-F "images=@photo.jpg").'
+                    : 'Supports 3 image input modes (max 4 images, ≤ 10MB each): URLs (image_url / image_urls), base64 (image_base64 / images_base64), or direct file upload via multipart/form-data (-F "images=@photo.jpg").'}
+                </p>
                 {webhookTestMsg && (
                   <div
                     className={`p-2.5 rounded-lg text-xs border ${

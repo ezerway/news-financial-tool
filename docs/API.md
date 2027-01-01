@@ -855,12 +855,25 @@ Nhận payload JSON từ hệ thống ngoài (n8n, Make, Zapier, Telegram Bot...
   - `X-Webhook-Secret: <webhook_secret>` (hoặc `X-API-Key`)
   - `X-Webhook-Signature: sha256=<hmac_sha256_hex(rawBody, webhook_secret)>`
 - **Chống trùng (Idempotency)**: Truyền `external_id` trong body hoặc header `X-Idempotency-Key`.
-- **Ví dụ cURL**:
+- **Ví dụ cURL (JSON kèm link ảnh `image_urls` hoặc `image_url` / `images_base64`)**:
   ```bash
   curl -X POST "https://your-domain.com/api/webhooks/posts?profileId=default" \
     -H "Content-Type: application/json" \
     -H "Authorization: Bearer whsec_..." \
     -H "X-Profile-Id: default" \
-    -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'
+    -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","image_urls":["https://example.com/photo.jpg"],"source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'
   ```
-- **Các chế độ**: `mode: "direct" | "ai"`, `action: "draft" | "schedule" | "publish"` (`publish` đẩy vào hàng đợi FIFO và trả về `202 Accepted` ngay lập tức).
+- **Ví dụ cURL (Upload ảnh trực tiếp qua `multipart/form-data`, tối đa 4 ảnh ≤ 10MB/ảnh)**:
+  ```bash
+  curl -X POST "https://your-domain.com/api/webhooks/posts?profileId=default" \
+    -H "Authorization: Bearer whsec_..." \
+    -H "X-Profile-Id: default" \
+    -F "mode=direct" \
+    -F "title=Tin nóng thị trường" \
+    -F "content=Nội dung bài viết..." \
+    -F "geo=VN" \
+    -F "action=draft" \
+    -F "images=@/path/to/photo1.jpg" \
+    -F "images=@/path/to/photo2.png"
+  ```
+- **Các chế độ**: `mode: "direct" | "ai"`, `action: "draft" | "schedule" | "publish"` (`publish` đẩy vào hàng đợi FIFO và trả về `202 Accepted` ngay lập tức). Hỗ trợ đính kèm ảnh cho cả `direct` và `ai`.

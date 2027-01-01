@@ -85,11 +85,87 @@ function formatPostRow(row: any): PostItem {
   };
 }
 
-async function downloadRemoteImages(postId: string, urls: string[]): Promise<string[]> {
+async function saveUploadedFiles(postId: string, files: File[], maxCount: number): Promise<string[]> {
   const dir = getPostImagesDir();
   const saved: string[] = [];
 
-  for (let i = 0; i < Math.min(urls.length, MAX_REMOTE_IMAGES); i++) {
+  for (let i = 0; i < Math.min(files.length, maxCount); i++) {
+    const file = files[i];
+    if (!file || typeof file.arrayBuffer !== 'function') continue;
+    const mime = (file.type || '').toLowerCase();
+    const extFromName = path.extname(file.name || '').toLowerCase();
+    const allowedExts = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+    if (!mime.startsWith('image/') && !allowedExts.has(extFromName)) continue;
+
+    try {
+      const buf = Buffer.from(await file.arrayBuffer());
+      if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) continue;
+
+      const ext = mime.includes('png') || extFromName === '.png'
+        ? '.png'
+        : mime.includes('webp') || extFromName === '.webp'
+          ? '.webp'
+          : mime.includes('gif') || extFromName === '.gif'
+            ? '.gif'
+            : '.jpg';
+
+      const filename = `webhook_${postId}_${Date.now()}_u${i}${ext}`;
+      const absPath = path.join(/*turbopackIgnore: true*/ dir, filename);
+      fs.writeFileSync(/*turbopackIgnore: true*/ absPath, buf);
+      saved.push(`storage/post-images/${filename}`);
+    } catch {
+      // Skip invalid individual file
+    }
+  }
+
+  return saved;
+}
+
+function saveBase64Images(postId: string, items: string[], maxCount: number): string[] {
+  const dir = getPostImagesDir();
+  const saved: string[] = [];
+
+  for (let i = 0; i < Math.min(items.length, maxCount); i++) {
+    const raw = String(items[i] || '').trim();
+    if (!raw) continue;
+
+    try {
+      let mime = 'image/jpeg';
+      let base64Data = raw;
+      const dataUriMatch = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/i);
+      if (dataUriMatch) {
+        mime = dataUriMatch[1].toLowerCase();
+        base64Data = dataUriMatch[2];
+      }
+
+      const buf = Buffer.from(base64Data, 'base64');
+      if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) continue;
+
+      const ext = mime.includes('png')
+        ? '.png'
+        : mime.includes('webp')
+          ? '.webp'
+          : mime.includes('gif')
+            ? '.gif'
+            : '.jpg';
+
+      const filename = `webhook_${postId}_${Date.now()}_b${i}${ext}`;
+      const absPath = path.join(/*turbopackIgnore: true*/ dir, filename);
+      fs.writeFileSync(/*turbopackIgnore: true*/ absPath, buf);
+      saved.push(`storage/post-images/${filename}`);
+    } catch {
+      // Skip invalid base64 item
+    }
+  }
+
+  return saved;
+}
+
+async function downloadRemoteImages(postId: string, urls: string[], maxCount = MAX_REMOTE_IMAGES): Promise<string[]> {
+  const dir = getPostImagesDir();
+  const saved: string[] = [];
+
+  for (let i = 0; i < Math.min(urls.length, maxCount); i++) {
     const raw = String(urls[i] || '').trim();
     if (!/^https?:\/\//i.test(raw)) continue;
 
@@ -158,24 +234,114 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rawBody = await req.text();
-    if (!verifyWebhookAuth(req, rawBody, configuredSecret)) {
-      logActivity('WARN', 'WEBHOOK_POST', 'Từ chối yêu cầu webhook không hợp lệ (sai hoặc thiếu secret/signature).');
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized webhook request.' },
-        { status: 401, headers: CORS_HEADERS }
-      );
+    const contentType = (req.headers.get('content-type') || '').toLowerCase();
+    const isMultipart = contentType.includes('multipart/form-data');
+
+    let body: Record<string, any> = {};
+    const uploadedFiles: File[] = [];
+
+    if (isMultipart) {
+      if (!verifyWebhookAuth(req, '', configuredSecret)) {
+        logActivity('WARN', 'WEBHOOK_POST', 'Từ chối yêu cầu webhook multipart không hợp lệ (sai hoặc thiếu secret).');
+        return NextResponse.json(
+          { success: false, error: 'Unauthorized webhook request.' },
+          { status: 401, headers: CORS_HEADERS }
+        );
+      }
+      try {
+        const formData = await req.formData();
+        const payloadField = formData.get('payload');
+        if (typeof payloadField === 'string' && payloadField.trim()) {
+          body = JSON.parse(payloadField);
+        }
+        for (const [key, value] of formData.entries()) {
+          if (key === 'payload') continue;
+          if (value instanceof File) {
+            if (value.size > 0) uploadedFiles.push(value);
+          } else if (typeof value === 'string') {
+            if (key === 'source_urls' || key === 'image_urls' || key === 'images_base64') {
+              try {
+                const parsed = JSON.parse(value);
+                if (Array.isArray(parsed)) {
+                  body[key] = parsed;
+                  continue;
+                }
+              } catch {}
+              body[key] = value.split(',').map((s) => s.trim()).filter(Boolean);
+            } else if (key === 'auto_generate_image') {
+              body[key] = value === 'true' || value === '1';
+            } else {
+              body[key] = value;
+            }
+          }
+        }
+      } catch {
+        return NextResponse.json(
+          { success: false, error: 'Invalid multipart/form-data payload.' },
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    } else {
+      const rawBody = await req.text();
+      if (!verifyWebhookAuth(req, rawBody, configuredSecret)) {
+        logActivity('WARN', 'WEBHOOK_POST', 'Từ chối yêu cầu webhook không hợp lệ (sai hoặc thiếu secret/signature).');
+        return NextResponse.json(
+          { success: false, error: 'Unauthorized webhook request.' },
+          { status: 401, headers: CORS_HEADERS }
+        );
+      }
+      try {
+        body = rawBody ? JSON.parse(rawBody) : {};
+      } catch {
+        return NextResponse.json(
+          { success: false, error: 'Invalid JSON body.' },
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
     }
 
-    let body: Record<string, any>;
-    try {
-      body = rawBody ? JSON.parse(rawBody) : {};
-    } catch {
-      return NextResponse.json(
-        { success: false, error: 'Invalid JSON body.' },
-        { status: 400, headers: CORS_HEADERS }
-      );
+    // Collect image links & base64 inputs (supports both singular and plural keys)
+    const remoteImageUrls: string[] = [];
+    if (Array.isArray(body.image_urls)) {
+      for (const u of body.image_urls) {
+        if (typeof u === 'string' && /^https?:\/\//i.test(u.trim())) remoteImageUrls.push(u.trim());
+      }
     }
+    if (typeof body.image_url === 'string' && /^https?:\/\//i.test(body.image_url.trim())) {
+      if (!remoteImageUrls.includes(body.image_url.trim())) {
+        remoteImageUrls.unshift(body.image_url.trim());
+      }
+    }
+
+    const base64Images: string[] = [];
+    if (Array.isArray(body.images_base64)) {
+      for (const b of body.images_base64) {
+        if (typeof b === 'string' && b.trim()) base64Images.push(b.trim());
+      }
+    }
+    if (typeof body.image_base64 === 'string' && body.image_base64.trim()) {
+      base64Images.unshift(body.image_base64.trim());
+    }
+
+    const attachProvidedImages = async (postId: string): Promise<string[]> => {
+      const attached: string[] = [];
+      if (uploadedFiles.length > 0 && attached.length < MAX_REMOTE_IMAGES) {
+        const saved = await saveUploadedFiles(postId, uploadedFiles, MAX_REMOTE_IMAGES - attached.length);
+        attached.push(...saved);
+      }
+      if (base64Images.length > 0 && attached.length < MAX_REMOTE_IMAGES) {
+        const saved = saveBase64Images(postId, base64Images, MAX_REMOTE_IMAGES - attached.length);
+        attached.push(...saved);
+      }
+      if (remoteImageUrls.length > 0 && attached.length < MAX_REMOTE_IMAGES) {
+        const saved = await downloadRemoteImages(postId, remoteImageUrls, MAX_REMOTE_IMAGES - attached.length);
+        attached.push(...saved);
+      }
+      if (attached.length > 0) {
+        db.prepare('UPDATE posts SET image_paths = ? WHERE id = ?').run(JSON.stringify(attached), postId);
+      }
+      return attached;
+    };
 
     // 1. Idempotency check via external_id or X-Idempotency-Key
     const externalId = String(
@@ -316,6 +482,9 @@ export async function POST(req: NextRequest) {
         db.prepare(`UPDATE posts SET ${updates.join(', ')} WHERE id = ?`).run(...values);
       }
 
+      // If caller provided custom images (upload / base64 / image_url), attach them (overriding auto card)
+      await attachProvidedImages(aiPost.id);
+
       const refreshed = db.prepare('SELECT * FROM posts WHERE id = ?').get(aiPost.id);
       createdPost = formatPostRow(refreshed || aiPost);
     } else {
@@ -355,19 +524,9 @@ export async function POST(req: NextRequest) {
         externalId || null
       );
 
-      // Attach images: remote image_urls take priority; else auto-generate News Card if enabled
-      const remoteUrls: string[] = Array.isArray(body.image_urls)
-        ? body.image_urls.filter((x: unknown) => typeof x === 'string')
-        : [];
-      if (remoteUrls.length > 0) {
-        const downloaded = await downloadRemoteImages(id, remoteUrls);
-        if (downloaded.length > 0) {
-          db.prepare('UPDATE posts SET image_paths = ? WHERE id = ?').run(
-            JSON.stringify(downloaded),
-            id
-          );
-        }
-      } else if (autoGenerateImage) {
+      // Attach images: uploaded files / base64 / remote image_url(s) take priority; else auto-generate News Card if enabled
+      const attachedImages = await attachProvidedImages(id);
+      if (attachedImages.length === 0 && autoGenerateImage) {
         try {
           await generateAndAttachImageForPost(id);
         } catch (imgErr: any) {
