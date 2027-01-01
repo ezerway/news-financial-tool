@@ -123,6 +123,7 @@ export default function SettingsTab({
       settings.filter_keywords ||
       'tài chính, chứng khoán, ngân hàng, bất động sản, kinh tế, crypto, usd, vàng, lạm phát',
     crawler_interval_minutes: settings.crawler_interval_minutes || '60',
+    crawler_enabled: settings.crawler_enabled || 'true',
     posts_per_cycle: settings.posts_per_cycle || '1',
     redirect_proxy_enabled: settings.redirect_proxy_enabled || 'true',
     video_default_template: settings.video_default_template || 'random',
@@ -180,6 +181,7 @@ export default function SettingsTab({
       notify_on_failure: settings.notify_on_failure ?? prev.notify_on_failure,
       filter_keywords: settings.filter_keywords ?? prev.filter_keywords,
       crawler_interval_minutes: settings.crawler_interval_minutes ?? prev.crawler_interval_minutes,
+      crawler_enabled: settings.crawler_enabled ?? prev.crawler_enabled,
       posts_per_cycle: settings.posts_per_cycle ?? prev.posts_per_cycle,
       redirect_proxy_enabled: settings.redirect_proxy_enabled ?? prev.redirect_proxy_enabled,
       video_default_template: settings.video_default_template ?? prev.video_default_template,
@@ -2100,6 +2102,36 @@ export default function SettingsTab({
                   </label>
                 </div>
               </div>
+            </div>
+
+            {/* Auto Crawl Google Trends (per workspace) */}
+            <div className="flex items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 border border-[var(--app-border)]">
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-inherit">
+                  {lang === 'vi' ? 'Tự động Crawl Google Trends' : 'Auto Crawl Google Trends'}
+                </div>
+                <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {lang === 'vi'
+                    ? 'Bật/tắt việc quét xu hướng Google Trends theo chu kỳ cho workspace này. Tắt nếu workspace chỉ dùng Webhook hoặc bản tin Vàng & Xăng.'
+                    : 'Enable/disable periodic Google Trends crawling for this workspace. Disable if using only Webhooks or Gold & Oil briefings.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    crawler_enabled: form.crawler_enabled === 'true' ? 'false' : 'true',
+                  })
+                }
+                className={`w-12 h-6 sm:w-14 sm:h-7 flex items-center rounded-full p-1 transition-colors duration-200 shrink-0 ${
+                  form.crawler_enabled === 'true'
+                    ? 'bg-emerald-500 justify-end'
+                    : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                }`}
+              >
+                <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white shadow-md"></div>
+              </button>
             </div>
 
             {/* Daily Morning Oil & Gold Briefing (Post + 9:16 Widget Reel) */}

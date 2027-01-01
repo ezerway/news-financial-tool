@@ -1,6 +1,51 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { DEFAULT_PROFILE_ID, getCurrentProfileId, sanitizeProfileId } from './profile-context';
+import type { ProfileItem } from '@/types';
+
+export const PROFILE_SCOPED_SETTING_KEYS = new Set<string>([
+  'active_geos',
+  'target_geo',
+  'crawler_category',
+  'crawler_enabled',
+  'multi_geo_native_lang',
+  'auto_mode',
+  'posts_per_cycle',
+  'post_tone',
+  'ai_tone',
+  'ai_custom_prompt',
+  'fb_target_type',
+  'fb_page_name',
+  'fb_page_url',
+  'fb_target_url',
+  'youtube_channel_url',
+  'fb_reel_auto_post',
+  'tiktok_auto_post',
+  'youtube_auto_post',
+  'zalo_auto_post',
+  'auto_video_publish_after_post',
+  'video_default_template',
+  'fb_post_auto_image',
+  'fb_post_image_aspect',
+  'fb_post_image_theme',
+  'redirect_proxy_enabled',
+  'daily_commodity_enabled',
+  'daily_commodity_window_start',
+  'daily_commodity_window_end',
+  'daily_commodity_timezone',
+  'daily_commodity_items',
+  'daily_commodity_widget_duration',
+  'daily_commodity_last_run_gold',
+  'daily_commodity_last_run_oil',
+  'daily_commodity_last_run_gas',
+  'webhook_enabled',
+  'webhook_secret',
+  'webhook_default_action',
+  'brand_name',
+  'brand_short',
+  'brand_domain',
+]);
 
 const storageDir = path.join(/*turbopackIgnore: true*/ process.cwd(), 'storage');
 if (!fs.existsSync(/*turbopackIgnore: true*/ storageDir)) {
@@ -95,6 +140,28 @@ export function initSchema(database: Database.Database) {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        brand_name TEXT NOT NULL DEFAULT 'Financial News',
+        brand_short TEXT NOT NULL DEFAULT 'FN',
+        brand_domain TEXT NOT NULL DEFAULT 'financial-news.ezerway.com',
+        accent_color TEXT NOT NULL DEFAULT '#6366f1',
+        is_enabled INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS profile_settings (
+        profile_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (profile_id, key)
       );
 
       CREATE TABLE IF NOT EXISTS reels (
@@ -359,6 +426,10 @@ export function initSchema(database: Database.Database) {
       webhook_enabled: 'false',
       webhook_secret: '',
       webhook_default_action: 'draft',
+      crawler_enabled: 'true',
+      brand_name: 'Financial News',
+      brand_short: 'FN',
+      brand_domain: 'financial-news.ezerway.com',
     };
 
     const insertSettingStmt = database.prepare(`
@@ -368,6 +439,50 @@ export function initSchema(database: Database.Database) {
     for (const [key, value] of Object.entries(defaultSettings)) {
       insertSettingStmt.run(key, value);
     }
+
+    // Seed default workspace profile
+    database.prepare(`
+      INSERT OR IGNORE INTO profiles (id, name, slug, brand_name, brand_short, brand_domain, accent_color, is_enabled, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)
+    `).run(DEFAULT_PROFILE_ID, 'Financial News', DEFAULT_PROFILE_ID, 'Financial News', 'FN', 'financial-news.ezerway.com', '#6366f1');
+
+    // Idempotent profile_id columns on core tables
+    const profileTables = ['trends', 'posts', 'reels', 'activity_logs', 'playwright_jobs'];
+    for (const tbl of profileTables) {
+      try {
+        const cols = database.pragma(`table_info(${tbl})`) as { name: string }[];
+        if (cols.length > 0 && !cols.some((c) => c.name === 'profile_id')) {
+          database.exec(`ALTER TABLE ${tbl} ADD COLUMN profile_id TEXT NOT NULL DEFAULT '${DEFAULT_PROFILE_ID}'`);
+        }
+      } catch { }
+    }
+
+    // Composite indexes for workspace-scoped queries
+    try {
+      database.exec(`
+        CREATE INDEX IF NOT EXISTS idx_trends_profile_geo ON trends(profile_id, geo);
+        CREATE INDEX IF NOT EXISTS idx_posts_profile_created ON posts(profile_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_reels_profile_status ON reels(profile_id, status);
+        CREATE INDEX IF NOT EXISTS idx_logs_profile_created ON activity_logs(profile_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_jobs_profile_status ON playwright_jobs(profile_id, status);
+      `);
+    } catch { }
+
+    // One-time backfill of profile-scoped settings into profile_settings for default profile
+    try {
+      const insertProfileSetting = database.prepare(`
+        INSERT OR IGNORE INTO profile_settings (profile_id, key, value)
+        VALUES (?, ?, ?)
+      `);
+      for (const key of PROFILE_SCOPED_SETTING_KEYS) {
+        const row = database.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
+        if (row) {
+          insertProfileSetting.run(DEFAULT_PROFILE_ID, key, row.value);
+        } else if (key in defaultSettings) {
+          insertProfileSetting.run(DEFAULT_PROFILE_ID, key, defaultSettings[key]);
+        }
+      }
+    } catch { }
   } catch { }
 
   // Tự động kiểm tra và đồng bộ trạng thái xu hướng không hợp lệ
@@ -570,14 +685,22 @@ const db = new Proxy({} as Database.Database, {
   },
 });
 
-export function logActivity(level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS', action: string, message: string, details?: unknown) {
+export function logActivity(level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS', action: string, message: string, details?: unknown, profileId?: string) {
   const id = 'log_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
   const detailsJson = details ? JSON.stringify(details) : null;
-  db.prepare(`
-    INSERT INTO activity_logs (id, level, action, message, details_json)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(id, level, action, message, detailsJson);
-  console.log(`[${level}] [${action}] ${message}`);
+  const activeProfile = sanitizeProfileId(profileId) || getCurrentProfileId();
+  try {
+    db.prepare(`
+      INSERT INTO activity_logs (id, profile_id, level, action, message, details_json)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, activeProfile, level, action, message, detailsJson);
+  } catch {
+    db.prepare(`
+      INSERT INTO activity_logs (id, level, action, message, details_json)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(id, level, action, message, detailsJson);
+  }
+  console.log(`[${level}] [${activeProfile}] [${action}] ${message}`);
   return id;
 }
 
@@ -603,12 +726,41 @@ export function cleanOldActivityLogs(days = 1): { deletedCount: number } {
   }
 }
 
-export function getSetting(key: string, defaultValue = ''): string {
+export function getSetting(key: string, defaultValue = '', profileId?: string): string {
+  if (PROFILE_SCOPED_SETTING_KEYS.has(key)) {
+    const activeProfile = sanitizeProfileId(profileId) || getCurrentProfileId();
+    try {
+      const pRow = db
+        .prepare('SELECT value FROM profile_settings WHERE profile_id = ? AND key = ?')
+        .get(activeProfile, key) as { value: string } | undefined;
+      if (pRow) return pRow.value;
+    } catch { }
+    if (activeProfile !== DEFAULT_PROFILE_ID) {
+      return defaultValue;
+    }
+  }
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
   return row ? row.value : defaultValue;
 }
 
-export function setSetting(key: string, value: string): void {
+export function setSetting(key: string, value: string, profileId?: string): void {
+  if (PROFILE_SCOPED_SETTING_KEYS.has(key)) {
+    const activeProfile = sanitizeProfileId(profileId) || getCurrentProfileId();
+    db.prepare(`
+      INSERT INTO profile_settings (profile_id, key, value, updated_at)
+      VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(profile_id, key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+    `).run(activeProfile, key, value);
+    // Keep global settings table in sync for default profile backward-compat
+    if (activeProfile === DEFAULT_PROFILE_ID) {
+      db.prepare(`
+        INSERT INTO settings (key, value, updated_at)
+        VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+      `).run(key, value);
+    }
+    return;
+  }
   db.prepare(`
     INSERT INTO settings (key, value, updated_at)
     VALUES (?, ?, CURRENT_TIMESTAMP)
@@ -616,13 +768,145 @@ export function setSetting(key: string, value: string): void {
   `).run(key, value);
 }
 
-export function getAllSettings(): Record<string, string> {
+export function getAllSettings(profileId?: string): Record<string, string> {
+  const activeProfile = sanitizeProfileId(profileId) || getCurrentProfileId();
   const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[];
   const map: Record<string, string> = {};
   for (const r of rows) {
     map[r.key] = r.value;
   }
+  try {
+    const pRows = db
+      .prepare('SELECT key, value FROM profile_settings WHERE profile_id = ?')
+      .all(activeProfile) as { key: string; value: string }[];
+    for (const r of pRows) {
+      map[r.key] = r.value;
+    }
+  } catch { }
   return map;
+}
+
+export function listProfiles(): ProfileItem[] {
+  try {
+    return db
+      .prepare('SELECT * FROM profiles ORDER BY sort_order ASC, created_at ASC')
+      .all() as ProfileItem[];
+  } catch {
+    return [];
+  }
+}
+
+export function getProfileById(id: string): ProfileItem | undefined {
+  const safeId = sanitizeProfileId(id);
+  if (!safeId) return undefined;
+  try {
+    return db.prepare('SELECT * FROM profiles WHERE id = ?').get(safeId) as ProfileItem | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function createProfile(input: {
+  name: string;
+  brand_name?: string;
+  brand_short?: string;
+  brand_domain?: string;
+  accent_color?: string;
+  is_enabled?: number;
+  cloneFromProfileId?: string;
+}): ProfileItem {
+  const cleanName = String(input.name || '').trim() || 'New Workspace';
+  const baseSlug = sanitizeProfileId(cleanName.replace(/\s+/g, '-')) || 'workspace';
+  const suffix = Math.random().toString(36).slice(2, 6);
+  const id = `prof_${baseSlug.slice(0, 20)}_${suffix}`;
+  const slug = `${baseSlug}-${suffix}`;
+  const brandName = (input.brand_name || cleanName).trim();
+  const brandShort = (input.brand_short || brandName.slice(0, 2).toUpperCase()).trim().slice(0, 4);
+  const brandDomain = (input.brand_domain || 'financial-news.ezerway.com').trim();
+  const accentColor = (input.accent_color || '#6366f1').trim();
+  const isEnabled = input.is_enabled === 0 ? 0 : 1;
+
+  const maxSortRow = db.prepare('SELECT COALESCE(MAX(sort_order), 0) as m FROM profiles').get() as { m: number };
+  const nextSort = (maxSortRow?.m ?? 0) + 1;
+
+  db.prepare(`
+    INSERT INTO profiles (id, name, slug, brand_name, brand_short, brand_domain, accent_color, is_enabled, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, cleanName, slug, brandName, brandShort, brandDomain, accentColor, isEnabled, nextSort);
+
+  // Clone profile-scoped settings if requested, otherwise copy safe defaults
+  const insertStmt = db.prepare(`
+    INSERT OR IGNORE INTO profile_settings (profile_id, key, value)
+    VALUES (?, ?, ?)
+  `);
+  if (input.cloneFromProfileId) {
+    const sourceId = sanitizeProfileId(input.cloneFromProfileId) || DEFAULT_PROFILE_ID;
+    const rows = db
+      .prepare('SELECT key, value FROM profile_settings WHERE profile_id = ?')
+      .all(sourceId) as { key: string; value: string }[];
+    for (const r of rows) {
+      if (r.key === 'webhook_secret') continue;
+      insertStmt.run(id, r.key, r.value);
+    }
+  }
+  insertStmt.run(id, 'brand_name', brandName);
+  insertStmt.run(id, 'brand_short', brandShort);
+  insertStmt.run(id, 'brand_domain', brandDomain);
+  insertStmt.run(id, 'crawler_enabled', 'true');
+  insertStmt.run(id, 'daily_commodity_enabled', 'false');
+
+  return getProfileById(id)!;
+}
+
+export function updateProfile(
+  id: string,
+  patch: Partial<Pick<ProfileItem, 'name' | 'brand_name' | 'brand_short' | 'brand_domain' | 'accent_color' | 'is_enabled' | 'sort_order'>>
+): ProfileItem | undefined {
+  const existing = getProfileById(id);
+  if (!existing) return undefined;
+
+  const nextName = patch.name !== undefined ? String(patch.name).trim() || existing.name : existing.name;
+  const nextBrandName = patch.brand_name !== undefined ? String(patch.brand_name).trim() || existing.brand_name : existing.brand_name;
+  const nextBrandShort = patch.brand_short !== undefined ? String(patch.brand_short).trim().slice(0, 4) || existing.brand_short : existing.brand_short;
+  const nextBrandDomain = patch.brand_domain !== undefined ? String(patch.brand_domain).trim() || existing.brand_domain : existing.brand_domain;
+  const nextAccent = patch.accent_color !== undefined ? String(patch.accent_color).trim() || existing.accent_color : existing.accent_color;
+  const nextEnabled = patch.is_enabled !== undefined ? (patch.is_enabled ? 1 : 0) : existing.is_enabled;
+  const nextSort = patch.sort_order !== undefined ? Number(patch.sort_order) || 0 : existing.sort_order;
+
+  db.prepare(`
+    UPDATE profiles
+    SET name = ?, brand_name = ?, brand_short = ?, brand_domain = ?, accent_color = ?, is_enabled = ?, sort_order = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).run(nextName, nextBrandName, nextBrandShort, nextBrandDomain, nextAccent, nextEnabled, nextSort, existing.id);
+
+  setSetting('brand_name', nextBrandName, existing.id);
+  setSetting('brand_short', nextBrandShort, existing.id);
+  setSetting('brand_domain', nextBrandDomain, existing.id);
+
+  return getProfileById(existing.id);
+}
+
+export function deleteProfile(id: string): { deleted: boolean; error?: string } {
+  const safeId = sanitizeProfileId(id);
+  if (!safeId || safeId === DEFAULT_PROFILE_ID) {
+    return { deleted: false, error: 'Cannot delete default profile' };
+  }
+  const existing = getProfileById(safeId);
+  if (!existing) {
+    return { deleted: false, error: 'Profile not found' };
+  }
+
+  db.prepare('DELETE FROM profile_settings WHERE profile_id = ?').run(safeId);
+  db.prepare('DELETE FROM profiles WHERE id = ?').run(safeId);
+
+  try {
+    const profileDir = path.join(/*turbopackIgnore: true*/ storageDir, 'profiles', safeId);
+    if (fs.existsSync(/*turbopackIgnore: true*/ profileDir)) {
+      fs.rmSync(/*turbopackIgnore: true*/ profileDir, { recursive: true, force: true });
+    }
+  } catch { }
+
+  return { deleted: true };
 }
 
 export function isDeveloperMode(): boolean {

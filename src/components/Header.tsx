@@ -21,6 +21,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useI18n } from '@/context/I18nThemeContext';
+import ProfileSwitcher from './ProfileSwitcher';
 
 export interface HeaderProps {
   fbStatus?: { loggedIn: boolean; username?: string; message: string };
@@ -110,6 +111,9 @@ export default function Header({
 
           {/* Right: Controls & Actions */}
           <div className="flex items-center gap-2">
+            {/* Workspace / Profile Switcher */}
+            <ProfileSwitcher />
+
             {/* Refresh & Auto-Refresh dropdown */}
             <div className="relative">
               <div className="h-8 flex items-center rounded-lg app-tag overflow-hidden text-xs">

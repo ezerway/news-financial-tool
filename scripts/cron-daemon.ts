@@ -3,7 +3,8 @@ import { runDailyCommodityBriefing, getDailyCommodityConfig } from '../src/servi
 import { processScheduledReels } from '../src/services/reels';
 import { kickPlaywrightWorker, waitForPlaywrightIdle } from '../src/services/playwright-queue';
 import { cleanOldReelsStorage } from '../src/services/storage-cleanup';
-import { logActivity, getSetting, cleanOldActivityLogs } from '../src/lib/db';
+import { logActivity, getSetting, cleanOldActivityLogs, listProfiles } from '../src/lib/db';
+import { runWithProfile, DEFAULT_PROFILE_ID } from '../src/lib/profile-context';
 
 function formatTime(date: Date): string {
   return date.toLocaleTimeString('vi-VN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -167,38 +168,61 @@ async function startDaemon() {
       onWaitLog: (msg) => console.log(`⏳ [${formatTime(new Date())}] ${msg}`),
     });
 
-    // 1. Kiểm tra và chạy bản tin sáng Oil & Gold (Post + Reel) nếu đang trong khung 8-9h sáng (giờ VN)
-    try {
-      const dailyRes = await runDailyCommodityBriefing({ forcePublish });
-      if (!dailyRes.skipped) {
-        console.log(
-          `🪙 [${formatTime(new Date())}] Bản tin sáng Oil & Gold hoàn tất (đã xử lý ${dailyRes.processed} danh mục):`,
-          JSON.stringify(
-            dailyRes.results.map((r) => ({
-              commodity: r.commodity,
-              success: r.success,
-              skipped: r.skipped,
-              postId: r.post?.id,
-              reelId: r.reel?.id,
-              postPublished: r.postPublished,
-              reelPublished: r.reelPublished,
-              error: r.error,
-            })),
-            null,
-            2
-          )
-        );
-      }
-    } catch (dailyErr: any) {
-      console.error(`❌ [${formatTime(new Date())}] Lỗi bản tin sáng Oil & Gold:`, dailyErr.message);
-    }
+    // Chạy tuần tự qua từng workspace đang bật (is_enabled === 1)
+    const enabledProfiles = listProfiles().filter((p) => p.is_enabled === 1);
+    const activeProfiles = enabledProfiles.length > 0
+      ? enabledProfiles
+      : [{ id: DEFAULT_PROFILE_ID, name: 'Financial News', is_enabled: 1 }];
 
-    // 2. Chạy chu kỳ Google Trends bình thường lần lượt ngay sau đó
-    try {
-      const res = await runAutomationCycle({ limit: customLimit, forcePublish });
-      console.log(`✅ [${formatTime(new Date())}] Chu kỳ hoàn tất:`, JSON.stringify(res, null, 2));
-    } catch (err: any) {
-      console.error(`❌ [${formatTime(new Date())}] Lỗi thực thi chu kỳ:`, err.message);
+    for (const profile of activeProfiles) {
+      await runWithProfile(profile.id, async () => {
+        const dailyEnabled = getSetting('daily_commodity_enabled', 'true', profile.id) === 'true';
+        const crawlerEnabled = getSetting('crawler_enabled', 'true', profile.id) === 'true';
+
+        console.log(`\n🏢 [${formatTime(new Date())}] Workspace: ${profile.name} (${profile.id}) | Daily Oil&Gold: ${dailyEnabled ? 'BẬT' : 'TẮT'} | Crawl Trend: ${crawlerEnabled ? 'BẬT' : 'TẮT'}`);
+
+        // 1. Kiểm tra và chạy bản tin sáng Oil & Gold (Post + Reel) nếu đang bật cho workspace này
+        if (dailyEnabled) {
+          try {
+            const dailyRes = await runDailyCommodityBriefing({ forcePublish });
+            if (!dailyRes.skipped) {
+              console.log(
+                `🪙 [${formatTime(new Date())}] [${profile.id}] Bản tin sáng Oil & Gold hoàn tất (đã xử lý ${dailyRes.processed} danh mục):`,
+                JSON.stringify(
+                  dailyRes.results.map((r) => ({
+                    commodity: r.commodity,
+                    success: r.success,
+                    skipped: r.skipped,
+                    postId: r.post?.id,
+                    reelId: r.reel?.id,
+                    postPublished: r.postPublished,
+                    reelPublished: r.reelPublished,
+                    error: r.error,
+                  })),
+                  null,
+                  2
+                )
+              );
+            }
+          } catch (dailyErr: any) {
+            console.error(`❌ [${formatTime(new Date())}] [${profile.id}] Lỗi bản tin sáng Oil & Gold:`, dailyErr.message);
+          }
+        } else {
+          console.log(`⏭️ [${formatTime(new Date())}] [${profile.id}] Bỏ qua bản tin sáng Oil & Gold (đang tắt trong cấu hình workspace).`);
+        }
+
+        // 2. Chạy chu kỳ Google Trends bình thường nếu đang bật cho workspace này
+        if (crawlerEnabled) {
+          try {
+            const res = await runAutomationCycle({ limit: customLimit, forcePublish });
+            console.log(`✅ [${formatTime(new Date())}] [${profile.id}] Chu kỳ hoàn tất:`, JSON.stringify(res, null, 2));
+          } catch (err: any) {
+            console.error(`❌ [${formatTime(new Date())}] [${profile.id}] Lỗi thực thi chu kỳ:`, err.message);
+          }
+        } else {
+          console.log(`⏭️ [${formatTime(new Date())}] [${profile.id}] Bỏ qua Crawl Google Trends (đang tắt trong cấu hình workspace).`);
+        }
+      });
     }
 
     // Tự động dọn dẹp nhật ký hệ thống và video/screenshot Reel cũ sau mỗi chu kỳ

@@ -1,3 +1,17 @@
+export interface ProfileItem {
+  id: string;
+  name: string;
+  slug: string;
+  brand_name: string;
+  brand_short: string;
+  brand_domain: string;
+  accent_color: string;
+  is_enabled: number;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface NewsArticle {
   title: string;
   snippet: string;
@@ -9,6 +23,7 @@ export interface NewsArticle {
 
 export interface TrendItem {
   id: string;
+  profile_id?: string;
   title: string;
   geo: string;
   approx_traffic: string;
@@ -26,6 +41,7 @@ export interface TrendItem {
 
 export interface PostItem {
   id: string;
+  profile_id?: string;
   trend_id?: string | null;
   trend_title: string;
   geo?: string | null;
@@ -47,6 +63,7 @@ export interface PostItem {
 
 export interface ReelItem {
   id: string;
+  profile_id?: string;
   trend_id?: string | null;
   geo?: string | null;
   language?: string | null;
@@ -85,6 +102,7 @@ export interface ReelItem {
 
 export interface ActivityLog {
   id: string;
+  profile_id?: string;
   level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS';
   action: string;
   message: string;
@@ -108,6 +126,7 @@ export type PlaywrightJobStatus = 'queued' | 'running' | 'completed' | 'failed' 
 
 export interface PlaywrightJob {
   id: string;
+  profile_id?: string;
   type: PlaywrightJobType;
   target_id: string;
   target_label?: string | null;
