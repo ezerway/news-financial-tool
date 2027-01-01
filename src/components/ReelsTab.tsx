@@ -33,6 +33,8 @@ import {
   SlidersHorizontal,
   List,
   LayoutGrid,
+  Volume2,
+  Music,
 } from 'lucide-react';
 import { formatDateTime, formatDateDDMMYYYY, replaceDateWildcards } from '@/lib/date';
 import Pagination from './Pagination';
@@ -56,6 +58,7 @@ interface ReelsTabProps {
     data: {
       caption?: string;
       comment_content?: string | null;
+      use_original_audio?: boolean | number | null;
       scheduled_at?: string | null;
       status?: string;
       fb_post_url?: string | null;
@@ -75,9 +78,11 @@ interface ReelsTabProps {
     video_filename?: string;
     caption: string;
     comment_content?: string | null;
+    use_original_audio?: boolean | number | null;
     scheduled_at?: string | null;
     status?: 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
-  }) => Promise<void>;
+  }) => Promise<ReelItem | void>;
+  defaultUseOriginalAudio?: boolean;
   publishingReelId: string | null;
   publishingTikTokId?: string | null;
   publishingYouTubeId?: string | null;
@@ -111,6 +116,7 @@ export default function ReelsTab({
   onDeleteReel,
   onUpdateReel,
   onCreateReel,
+  defaultUseOriginalAudio = false,
   publishingReelId,
   publishingTikTokId,
   publishingYouTubeId,
@@ -158,6 +164,7 @@ export default function ReelsTab({
   const [editZaloPostUrl, setEditZaloPostUrl] = useState('');
   const [editIsScheduled, setEditIsScheduled] = useState(false);
   const [editScheduledAt, setEditScheduledAt] = useState('');
+  const [editUseOriginalAudio, setEditUseOriginalAudio] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // Quick Correct Link modal
@@ -221,6 +228,8 @@ export default function ReelsTab({
   const [commentContent, setCommentContent] = useState<string>('');
   const [isScheduled, setIsScheduled] = useState<boolean>(false);
   const [scheduledAt, setScheduledAt] = useState<string>('');
+  const [useOriginalAudio, setUseOriginalAudio] = useState<boolean>(false);
+  const [togglingAudioId, setTogglingAudioId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [expandedCaptions, setExpandedCaptions] = useState<Record<string, boolean>>({});
@@ -342,6 +351,7 @@ export default function ReelsTab({
     setLocalFilePath('');
     setCaption('');
     setCommentContent('');
+    setUseOriginalAudio(Boolean(defaultUseOriginalAudio));
     setIsScheduled(false);
     // Default scheduled time to 1 hour from now
     const nextHour = new Date(Date.now() + 60 * 60 * 1000);
@@ -420,11 +430,12 @@ export default function ReelsTab({
         status = 'scheduled';
       }
 
-      await onCreateReel({
+      const created = await onCreateReel({
         video_path: finalPath,
         video_filename: finalFilename,
         caption: caption.trim(),
         comment_content: commentContent.trim() || null,
+        use_original_audio: useOriginalAudio ? 1 : 0,
         scheduled_at: scheduleIso,
         status,
       });
@@ -432,8 +443,11 @@ export default function ReelsTab({
       setIsCreateModalOpen(false);
 
       if (publishImmediate) {
-        // Find the newly created reel from fresh fetch and publish
-        await onRefresh();
+        if (created && created.id) {
+          await onPublishReel(created.id);
+        } else {
+          await onRefresh();
+        }
       }
     } catch (err: any) {
       alert(`${t('alert_create_failed')}: ${err.message}`);
@@ -450,6 +464,7 @@ export default function ReelsTab({
     setEditTikTokPostUrl(reel.tiktok_post_url || '');
     setEditYouTubePostUrl(reel.youtube_post_url || '');
     setEditZaloPostUrl(reel.zalo_post_url || '');
+    setEditUseOriginalAudio(Boolean(reel.use_original_audio));
     if (reel.scheduled_at) {
       setEditIsScheduled(true);
       const d = new Date(reel.scheduled_at);
@@ -486,6 +501,7 @@ export default function ReelsTab({
       await onUpdateReel(editingReel.id, {
         caption: editCaption.trim(),
         comment_content: editCommentContent.trim() || null,
+        use_original_audio: editUseOriginalAudio ? 1 : 0,
         scheduled_at: scheduledIso,
         status: newStatus,
         fb_post_url: editFbPostUrl.trim() || null,
@@ -609,6 +625,45 @@ export default function ReelsTab({
     publishing: t('filter_publishing_reel'),
     published: t('filter_published'),
     failed: t('filter_failed'),
+  };
+
+  const handleQuickToggleAudio = async (reel: ReelItem) => {
+    if (togglingAudioId === reel.id) return;
+    setTogglingAudioId(reel.id);
+    try {
+      await onUpdateReel(reel.id, {
+        use_original_audio: reel.use_original_audio ? 0 : 1,
+      });
+    } finally {
+      setTogglingAudioId(null);
+    }
+  };
+
+  const renderAudioModeButton = (reel: ReelItem, disabled = false) => {
+    const isOrig = Boolean(reel.use_original_audio);
+    const isBusy = togglingAudioId === reel.id;
+    return (
+      <button
+        type="button"
+        disabled={disabled || isBusy}
+        onClick={() => handleQuickToggleAudio(reel)}
+        title={t('reel_audio_toggle_tip')}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+          isOrig
+            ? 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+            : 'bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        {isBusy ? (
+          <Loader2 className="w-2.5 h-2.5 animate-spin shrink-0" />
+        ) : isOrig ? (
+          <Volume2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
+        ) : (
+          <Music className="w-2.5 h-2.5 text-indigo-500 shrink-0" />
+        )}
+        <span>{isOrig ? t('reel_audio_original') : t('reel_audio_add_music')}</span>
+      </button>
+    );
   };
 
   const renderDebugMediaButtons = (reel: ReelItem, variant: 'error' | 'neutral' = 'error') => {
@@ -903,6 +958,7 @@ export default function ReelsTab({
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px] sm:max-w-[260px]" title={reel.video_filename || reel.video_path}>
                 {reel.video_filename || reel.video_path.split(/[/\\]/).pop()}
               </span>
+              {renderAudioModeButton(reel, isPublishingAny)}
             </div>
 
             {/* Right Side: Timestamp & Actions */}
@@ -1613,8 +1669,8 @@ export default function ReelsTab({
                   {/* Top content wrapper - stays tightly grouped */}
                   <div className="space-y-3 flex-1">
                     {/* Header: Status and Time */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         {/* Status Badge */}
                         {isAnyPublished(reel) ? (
                           <>
@@ -1650,6 +1706,7 @@ export default function ReelsTab({
                             {t('reel_status_draft')}
                           </span>
                         )}
+                        {renderAudioModeButton(reel, isPublishingAny)}
                       </div>
 
                       <span className="text-[10px] text-slate-400 font-mono" suppressHydrationWarning>
@@ -2607,6 +2664,34 @@ export default function ReelsTab({
               )}
             </div>
 
+            {/* Original Audio Toggle */}
+            <div className="p-3.5 rounded-xl app-subcard border border-[var(--app-border)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Volume2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--app-text)]">
+                    {t('reel_use_original_audio_label')}
+                  </p>
+                  <p className="text-[11px] text-[var(--app-text-secondary)] truncate">
+                    {t('reel_use_original_audio_desc')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={useOriginalAudio}
+                onClick={() => setUseOriginalAudio(!useOriginalAudio)}
+                className={`w-11 h-6 flex items-center rounded-full p-0.5 transition-colors duration-200 shrink-0 cursor-pointer ${
+                  useOriginalAudio ? 'bg-emerald-600 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                }`}
+              >
+                <div className="w-5 h-5 rounded-full bg-white shadow-md"></div>
+              </button>
+            </div>
+
             {/* Scheduling Section */}
             <div className="p-4 rounded-xl app-subcard space-y-3.5 border border-[var(--app-border)]">
               <div className="flex items-center justify-between gap-3">
@@ -2941,6 +3026,34 @@ export default function ReelsTab({
                   className="app-input w-full text-xs p-2 rounded-lg border border-[var(--app-border)] font-mono text-[var(--app-text)] placeholder:text-[var(--app-text-muted)]"
                 />
               </div>
+            </div>
+
+            {/* Original Audio Toggle */}
+            <div className="p-3.5 rounded-xl app-subcard border border-[var(--app-border)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Volume2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--app-text)]">
+                    {t('reel_use_original_audio_label')}
+                  </p>
+                  <p className="text-[11px] text-[var(--app-text-secondary)] truncate">
+                    {t('reel_use_original_audio_desc')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={editUseOriginalAudio}
+                onClick={() => setEditUseOriginalAudio(!editUseOriginalAudio)}
+                className={`w-11 h-6 flex items-center rounded-full p-0.5 transition-colors duration-200 shrink-0 cursor-pointer ${
+                  editUseOriginalAudio ? 'bg-emerald-600 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                }`}
+              >
+                <div className="w-5 h-5 rounded-full bg-white shadow-md"></div>
+              </button>
             </div>
 
             {/* Schedule Toggle & Picker */}

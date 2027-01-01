@@ -16,6 +16,7 @@ export interface PostTikTokOptions {
   filePath: string;
   content?: string;
   comment?: string;
+  useOriginalAudio?: boolean;
   headless?: boolean;
   timeout?: number;
   onProgress?: (message: string) => void;
@@ -579,7 +580,7 @@ export async function postCommentsOnTikTokStudio(
  * 6. Refresh https://www.tiktok.com/tiktokstudio/content, match a[target="_blank"][data-tt="components_PostInfoCell_a"]
  */
 export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<PostTikTokResult> {
-  const { reelId, filePath, content = '', onProgress } = options;
+  const { reelId, filePath, content = '', useOriginalAudio = false, onProgress } = options;
   const notify = (msg: string, level: 'INFO' | 'WARN' | 'ERROR' | 'SUCCESS' = 'INFO') => {
     logActivity(level, 'POST_TIKTOK', msg);
     if (onProgress) onProgress(msg);
@@ -820,32 +821,38 @@ export async function uploadTikTokVideo(options: PostTikTokOptions): Promise<Pos
       }
     }
 
-    // Bước 5: Thêm nhạc
-    notify('Bước 5: Thêm nhạc...');
-    const soundBtn = page.locator('button[data-default-left-menu="MusicPanel"][data-default-right-menu="AudioClipPropSetting"][data-button-name="sounds"]').first();
-    await soundBtn.click();
-    await page.waitForTimeout(2000);
-    await dismissAllTooltip(page);
+    // Bước 5: Thêm nhạc (hoặc giữ nguyên âm thanh gốc)
+    if (useOriginalAudio) {
+      notify('Bước 5: Chế độ Âm thanh gốc — bỏ qua trình thêm nhạc TikTok, giữ nguyên âm thanh gốc của video.', 'INFO');
+    } else {
+      notify('Bước 5: Thêm nhạc...');
+      const soundBtn = page.locator('button[data-default-left-menu="MusicPanel"][data-default-right-menu="AudioClipPropSetting"][data-button-name="sounds"]').first();
+      await soundBtn.click();
+      await page.waitForTimeout(2000);
+      await dismissAllTooltip(page);
 
-    // mute video sound
-    const soundBtns = page.locator('.TrackOperation__item button');
-    const soundBtnsCount = await soundBtns.count();
+      // mute video sound
+      const soundBtns = page.locator('.TrackOperation__item button');
+      const soundBtnsCount = await soundBtns.count();
 
-    if (soundBtnsCount) {
-      const muteBtn = soundBtns.nth(0);
-      await muteBtn.click();
+      if (soundBtnsCount) {
+        const muteBtn = soundBtns.nth(0);
+        await muteBtn.click();
+      }
+
+      const addBtns = page.locator('.MusicPanelMusicItem__operation button');
+      // random click a addBtns
+      const count = await addBtns.count();
+      if (count > 0) {
+        const randomIndex = Math.floor(Math.random() * count);
+        const randomBtn = addBtns.nth(randomIndex);
+        await randomBtn.click();
+      }
+
+      // click save button .clip-forge-editor-header-right button.Button__root--type-primary
+      const saveBtn = page.locator('.clip-forge-editor-header-right button.Button__root--type-primary').first();
+      await saveBtn.click();
     }
-
-    const addBtns = page.locator('.MusicPanelMusicItem__operation button');
-    // random click a addBtns
-    const count = await addBtns.count();
-    const randomIndex = Math.floor(Math.random() * count);
-    const randomBtn = addBtns.nth(randomIndex);
-    await randomBtn.click();
-
-    // click save button .clip-forge-editor-header-right button.Button__root--type-primary
-    const saveBtn = page.locator('.clip-forge-editor-header-right button.Button__root--type-primary').first();
-    await saveBtn.click();
 
     // Bước 6: Cuộn xuống cuối trang và Click nút Đăng
     // Selector người dùng: role="button" type="button" data-e2e="post_video_button"

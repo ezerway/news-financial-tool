@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
-import db, { logActivity } from '@/lib/db';
+import db, { logActivity, isReelOriginalAudioDefaultEnabled } from '@/lib/db';
 import { getReelById } from './reels';
 import { getFfmpegPath } from './video/video-renderer';
 import { getAutoBgmForVideo } from './video/bgm-service';
@@ -283,10 +283,10 @@ export async function captureCommodityWidgetReel(
   } else {
     db.prepare(
       `
-      INSERT INTO reels (id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'idle', 'draft')
+      INSERT INTO reels (id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, use_original_audio, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'idle', ?, 'draft')
     `
-    ).run(reelId, options.trendId || null, geo, lang, relVideoPath, outFilename, caption, commentContent);
+    ).run(reelId, options.trendId || null, geo, lang, relVideoPath, outFilename, caption, commentContent, isReelOriginalAudioDefaultEnabled() ? 1 : 0);
   }
 
   if (options.trendId) {

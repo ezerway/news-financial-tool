@@ -178,6 +178,13 @@ export const translations = {
     debug_video_title: 'Video quay lại quá trình đăng Reel lỗi (Playwright)',
     debug_screenshot_title: 'Ảnh chụp màn hình lỗi Playwright',
     download_video: 'Tải video',
+    reel_audio_original: 'Âm thanh gốc',
+    reel_audio_add_music: 'Thêm nhạc',
+    reel_audio_toggle_tip: 'Đổi chế độ: Thêm nhạc / Âm thanh gốc',
+    reel_use_original_audio_label: 'Dùng âm thanh gốc',
+    reel_use_original_audio_desc: 'Không thêm nhạc nền',
+    settings_reel_original_audio_label: 'Mặc định dùng âm thanh gốc',
+    settings_reel_original_audio_desc: 'Không thêm nhạc khi đăng Reel',
 
     // Logs Tab
     log_level_all: 'Tất cả',
@@ -470,6 +477,13 @@ export const translations = {
     debug_video_title: 'Playwright Error Recording Video',
     debug_screenshot_title: 'Playwright Error Screenshot',
     download_video: 'Download Video',
+    reel_audio_original: 'Original audio',
+    reel_audio_add_music: 'Add music',
+    reel_audio_toggle_tip: 'Toggle: Add music / Original audio',
+    reel_use_original_audio_label: 'Use original audio',
+    reel_use_original_audio_desc: 'No added music',
+    settings_reel_original_audio_label: 'Default to original audio',
+    settings_reel_original_audio_desc: 'Skip adding music on Reels',
 
     // Logs Tab
     log_level_all: 'All',

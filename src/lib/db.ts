@@ -25,6 +25,7 @@ export const PROFILE_SCOPED_SETTING_KEYS = new Set<string>([
   'tiktok_auto_post',
   'youtube_auto_post',
   'zalo_auto_post',
+  'reel_use_original_audio_default',
   'auto_video_publish_after_post',
   'video_default_template',
   'fb_post_auto_image',
@@ -175,6 +176,7 @@ export function initSchema(database: Database.Database) {
         caption TEXT,
         comment_content TEXT,
         comment_status TEXT DEFAULT 'idle',
+        use_original_audio INTEGER DEFAULT 0,
         status TEXT DEFAULT 'draft',
         scheduled_at DATETIME,
         published_at DATETIME,
@@ -364,6 +366,9 @@ export function initSchema(database: Database.Database) {
     database.exec(`ALTER TABLE reels ADD COLUMN slide_script_json TEXT`);
   } catch { }
   try {
+    database.exec(`ALTER TABLE reels ADD COLUMN use_original_audio INTEGER DEFAULT 0`);
+  } catch { }
+  try {
     database.exec(`ALTER TABLE posts ADD COLUMN external_id TEXT`);
   } catch { }
   try {
@@ -385,6 +390,7 @@ export function initSchema(database: Database.Database) {
       youtube_auto_post: 'true',
       youtube_channel_url: '',
       zalo_auto_post: 'true',
+      reel_use_original_audio_default: 'false',
       browser_notify_enabled: 'true',
       telegram_notify_enabled: 'false',
       telegram_bot_token: process.env.TELEGRAM_BOT_TOKEN || '',
@@ -1053,6 +1059,14 @@ export function isZaloAutoPostEnabled(): boolean {
     return getSetting('zalo_auto_post', 'true') === 'true';
   } catch {
     return true;
+  }
+}
+
+export function isReelOriginalAudioDefaultEnabled(): boolean {
+  try {
+    return getSetting('reel_use_original_audio_default', 'false') === 'true';
+  } catch {
+    return false;
   }
 }
 

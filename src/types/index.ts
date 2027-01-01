@@ -72,6 +72,7 @@ export interface ReelItem {
   caption: string;
   comment_content?: string | null;
   comment_status?: 'idle' | 'commented' | 'failed' | null;
+  use_original_audio?: number | boolean | null;
   status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
   scheduled_at?: string | null;
   published_at?: string | null;

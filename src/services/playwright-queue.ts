@@ -280,6 +280,8 @@ async function executeClaimedJob(job: PlaywrightJob): Promise<{
   }
 
   const headless = payload.headless !== undefined ? Boolean(payload.headless) : true;
+  const useOriginalAudio =
+    payload.useOriginalAudio !== undefined ? Boolean(payload.useOriginalAudio) : undefined;
   const customComment = typeof payload.customComment === 'string' ? payload.customComment : undefined;
 
   switch (job.type) {
@@ -289,6 +291,7 @@ async function executeClaimedJob(job: PlaywrightJob): Promise<{
       const res = await publishReelById(job.target_id, {
         headless,
         syncOtherPlatforms: false,
+        useOriginalAudio,
       });
       return {
         success: res.success,
@@ -300,7 +303,7 @@ async function executeClaimedJob(job: PlaywrightJob): Promise<{
     case 'publish_reel_tiktok': {
       const reel = getReelById(job.target_id);
       if (!reel) return { success: false, error: 'Reel không tồn tại hoặc đã bị xóa' };
-      const res = await publishTikTokReelById(job.target_id, { headless });
+      const res = await publishTikTokReelById(job.target_id, { headless, useOriginalAudio });
       return {
         success: res.success,
         result: res,
@@ -311,7 +314,7 @@ async function executeClaimedJob(job: PlaywrightJob): Promise<{
     case 'publish_reel_youtube': {
       const reel = getReelById(job.target_id);
       if (!reel) return { success: false, error: 'Reel không tồn tại hoặc đã bị xóa' };
-      const res = await publishYouTubeReelById(job.target_id, { headless });
+      const res = await publishYouTubeReelById(job.target_id, { headless, useOriginalAudio });
       return {
         success: res.success,
         result: res,

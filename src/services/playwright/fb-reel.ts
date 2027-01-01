@@ -21,6 +21,7 @@ export interface PostReelOptions {
   content?: string;
   comment?: string;
   geo?: string;
+  useOriginalAudio?: boolean;
   headless?: boolean;
   timeout?: number;
   onProgress?: (message: string) => void;
@@ -70,7 +71,15 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
 export async function uploadFacebookReel(
   options: PostReelOptions
 ): Promise<PostReelResult> {
-  const { filePath, content = '', comment = '', headless: requestedHeadless = false, onProgress, keepOpen = false } = options;
+  const {
+    filePath,
+    content = '',
+    comment = '',
+    useOriginalAudio = false,
+    headless: requestedHeadless = false,
+    onProgress,
+    keepOpen = false,
+  } = options;
   const headless = resolveHeadless(requestedHeadless);
 
   const idTag = options.reelId ? options.reelId.replace(/[^a-zA-Z0-9_-]/g, '_') : 'standalone';
@@ -323,130 +332,134 @@ export async function uploadFacebookReel(
       throw new Error('Không thể chuyển từ bước Create sang bước Edit sau 10 lần click Next (video có thể vẫn đang xử lý hoặc giao diện Meta thay đổi).');
     }
 
-    // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element để thêm nhạc
-    notify('Đang chờ danh sách nhạc li[tabindex="-1"] hiển thị...');
-    await musicListItems.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => { });
-    const musicCount = await musicListItems.count();
-
-    notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
-    let musicSelected = false;
-    if (musicCount > 0) {
-      const randomIndex = Math.floor(Math.random() * Math.min(musicCount, 6));
-      const chosenMusic = musicListItems.nth(randomIndex);
-      await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
-      await chosenMusic.click({ force: true });
-      musicSelected = true;
-      notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (tổng ${musicCount}, li[tabindex="-1"]).`, 'SUCCESS');
-      await page.waitForTimeout(2000);
+    if (useOriginalAudio) {
+      notify('Chế độ Âm thanh gốc: Bỏ qua chọn nhạc nền Facebook, giữ nguyên 100% âm thanh gốc của video.', 'INFO');
     } else {
-      notify('Không tìm thấy danh sách nhạc gợi ý trên bước Edit, giữ nguyên âm thanh gốc của video.', 'WARN');
-    }
+      // Step 6: chờ có element li[tabindex="-1"] thì click random 1 element để thêm nhạc
+      notify('Đang chờ danh sách nhạc li[tabindex="-1"] hiển thị...');
+      await musicListItems.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => { });
+      const musicCount = await musicListItems.count();
 
-    // Step 7: Tìm ĐÚNG thanh trượt của "Original audio volume" / "Âm thanh gốc" (không lấy nhầm slider đầu trang) và kéo về 0%
-    if (musicSelected) {
-      notify('Đang tìm thanh trượt "Original audio volume" / "Âm thanh gốc" để tắt âm gốc...');
-      const origAudioVisible = await origAudioLabel.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
-      if (origAudioVisible) {
-        await origAudioLabel.scrollIntoViewIfNeeded().catch(() => { });
-        await page.waitForTimeout(300);
+      notify(`Tìm thấy ${musicCount} element li[tabindex="-1"]. Đang click random 1 bài nhạc...`);
+      let musicSelected = false;
+      if (musicCount > 0) {
+        const randomIndex = Math.floor(Math.random() * Math.min(musicCount, 6));
+        const chosenMusic = musicListItems.nth(randomIndex);
+        await chosenMusic.scrollIntoViewIfNeeded().catch(() => { });
+        await chosenMusic.click({ force: true });
+        musicSelected = true;
+        notify(`Đã click random bài nhạc vị trí số ${randomIndex + 1}/${musicCount} (tổng ${musicCount}, li[tabindex="-1"]).`, 'SUCCESS');
+        await page.waitForTimeout(2000);
+      } else {
+        notify('Không tìm thấy danh sách nhạc gợi ý trên bước Edit, giữ nguyên âm thanh gốc của video.', 'WARN');
+      }
 
-        // Đi ngược từ chính text label "Original audio volume" lên ancestor nhỏ nhất chứa đúng 1 slider (._7wdw / [role="slider"] / input[type="range"])
-        const sliderInfo = await origAudioLabel.evaluate((labelEl) => {
-          const sliderSel = '._7wdw, [role="slider"], input[type="range"]';
-          let cur: HTMLElement | null = labelEl as HTMLElement;
-          let matchedSlider: HTMLElement | null = null;
-          let matchedRoleSlider: HTMLElement | null = null;
-
-          for (let depth = 0; depth < 8 && cur; depth++) {
-            const trackCandidates = Array.from(cur.querySelectorAll<HTMLElement>('._7wdw'));
-            const ariaCandidates = Array.from(cur.querySelectorAll<HTMLElement>('[role="slider"], input[type="range"]'));
-
-            if (trackCandidates.length === 1) {
-              matchedSlider = trackCandidates[0];
-              matchedRoleSlider = ariaCandidates[0] || null;
-              break;
-            }
-            if (ariaCandidates.length === 1) {
-              matchedSlider = trackCandidates[0] || ariaCandidates[0];
-              matchedRoleSlider = ariaCandidates[0];
-              break;
-            }
-            // Nếu có nhiều hơn 1 slider (đã leo quá cao tới container chứa cả 2 thanh âm lượng), chọn slider gần phía dưới label nhất
-            if (trackCandidates.length > 1 || ariaCandidates.length > 1) {
-              const labelRect = (labelEl as HTMLElement).getBoundingClientRect();
-              const pool = trackCandidates.length > 0 ? trackCandidates : ariaCandidates;
-              const sorted = pool
-                .map((el) => ({ el, r: el.getBoundingClientRect() }))
-                .filter((item) => item.r.width > 20 && item.r.top >= labelRect.top - 10)
-                .sort((a, b) => Math.abs(a.r.top - labelRect.bottom) - Math.abs(b.r.top - labelRect.bottom));
-              if (sorted.length > 0) {
-                matchedSlider = sorted[0].el;
-                matchedRoleSlider = ariaCandidates.find((a) => matchedSlider!.contains(a) || a.contains(matchedSlider!)) || null;
-              }
-              break;
-            }
-            cur = cur.parentElement;
-          }
-
-          if (!matchedSlider) return null;
-          const r = matchedSlider.getBoundingClientRect();
-          const beforeVal =
-            matchedRoleSlider?.getAttribute('aria-valuenow') ??
-            (matchedRoleSlider as HTMLInputElement | null)?.value ??
-            null;
-          return {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
-            beforeVal,
-          };
-        }).catch(() => null);
-
-        if (sliderInfo && sliderInfo.width > 10) {
-          const midY = sliderInfo.y + sliderInfo.height / 2;
-          const rightStartX = sliderInfo.x + Math.max(10, sliderInfo.width * 0.75);
-          const leftEndX = sliderInfo.x + 1;
-
-          // 1) Click trực tiếp sát mép trái thanh trượt
-          await page.mouse.click(leftEndX, midY);
-          await page.waitForTimeout(250);
-
-          // 2) Kéo chuột từ phải sang tận mép trái (vượt nhẹ sang trái -6px để đảm bảo chạm mốc 0% trên Meta slider)
-          await page.mouse.move(rightStartX, midY);
-          await page.mouse.down();
-          await page.mouse.move(sliderInfo.x + sliderInfo.width * 0.3, midY, { steps: 5 });
-          await page.mouse.move(sliderInfo.x - 6, midY, { steps: 6 });
-          await page.mouse.up();
+      // Step 7: Tìm ĐÚNG thanh trượt của "Original audio volume" / "Âm thanh gốc" (không lấy nhầm slider đầu trang) và kéo về 0%
+      if (musicSelected) {
+        notify('Đang tìm thanh trượt "Original audio volume" / "Âm thanh gốc" để tắt âm gốc...');
+        const origAudioVisible = await origAudioLabel.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+        if (origAudioVisible) {
+          await origAudioLabel.scrollIntoViewIfNeeded().catch(() => { });
           await page.waitForTimeout(300);
 
-          // 3) Nếu slider hỗ trợ bàn phím ([role="slider"] / input[type="range"]), nhấn phím Home để ép về 0
-          await page.keyboard.press('Home').catch(() => { });
-          await page.waitForTimeout(300);
-
-          // Đọc lại giá trị sau khi kéo để log đối soát
-          const afterVal = await origAudioLabel.evaluate((labelEl) => {
+          // Đi ngược từ chính text label "Original audio volume" lên ancestor nhỏ nhất chứa đúng 1 slider (._7wdw / [role="slider"] / input[type="range"])
+          const sliderInfo = await origAudioLabel.evaluate((labelEl) => {
+            const sliderSel = '._7wdw, [role="slider"], input[type="range"]';
             let cur: HTMLElement | null = labelEl as HTMLElement;
+            let matchedSlider: HTMLElement | null = null;
+            let matchedRoleSlider: HTMLElement | null = null;
+
             for (let depth = 0; depth < 8 && cur; depth++) {
-              const aria = cur.querySelector<HTMLElement>('[role="slider"], input[type="range"]');
-              if (aria) {
-                return aria.getAttribute('aria-valuenow') ?? (aria as HTMLInputElement).value ?? null;
+              const trackCandidates = Array.from(cur.querySelectorAll<HTMLElement>('._7wdw'));
+              const ariaCandidates = Array.from(cur.querySelectorAll<HTMLElement>('[role="slider"], input[type="range"]'));
+
+              if (trackCandidates.length === 1) {
+                matchedSlider = trackCandidates[0];
+                matchedRoleSlider = ariaCandidates[0] || null;
+                break;
+              }
+              if (ariaCandidates.length === 1) {
+                matchedSlider = trackCandidates[0] || ariaCandidates[0];
+                matchedRoleSlider = ariaCandidates[0];
+                break;
+              }
+              // Nếu có nhiều hơn 1 slider (đã leo quá cao tới container chứa cả 2 thanh âm lượng), chọn slider gần phía dưới label nhất
+              if (trackCandidates.length > 1 || ariaCandidates.length > 1) {
+                const labelRect = (labelEl as HTMLElement).getBoundingClientRect();
+                const pool = trackCandidates.length > 0 ? trackCandidates : ariaCandidates;
+                const sorted = pool
+                  .map((el) => ({ el, r: el.getBoundingClientRect() }))
+                  .filter((item) => item.r.width > 20 && item.r.top >= labelRect.top - 10)
+                  .sort((a, b) => Math.abs(a.r.top - labelRect.bottom) - Math.abs(b.r.top - labelRect.bottom));
+                if (sorted.length > 0) {
+                  matchedSlider = sorted[0].el;
+                  matchedRoleSlider = ariaCandidates.find((a) => matchedSlider!.contains(a) || a.contains(matchedSlider!)) || null;
+                }
+                break;
               }
               cur = cur.parentElement;
             }
-            return null;
+
+            if (!matchedSlider) return null;
+            const r = matchedSlider.getBoundingClientRect();
+            const beforeVal =
+              matchedRoleSlider?.getAttribute('aria-valuenow') ??
+              (matchedRoleSlider as HTMLInputElement | null)?.value ??
+              null;
+            return {
+              x: r.x,
+              y: r.y,
+              width: r.width,
+              height: r.height,
+              beforeVal,
+            };
           }).catch(() => null);
 
-          notify(
-            `Đã kéo thanh "Original audio volume" về 0% (box: ${JSON.stringify({ x: Math.round(sliderInfo.x), y: Math.round(sliderInfo.y), w: Math.round(sliderInfo.width), h: Math.round(sliderInfo.height) })}, val: ${sliderInfo.beforeVal ?? '?'} -> ${afterVal ?? '?'}).`,
-            'SUCCESS'
-          );
+          if (sliderInfo && sliderInfo.width > 10) {
+            const midY = sliderInfo.y + sliderInfo.height / 2;
+            const rightStartX = sliderInfo.x + Math.max(10, sliderInfo.width * 0.75);
+            const leftEndX = sliderInfo.x + 1;
+
+            // 1) Click trực tiếp sát mép trái thanh trượt
+            await page.mouse.click(leftEndX, midY);
+            await page.waitForTimeout(250);
+
+            // 2) Kéo chuột từ phải sang tận mép trái (vượt nhẹ sang trái -6px để đảm bảo chạm mốc 0% trên Meta slider)
+            await page.mouse.move(rightStartX, midY);
+            await page.mouse.down();
+            await page.mouse.move(sliderInfo.x + sliderInfo.width * 0.3, midY, { steps: 5 });
+            await page.mouse.move(sliderInfo.x - 6, midY, { steps: 6 });
+            await page.mouse.up();
+            await page.waitForTimeout(300);
+
+            // 3) Nếu slider hỗ trợ bàn phím ([role="slider"] / input[type="range"]), nhấn phím Home để ép về 0
+            await page.keyboard.press('Home').catch(() => { });
+            await page.waitForTimeout(300);
+
+            // Đọc lại giá trị sau khi kéo để log đối soát
+            const afterVal = await origAudioLabel.evaluate((labelEl) => {
+              let cur: HTMLElement | null = labelEl as HTMLElement;
+              for (let depth = 0; depth < 8 && cur; depth++) {
+                const aria = cur.querySelector<HTMLElement>('[role="slider"], input[type="range"]');
+                if (aria) {
+                  return aria.getAttribute('aria-valuenow') ?? (aria as HTMLInputElement).value ?? null;
+                }
+                cur = cur.parentElement;
+              }
+              return null;
+            }).catch(() => null);
+
+            notify(
+              `Đã kéo thanh "Original audio volume" về 0% (box: ${JSON.stringify({ x: Math.round(sliderInfo.x), y: Math.round(sliderInfo.y), w: Math.round(sliderInfo.width), h: Math.round(sliderInfo.height) })}, val: ${sliderInfo.beforeVal ?? '?'} -> ${afterVal ?? '?'}).`,
+              'SUCCESS'
+            );
+          } else {
+            notify('Tìm thấy nhãn "Original audio volume" nhưng không xác định được tọa độ thanh trượt để kéo về 0%.', 'WARN');
+          }
+          await page.waitForTimeout(1200);
         } else {
-          notify('Tìm thấy nhãn "Original audio volume" nhưng không xác định được tọa độ thanh trượt để kéo về 0%.', 'WARN');
+          notify('Không thấy thanh trượt "Original audio volume" sau khi chọn nhạc, tiếp tục sang bước Share.', 'WARN');
         }
-        await page.waitForTimeout(1200);
-      } else {
-        notify('Không thấy thanh trượt "Original audio volume" sau khi chọn nhạc, tiếp tục sang bước Share.', 'WARN');
       }
     }
 

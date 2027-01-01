@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import { uploadFacebookReel } from '../src/services/playwright/fb-reel';
 import { createReel, publishTikTokReelById, publishYouTubeReelById, publishZaloReelById } from '../src/services/reels';
-import db, { logActivity, resolveHeadless, isDeveloperMode, isTikTokAutoPostEnabled, isYouTubeAutoPostEnabled, isZaloAutoPostEnabled } from '../src/lib/db';
+import db, { logActivity, resolveHeadless, isDeveloperMode, isTikTokAutoPostEnabled, isYouTubeAutoPostEnabled, isZaloAutoPostEnabled, isReelOriginalAudioDefaultEnabled } from '../src/lib/db';
 import { checkFacebookLoginStatus } from '../src/services/playwright/session';
 
 function askQuestion(rl: readline.Interface, query: string): Promise<string> {
@@ -35,11 +35,16 @@ function parseCliArgs() {
   let headless = false;
   let scheduledAt: string | undefined;
   let isDraft = false;
+  let useOriginalAudio: boolean | undefined;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--headless') {
       headless = true;
+    } else if (arg === '--original-audio' || arg === '--no-music') {
+      useOriginalAudio = true;
+    } else if (arg === '--add-music') {
+      useOriginalAudio = false;
     } else if (arg === '--draft') {
       isDraft = true;
     } else if (arg.startsWith('--schedule=')) {
@@ -67,7 +72,7 @@ function parseCliArgs() {
     }
   }
 
-  return { filePath, content, comment, headless, scheduledAt, isDraft };
+  return { filePath, content, comment, headless, scheduledAt, isDraft, useOriginalAudio };
 }
 
 async function main() {
@@ -75,7 +80,7 @@ async function main() {
   console.log('       Facebook Reel Automation - Upload Video        ');
   console.log('======================================================\n');
 
-  const { filePath: cliPath, content: cliContent, comment: cliComment, headless, scheduledAt, isDraft } = parseCliArgs();
+  const { filePath: cliPath, content: cliContent, comment: cliComment, headless, scheduledAt, isDraft, useOriginalAudio: cliOriginalAudio } = parseCliArgs();
 
   const rl = readline.createInterface({
     input: process.stdin,
@@ -155,8 +160,11 @@ async function main() {
   } else {
     console.log('💬 Bình luận tự động: (Không)');
   }
+  const effectiveOriginalAudio =
+    cliOriginalAudio !== undefined ? cliOriginalAudio : isReelOriginalAudioDefaultEnabled();
   const effectiveHeadless = resolveHeadless(headless);
   const devNotice = isDeveloperMode() ? ' (Ghi đè bởi Developer Mode)' : '';
+  console.log(`🔊 Chế độ âm thanh: ${effectiveOriginalAudio ? 'Âm thanh gốc (Không thêm nhạc)' : 'Tự thêm nhạc nền'}`);
   console.log(`🖥️  Chế độ hiển thị: ${effectiveHeadless ? 'Headless (Chạy ẩn)' : 'Có giao diện (Hiện trình duyệt)'}${devNotice}`);
   console.log('------------------------------------------------------\n');
 
@@ -167,6 +175,7 @@ async function main() {
       video_filename: path.basename(selectedFilePath),
       caption: selectedContent,
       comment_content: selectedComment || null,
+      use_original_audio: effectiveOriginalAudio,
       status: 'draft',
     });
     console.log('======================================================');
@@ -183,6 +192,7 @@ async function main() {
       video_filename: path.basename(selectedFilePath),
       caption: selectedContent,
       comment_content: selectedComment || null,
+      use_original_audio: effectiveOriginalAudio,
       status: 'scheduled',
       scheduled_at: scheduledAt,
     });
@@ -199,6 +209,7 @@ async function main() {
     video_filename: path.basename(selectedFilePath),
     caption: selectedContent,
     comment_content: selectedComment || null,
+    use_original_audio: effectiveOriginalAudio,
     status: 'publishing',
   });
   console.log(`🎬 Đã tạo dữ liệu trong bảng reels: ID [${reel.id}] (Trạng thái: publishing)`);
@@ -224,6 +235,7 @@ async function main() {
           filePath: selectedFilePath,
           content: selectedContent,
           comment: selectedComment || '',
+          useOriginalAudio: effectiveOriginalAudio,
           headless: effectiveHeadless,
           keepOpen: false,
         });
@@ -306,7 +318,7 @@ async function main() {
     if (isTikTokAutoPostEnabled()) {
       console.log('🎬 [TikTok] Đang đồng bộ đăng video lên TikTok...');
       try {
-        const ttResult = await publishTikTokReelById(reel.id, { headless });
+        const ttResult = await publishTikTokReelById(reel.id, { headless, useOriginalAudio: effectiveOriginalAudio });
         if (ttResult.success) {
           console.log('🎉 [TikTok] Đăng TikTok thành công!');
           if (ttResult.tiktokUrl) {
@@ -327,7 +339,7 @@ async function main() {
     if (isYouTubeAutoPostEnabled()) {
       console.log('🎬 [YouTube] Đang đồng bộ đăng video ngắn lên YouTube Shorts...');
       try {
-        const ytResult = await publishYouTubeReelById(reel.id, { headless });
+        const ytResult = await publishYouTubeReelById(reel.id, { headless, useOriginalAudio: effectiveOriginalAudio });
         if (ytResult.success) {
           console.log('🎉 [YouTube] Đăng YouTube Shorts thành công!');
           if (ytResult.youtubeUrl) {

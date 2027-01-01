@@ -9,7 +9,7 @@ import { checkFacebookLoginStatus } from '@/services/playwright/session';
 import { checkTikTokLoginStatus } from '@/services/playwright/tiktok-session';
 import { checkYouTubeLoginStatus } from '@/services/playwright/youtube-session';
 import { checkZaloLoginStatus } from '@/services/playwright/zalo-session';
-import { isTikTokAutoPostEnabled, isYouTubeAutoPostEnabled, isZaloAutoPostEnabled } from '@/lib/db';
+import { isTikTokAutoPostEnabled, isYouTubeAutoPostEnabled, isZaloAutoPostEnabled, isReelOriginalAudioDefaultEnabled } from '@/lib/db';
 import { sendServerPushNotification } from './notifications';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { cleanOldReelsStorage } from './storage-cleanup';
@@ -65,6 +65,7 @@ export function createReel(data: {
   video_filename?: string | null;
   caption?: string;
   comment_content?: string | null;
+  use_original_audio?: boolean | number | null;
   scheduled_at?: string | null;
   status?: 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
   geo?: string | null;
@@ -80,15 +81,19 @@ export function createReel(data: {
     ? convertCommentLinks(data.comment_content, false, { pid: id, country: geo })
     : null;
   const commentStatus = commentContent ? 'idle' : null;
+  const useOriginalAudio =
+    data.use_original_audio !== undefined && data.use_original_audio !== null
+      ? (data.use_original_audio ? 1 : 0)
+      : (isReelOriginalAudioDefaultEnabled() ? 1 : 0);
   const scheduledAt = data.scheduled_at || null;
   const language = data.language || 'vi';
   const trendId = data.trend_id || null;
 
   const profileId = getCurrentProfileId();
   db.prepare(`
-    INSERT INTO reels (id, profile_id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, status, scheduled_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-  `).run(id, profileId, trendId, geo, language, data.video_path, videoFilename, caption, commentContent, commentStatus, status, scheduledAt);
+    INSERT INTO reels (id, profile_id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, use_original_audio, status, scheduled_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+  `).run(id, profileId, trendId, geo, language, data.video_path, videoFilename, caption, commentContent, commentStatus, useOriginalAudio, status, scheduledAt);
 
   logActivity(
     'INFO',
@@ -101,7 +106,7 @@ export function createReel(data: {
 
 export function updateReel(
   id: string,
-  data: Partial<Pick<ReelItem, 'caption' | 'comment_content' | 'comment_status' | 'scheduled_at' | 'status' | 'video_path' | 'video_filename' | 'fb_post_url' | 'tiktok_post_url' | 'tiktok_status' | 'tiktok_comment_status' | 'youtube_post_url' | 'youtube_status' | 'youtube_comment_status' | 'zalo_post_url' | 'zalo_status' | 'zalo_comment_status' | 'published_at' | 'error_message' | 'tiktok_error_message' | 'youtube_error_message' | 'zalo_error_message' | 'screenshot_path' | 'tiktok_screenshot_path' | 'youtube_screenshot_path' | 'zalo_screenshot_path' | 'debug_video_path' | 'tiktok_debug_video_path' | 'youtube_debug_video_path' | 'zalo_debug_video_path'>>
+  data: Partial<Pick<ReelItem, 'caption' | 'comment_content' | 'comment_status' | 'use_original_audio' | 'scheduled_at' | 'status' | 'video_path' | 'video_filename' | 'fb_post_url' | 'tiktok_post_url' | 'tiktok_status' | 'tiktok_comment_status' | 'youtube_post_url' | 'youtube_status' | 'youtube_comment_status' | 'zalo_post_url' | 'zalo_status' | 'zalo_comment_status' | 'published_at' | 'error_message' | 'tiktok_error_message' | 'youtube_error_message' | 'zalo_error_message' | 'screenshot_path' | 'tiktok_screenshot_path' | 'youtube_screenshot_path' | 'zalo_screenshot_path' | 'debug_video_path' | 'tiktok_debug_video_path' | 'youtube_debug_video_path' | 'zalo_debug_video_path'>>
 ): ReelItem | null {
   const current = getReelById(id);
   if (!current) return null;
@@ -124,6 +129,10 @@ export function updateReel(
   if (data.comment_status !== undefined) {
     updates.push('comment_status = ?');
     values.push(data.comment_status);
+  }
+  if (data.use_original_audio !== undefined) {
+    updates.push('use_original_audio = ?');
+    values.push(data.use_original_audio ? 1 : 0);
   }
   if (data.scheduled_at !== undefined) {
     updates.push('scheduled_at = ?');
@@ -333,7 +342,7 @@ export function deleteReel(id: string): boolean {
 
 export async function publishReelById(
   id: string,
-  options?: { headless?: boolean; syncOtherPlatforms?: boolean }
+  options?: { headless?: boolean; syncOtherPlatforms?: boolean; useOriginalAudio?: boolean }
 ): Promise<PostReelResult> {
   const reel = getReelById(id);
   if (!reel) {
@@ -345,11 +354,18 @@ export async function publishReelById(
     };
   }
 
+  const useOriginalAudio =
+    options?.useOriginalAudio !== undefined ? options.useOriginalAudio : Boolean(reel.use_original_audio);
+
   db.prepare(
     "UPDATE reels SET status = 'publishing', error_message = NULL WHERE id = ?"
   ).run(id);
 
-  logActivity('INFO', 'POST_REEL', `Bắt đầu xuất bản Reel [${id}]: ${reel.video_filename}`);
+  logActivity(
+    'INFO',
+    'POST_REEL',
+    `Bắt đầu xuất bản Reel [${id}]: ${reel.video_filename} (${useOriginalAudio ? 'Âm thanh gốc' : 'Tự thêm nhạc'})`
+  );
 
   const headless = resolveHeadless(options?.headless !== undefined ? options.headless : true);
   const videosDir = path.resolve(process.cwd(), 'storage', 'videos');
@@ -397,6 +413,7 @@ export async function publishReelById(
           country: reel.geo || 'VN',
         }),
         geo: reel.geo || 'VN',
+        useOriginalAudio,
         headless,
       });
 
@@ -500,7 +517,7 @@ export async function publishReelById(
     } else {
       try {
         logActivity('INFO', 'POST_TIKTOK', `[TikTok] Bắt đầu đồng bộ đăng video lên TikTok cho Reel ${id}...`);
-        await publishTikTokReelById(id, { headless });
+        await publishTikTokReelById(id, { headless, useOriginalAudio });
       } catch (ttErr: any) {
         const ttErrMsg = ttErr?.message || String(ttErr);
         logActivity('WARN', 'POST_TIKTOK', `[TikTok] Lỗi ngoại lệ khi đồng bộ TikTok: ${ttErrMsg}`);
@@ -514,7 +531,7 @@ export async function publishReelById(
   if (options?.syncOtherPlatforms && isYouTubeAutoPostEnabled()) {
     try {
       logActivity('INFO', 'POST_YOUTUBE_SHORTS', `[YouTube] Bắt đầu đồng bộ đăng video Shorts cho Reel ${id}...`);
-      await publishYouTubeReelById(id, { headless });
+      await publishYouTubeReelById(id, { headless, useOriginalAudio });
     } catch (ytErr: any) {
       const ytErrMsg = ytErr?.message || String(ytErr);
       logActivity('WARN', 'POST_YOUTUBE_SHORTS', `[YouTube] Lỗi ngoại lệ khi đồng bộ YouTube Shorts: ${ytErrMsg}`);
@@ -547,12 +564,15 @@ export async function publishReelById(
  */
 export async function publishTikTokReelById(
   id: string,
-  options?: { headless?: boolean }
+  options?: { headless?: boolean; useOriginalAudio?: boolean }
 ): Promise<PostTikTokResult> {
   const reel = getReelById(id);
   if (!reel) {
     throw new Error(`Không tìm thấy Reel với ID: ${id}`);
   }
+
+  const useOriginalAudio =
+    options?.useOriginalAudio !== undefined ? options.useOriginalAudio : Boolean(reel.use_original_audio);
 
   db.prepare(
     "UPDATE reels SET tiktok_status = 'publishing', tiktok_error_message = NULL WHERE id = ?"
@@ -600,6 +620,7 @@ export async function publishTikTokReelById(
         pid: reel.id,
         country: reel.geo || 'VN',
       }),
+      useOriginalAudio,
       headless,
     });
 
@@ -690,7 +711,7 @@ export async function publishTikTokReelById(
 
 export async function publishYouTubeReelById(
   id: string,
-  options?: { headless?: boolean }
+  options?: { headless?: boolean; useOriginalAudio?: boolean }
 ): Promise<PostYouTubeResult> {
   const reel = getReelById(id);
   if (!reel) {
@@ -699,6 +720,9 @@ export async function publishYouTubeReelById(
       message: 'Không tìm thấy Reel với ID: ' + id,
     };
   }
+
+  const useOriginalAudio =
+    options?.useOriginalAudio !== undefined ? options.useOriginalAudio : Boolean(reel.use_original_audio);
 
   db.prepare(
     "UPDATE reels SET youtube_status = 'publishing', youtube_error_message = NULL WHERE id = ?"
@@ -756,6 +780,7 @@ export async function publishYouTubeReelById(
         country: reel.geo || 'VN',
       }),
       geo: reel.geo || 'VN',
+      useOriginalAudio,
       scheduledAt: reel.scheduled_at,
       headless,
     });

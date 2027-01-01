@@ -5,7 +5,7 @@ import { exec, execSync } from 'child_process';
 import { promisify } from 'util';
 import { pathToFileURL } from 'url';
 import { chromium } from 'playwright';
-import db, { logActivity, getDefaultVideoTemplate, resolveTargetLanguage } from '@/lib/db';
+import db, { logActivity, getDefaultVideoTemplate, resolveTargetLanguage, isReelOriginalAudioDefaultEnabled } from '@/lib/db';
 import { TrendItem } from '@/types';
 import { convertToRedirectUrl } from '@/lib/link-redirect';
 import { generateVideoSlideScript, VideoSlideScript, cleanForbiddenWords, sanitizeAndFormatScript } from '../video-script-generator';
@@ -195,9 +195,9 @@ export async function renderTrendVideo(
           const targetLang = resolveTargetLanguage(trendGeo);
           db.prepare(`
             INSERT INTO reels (
-              id, trend_id, geo, language, video_path, video_filename, caption, comment_content, slide_script_json, status
+              id, trend_id, geo, language, video_path, video_filename, caption, comment_content, use_original_audio, slide_script_json, status
             ) VALUES (
-              @id, @trend_id, @geo, @language, @video_path, @video_filename, @caption, @comment_content, @slide_script_json, 'draft'
+              @id, @trend_id, @geo, @language, @video_path, @video_filename, @caption, @comment_content, @use_original_audio, @slide_script_json, 'draft'
             )
           `).run({
             id: currentReelId,
@@ -208,6 +208,7 @@ export async function renderTrendVideo(
             video_filename: path.basename(existing.video_path),
             caption: `${trend.title} #FinancialNews #Shorts`,
             comment_content: null,
+            use_original_audio: isReelOriginalAudioDefaultEnabled() ? 1 : 0,
             slide_script_json: existing.slide_script_json || null,
           });
         }
@@ -516,9 +517,9 @@ export async function renderTrendVideo(
     reelId = 'reel_' + crypto.randomUUID().substring(0, 8);
     db.prepare(`
       INSERT INTO reels (
-        id, trend_id, geo, language, video_path, video_filename, caption, comment_content, slide_script_json, status
+        id, trend_id, geo, language, video_path, video_filename, caption, comment_content, use_original_audio, slide_script_json, status
       ) VALUES (
-        @id, @trend_id, @geo, @language, @video_path, @video_filename, @caption, @comment_content, @slide_script_json, 'draft'
+        @id, @trend_id, @geo, @language, @video_path, @video_filename, @caption, @comment_content, @use_original_audio, @slide_script_json, 'draft'
       )
     `).run({
       id: reelId,
@@ -529,6 +530,7 @@ export async function renderTrendVideo(
       video_filename: path.basename(finalVideoOutputFile),
       caption: caption,
       comment_content: commentContent,
+      use_original_audio: isReelOriginalAudioDefaultEnabled() ? 1 : 0,
       slide_script_json: scriptJson,
     });
   }

@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     return runWithProfile(profileId, () => {
-      const { video_path, video_filename, caption, comment_content, scheduled_at, status, geo, language, trend_id } = body;
+      const { video_path, video_filename, caption, comment_content, use_original_audio, scheduled_at, status, geo, language, trend_id } = body;
 
       if (!video_path || typeof video_path !== 'string') {
         return NextResponse.json(
@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
         video_filename,
         caption,
         comment_content,
+        use_original_audio,
         scheduled_at,
         status,
         geo,

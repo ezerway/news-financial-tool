@@ -234,10 +234,11 @@ export async function uploadYouTubeShortVideo(options: {
   content: string;
   comment?: string;
   geo?: string;
+  useOriginalAudio?: boolean;
   scheduledAt?: string | null;
   headless?: boolean;
 }): Promise<PostYouTubeResult> {
-  const { reelId, filePath, content, comment, scheduledAt } = options;
+  const { reelId, filePath, content, comment, useOriginalAudio = false, scheduledAt } = options;
   const isHeadless = resolveHeadless(options.headless ?? true);
   const isDev = isDeveloperMode();
   const idTag = reelId ? reelId.replace(/[^a-zA-Z0-9_\-]/g, '_') : 'manual';
@@ -616,8 +617,10 @@ export async function uploadYouTubeShortVideo(options: {
 
     notify(`Xuất bản YouTube Shorts thành công! (Link: ${shortsUrl || 'Chưa lấy được link chi tiết'})`, 'SUCCESS');
 
-    // 12. Tự động thêm nhạc nền ngẫu nhiên qua YouTube Studio Editor
-    if (shortsUrl && !isScheduled) {
+    // 12. Tự động thêm nhạc nền ngẫu nhiên qua YouTube Studio Editor (bỏ qua nếu chọn dùng âm thanh gốc)
+    if (useOriginalAudio) {
+      notify('Chế độ Âm thanh gốc: Bỏ qua thêm nhạc nền YouTube Studio Editor, giữ nguyên âm thanh gốc của video.', 'INFO');
+    } else if (shortsUrl && !isScheduled) {
       const videoIdMatch = shortsUrl.match(/(?:shorts\/|youtu\.be\/|watch\?v=)([a-zA-Z0-9_\-]+)/);
       const videoId = videoIdMatch ? videoIdMatch[1] : null;
       if (videoId) {

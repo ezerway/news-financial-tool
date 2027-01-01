@@ -34,6 +34,7 @@ import {
   Settings as SettingsIcon,
   Copy,
   Webhook,
+  Volume2,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
 import TikTokIcon from './TikTokIcon';
@@ -112,6 +113,7 @@ export default function SettingsTab({
     youtube_auto_post: settings.youtube_auto_post || 'true',
     youtube_channel_url: settings.youtube_channel_url || '',
     zalo_auto_post: settings.zalo_auto_post || 'true',
+    reel_use_original_audio_default: settings.reel_use_original_audio_default || 'false',
     browser_notify_enabled: settings.browser_notify_enabled || 'true',
     telegram_notify_enabled: settings.telegram_notify_enabled || 'false',
     telegram_bot_token: settings.telegram_bot_token || '',
@@ -176,6 +178,7 @@ export default function SettingsTab({
       youtube_auto_post: settings.youtube_auto_post ?? prev.youtube_auto_post,
       youtube_channel_url: settings.youtube_channel_url ?? prev.youtube_channel_url,
       zalo_auto_post: settings.zalo_auto_post ?? prev.zalo_auto_post,
+      reel_use_original_audio_default: settings.reel_use_original_audio_default ?? prev.reel_use_original_audio_default,
       browser_notify_enabled: settings.browser_notify_enabled ?? prev.browser_notify_enabled,
       telegram_notify_enabled: settings.telegram_notify_enabled ?? prev.telegram_notify_enabled,
       telegram_bot_token: settings.telegram_bot_token ?? prev.telegram_bot_token,
@@ -2149,6 +2152,35 @@ export default function SettingsTab({
                     <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
                   </label>
                 </div>
+              </div>
+
+              {/* Default Original Audio Toggle */}
+              <div className="mt-2.5 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Volume2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      {t('settings_reel_original_audio_label')}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      {t('settings_reel_original_audio_desc')}
+                    </div>
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={form.reel_use_original_audio_default === 'true'}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        reel_use_original_audio_default: e.target.checked ? 'true' : 'false',
+                      })
+                    }
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-600"></div>
+                </label>
               </div>
             </div>
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getReelById } from '@/services/reels';
+import { getReelById, updateReel } from '@/services/reels';
 import { enqueuePlaywrightJob, enqueueAndWaitPlaywrightJob } from '@/services/playwright-queue';
 import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 
@@ -12,6 +12,7 @@ export async function POST(
     const { id } = await params;
     let headless = true;
     let wait = false;
+    let useOriginalAudio: boolean | undefined = undefined;
 
     try {
       const body = await req.json();
@@ -20,6 +21,11 @@ export async function POST(
       }
       if (body && body.wait !== undefined) {
         wait = Boolean(body.wait);
+      }
+      if (body && body.useOriginalAudio !== undefined) {
+        useOriginalAudio = Boolean(body.useOriginalAudio);
+      } else if (body && body.use_original_audio !== undefined) {
+        useOriginalAudio = Boolean(body.use_original_audio);
       }
     } catch {
       // Body is optional
@@ -32,12 +38,18 @@ export async function POST(
 
     const activeProfileId = reel.profile_id || requestProfileId;
     return await runWithProfile(activeProfileId, async () => {
+      if (useOriginalAudio !== undefined) {
+        updateReel(id, { use_original_audio: useOriginalAudio ? 1 : 0 });
+      }
       const targetLabel = (reel.caption?.split('\n')[0] || reel.video_filename || reel.id).slice(0, 100);
       const input = {
         type: 'publish_reel_tiktok' as const,
         targetId: id,
         targetLabel,
-        payload: { headless },
+        payload: {
+          headless,
+          ...(useOriginalAudio !== undefined ? { useOriginalAudio } : {}),
+        },
         profileId: activeProfileId,
       };
 

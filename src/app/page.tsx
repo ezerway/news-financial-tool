@@ -855,9 +855,10 @@ export default function DashboardPage() {
     video_filename?: string;
     caption: string;
     comment_content?: string | null;
+    use_original_audio?: boolean | number | null;
     scheduled_at?: string | null;
     status?: 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
-  }) => {
+  }): Promise<ReelItem | undefined> => {
     try {
       const res = await fetch('/api/reels', {
         method: 'POST',
@@ -873,12 +874,14 @@ export default function DashboardPage() {
           'success'
         );
         await fetchData(true);
+        return resData.reel as ReelItem | undefined;
       } else {
         showToast(`Lỗi tạo Reel: ${resData.error}`, 'error');
       }
     } catch (err: any) {
       showToast(`Lỗi tạo Reel: ${err.message}`, 'error');
     }
+    return undefined;
   };
 
   const handleUpdateReel = async (
@@ -886,6 +889,7 @@ export default function DashboardPage() {
     data: {
       caption?: string;
       comment_content?: string | null;
+      use_original_audio?: boolean | number | null;
       scheduled_at?: string | null;
       status?: string;
       fb_post_url?: string | null;
@@ -1425,6 +1429,7 @@ export default function DashboardPage() {
               onDeleteReel={handleDeleteReel}
               onUpdateReel={handleUpdateReel}
               onCreateReel={handleCreateReel}
+              defaultUseOriginalAudio={settings.reel_use_original_audio_default === 'true'}
               publishingReelId={activePublishingReelId}
               publishingTikTokId={activePublishingTikTokId}
               publishingYouTubeId={activePublishingYouTubeId}
