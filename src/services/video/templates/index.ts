@@ -1,4 +1,5 @@
 import { VideoSlideScript } from '../../video-script-generator';
+import { getBrandName } from '@/lib/db';
 import { VideoTemplateDefinition, VideoTemplateId, VideoTemplateMeta, TemplateRenderOptions } from './types';
 import { modernDarkTemplate } from './template-modern-dark';
 import { bloombergTerminalTemplate } from './template-bloomberg-terminal';
@@ -380,6 +381,21 @@ export function renderVideoTemplate(
     duration,
   };
   const { template, resolvedId } = resolveTemplate(templateId);
-  const html = template.render(script, resolvedOptions);
+  let html = template.render(script, resolvedOptions);
+  const brandName = getBrandName();
+  if (brandName && brandName.toLowerCase() !== 'financial news') {
+    const escapedUpper = brandName
+      .toUpperCase()
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const escapedNormal = brandName
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    html = html
+      .replace(/FINANCIAL NEWS/g, escapedUpper)
+      .replace(/Financial News/g, escapedNormal);
+  }
   return { html, usedTemplateId: resolvedId, duration };
 }

@@ -1,14 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import {
   checkZaloLoginStatus,
   launchInteractiveZaloLogin,
 } from '@/services/playwright/zalo-session';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
-    const status = await checkZaloLoginStatus();
-    const isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
-    return NextResponse.json({ success: true, status, isHeadless });
+    return await runWithProfile(profileId, async () => {
+      const status = await checkZaloLoginStatus();
+      const isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
+      return NextResponse.json({ success: true, status, isHeadless });
+    });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
@@ -16,8 +21,11 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
     const body = await req.json().catch(() => ({}));
+    return await runWithProfile(profileId, async () => {
     const isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
 
     if (isHeadless) {
@@ -41,6 +49,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Cửa sổ trình duyệt đang được mở. Hãy đăng nhập tài khoản Zalo Video Creator của bạn, phiên sẽ tự động lưu!',
+    });
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

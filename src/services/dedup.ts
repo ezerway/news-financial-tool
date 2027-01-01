@@ -1,4 +1,5 @@
 import db, { logActivity } from '@/lib/db';
+import { getCurrentProfileId } from '@/lib/profile-context';
 import { TrendItem, PostItem, NewsArticle } from '@/types';
 
 /**
@@ -95,11 +96,13 @@ export interface DuplicateCheckResult {
  */
 export function getExistingPosts(withinDays: number | null = 1): PostItem[] {
   try {
+    const profileId = getCurrentProfileId();
     let query = `
       SELECT * FROM posts 
-      WHERE status != 'failed'
+      WHERE profile_id = ?
+        AND status != 'failed'
     `;
-    const params: any[] = [];
+    const params: any[] = [profileId];
 
     if (withinDays !== null && withinDays > 0) {
       query += ` AND datetime(COALESCE(published_at, created_at)) >= datetime('now', '-' || ? || ' day')`;

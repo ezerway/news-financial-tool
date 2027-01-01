@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import path from 'path';
 import fs from 'fs';
 import { logActivity, getSetting, isDeveloperMode, resolveHeadless } from '@/lib/db';
+import { DEFAULT_PROFILE_ID, getCurrentProfileId, sanitizeProfileId } from '@/lib/profile-context';
 
 export { isDeveloperMode, resolveHeadless };
 
@@ -16,12 +17,27 @@ export function getStorageDir(): string {
   return dir;
 }
 
-export function getSessionPath(): string {
-  return path.join(/*turbopackIgnore: true*/ getStorageDir(), 'fb-session.json');
+export function getProfileStorageDir(profileId?: string): string {
+  const base = getStorageDir();
+  const active = sanitizeProfileId(profileId) || getCurrentProfileId();
+  if (!active || active === DEFAULT_PROFILE_ID) {
+    return base;
+  }
+  const dir = path.join(/*turbopackIgnore: true*/ base, 'profiles', active);
+  if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+    try {
+      fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
+    } catch {}
+  }
+  return dir;
 }
 
-export function getUserDataDir(): string {
-  return path.join(/*turbopackIgnore: true*/ getStorageDir(), 'browser-profile');
+export function getSessionPath(profileId?: string): string {
+  return path.join(/*turbopackIgnore: true*/ getProfileStorageDir(profileId), 'fb-session.json');
+}
+
+export function getUserDataDir(profileId?: string): string {
+  return path.join(/*turbopackIgnore: true*/ getProfileStorageDir(profileId), 'browser-profile');
 }
 
 /**

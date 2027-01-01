@@ -2,10 +2,10 @@ import { chromium } from 'playwright';
 import path from 'path';
 import fs from 'fs';
 import { logActivity } from '@/lib/db';
-import { getStorageDir, getChromiumLaunchArgs, cleanStaleChromeLocks, getUserDataDir, isInteractiveSessionActive, setInteractiveSessionActive } from './session';
+import { getProfileStorageDir, getChromiumLaunchArgs, cleanStaleChromeLocks, getUserDataDir, isInteractiveSessionActive, setInteractiveSessionActive } from './session';
 
-export function getTikTokSessionPath(): string {
-  return path.join(/*turbopackIgnore: true*/ getStorageDir(), 'tiktok-session.json');
+export function getTikTokSessionPath(profileId?: string): string {
+  return path.join(/*turbopackIgnore: true*/ getProfileStorageDir(profileId), 'tiktok-session.json');
 }
 
 /**

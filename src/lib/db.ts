@@ -517,21 +517,20 @@ export function repairInconsistentTrendStatuses(database: Database.Database) {
       console.log(`[DB Auto-Repair] Đã phát hiện và sửa trạng thái cho ${fixedCount} xu hướng chưa có source link nhưng bị báo là 'published'.`);
     }
 
-    // Tự động giải phóng các xu hướng cũ đã đăng hoặc tạo bản thảo hơn 1 ngày về 'discovered' nếu không có bài viết nào trong vòng 24 giờ
+    // Tự động giải phóng các xu hướng cũ đã đăng hoặc tạo bản thảo hơn 1 ngày về 'discovered' nếu không có bài viết nào trong vòng 24 giờ (theo đúng profile_id)
     const resetResult = database.prepare(`
       UPDATE trends
       SET status = 'discovered'
       WHERE status IN ('published', 'drafted')
-        AND id NOT IN (
-          SELECT DISTINCT trend_id FROM posts
-          WHERE trend_id IS NOT NULL
-            AND status != 'failed'
-            AND datetime(COALESCE(published_at, created_at)) >= datetime('now', '-1 day')
-        )
-        AND LOWER(TRIM(title)) NOT IN (
-          SELECT DISTINCT LOWER(TRIM(trend_title)) FROM posts
-          WHERE status != 'failed'
-            AND datetime(COALESCE(published_at, created_at)) >= datetime('now', '-1 day')
+        AND NOT EXISTS (
+          SELECT 1 FROM posts
+          WHERE posts.profile_id = trends.profile_id
+            AND posts.status != 'failed'
+            AND datetime(COALESCE(posts.published_at, posts.created_at)) >= datetime('now', '-1 day')
+            AND (
+              posts.trend_id = trends.id
+              OR LOWER(TRIM(posts.trend_title)) = LOWER(TRIM(trends.title))
+            )
         )
     `).run();
 
@@ -965,6 +964,35 @@ export function getFbPostImageTheme(): string {
     return getSetting('fb_post_image_theme', 'random') || 'random';
   } catch {
     return 'random';
+  }
+}
+
+export function getBrandName(): string {
+  try {
+    return getSetting('brand_name', 'Financial News').trim() || 'Financial News';
+  } catch {
+    return 'Financial News';
+  }
+}
+
+export function getBrandShort(): string {
+  try {
+    const val = getSetting('brand_short', '').trim();
+    if (val) return val.slice(0, 4).toUpperCase();
+    const name = getBrandName();
+    const words = name.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+    return name.slice(0, 2).toUpperCase() || 'FN';
+  } catch {
+    return 'FN';
+  }
+}
+
+export function getBrandDomain(): string {
+  try {
+    return getSetting('brand_domain', 'financial-news.ezerway.com').trim() || 'financial-news.ezerway.com';
+  } catch {
+    return 'financial-news.ezerway.com';
   }
 }
 

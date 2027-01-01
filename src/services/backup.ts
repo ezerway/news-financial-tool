@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import AdmZip from 'adm-zip';
 import db, { dbPath, reloadDb, checkpointDb, logActivity, backupDb } from '@/lib/db';
-import { checkFacebookLoginStatus, getStorageDir, getSessionPath, getUserDataDir, cleanStaleChromeLocks } from './playwright/session';
+import { checkFacebookLoginStatus, getStorageDir, getProfileStorageDir, getSessionPath, getUserDataDir, cleanStaleChromeLocks } from './playwright/session';
 
 const DB_FILE = dbPath;
 
@@ -385,7 +385,7 @@ export async function exportProfileZip(): Promise<Buffer> {
   }
 
   // Add tiktok-session.json if exists
-  const tiktokSessionPath = path.join(getStorageDir(), 'tiktok-session.json');
+  const tiktokSessionPath = path.join(getProfileStorageDir(), 'tiktok-session.json');
   if (fs.existsSync(tiktokSessionPath)) {
     zip.addLocalFile(tiktokSessionPath, '', 'tiktok-session.json');
   }
@@ -451,7 +451,7 @@ export async function importProfile(fileBuffer: Buffer, fileName: string): Promi
   const isZip = fileName.endsWith('.zip') || (fileBuffer.length > 4 && fileBuffer[0] === 0x50 && fileBuffer[1] === 0x4B);
   const sessionPath = getSessionPath();
   const userDataDir = getUserDataDir();
-  const storageDir = getStorageDir();
+  const storageDir = getProfileStorageDir();
 
   if (isZip) {
     const zip = new AdmZip(fileBuffer);
@@ -467,7 +467,7 @@ export async function importProfile(fileBuffer: Buffer, fileName: string): Promi
         foundSession = true;
       }
       if (entry.entryName === 'tiktok-session.json' || entry.entryName.endsWith('/tiktok-session.json')) {
-        const tiktokPath = path.join(getStorageDir(), 'tiktok-session.json');
+        const tiktokPath = path.join(storageDir, 'tiktok-session.json');
         fs.writeFileSync(tiktokPath, entry.getData());
       }
       if (entry.entryName.startsWith('browser-profile/')) {

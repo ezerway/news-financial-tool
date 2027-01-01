@@ -1,11 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import db from '@/lib/db';
 import { enqueuePlaywrightJob, enqueueAndWaitPlaywrightJob } from '@/services/playwright-queue';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 import { PostItem } from '@/types';
 
 export async function POST(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
     const { postId, headless, force, wait } = await req.json();
+    return await runWithProfile(profileId, async () => {
 
     if (!postId) {
       return NextResponse.json({ success: false, error: 'postId is required' }, { status: 400 });
@@ -74,6 +78,7 @@ export async function POST(req: NextRequest) {
       },
       { status: 202 }
     );
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ success: false, error: message }, { status: 500 });

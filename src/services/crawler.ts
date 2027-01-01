@@ -3,6 +3,7 @@ import net from 'net';
 import { chromium } from 'playwright';
 import * as cheerio from 'cheerio';
 import db, { logActivity, resolveHeadless, getSetting } from '@/lib/db';
+import { DEFAULT_PROFILE_ID, getCurrentProfileId } from '@/lib/profile-context';
 import { TrendItem, NewsArticle } from '@/types';
 import { getChromiumLaunchArgs } from '@/services/playwright/session';
 import { findDuplicatePost, getExistingPosts } from './dedup';
@@ -244,21 +245,23 @@ export async function findExactNewsSources(
  * Shared database upsert for trends
  */
 export function saveTrendsToDatabase(trends: TrendItem[], geo: string): number {
-  // Clear previous un-drafted trend items for this geo before saving newly crawled ones,
+  const profileId = getCurrentProfileId();
+  // Clear previous un-drafted trend items for this geo + workspace before saving newly crawled ones,
   // while preserving all trends that have been drafted, published, or attached to a post/reel.
   db.prepare(`
     DELETE FROM trends 
-    WHERE geo = ? 
+    WHERE profile_id = ?
+      AND geo = ? 
       AND status = 'discovered'
       AND (video_generated IS NULL OR video_generated = 0)
       AND video_path IS NULL
-      AND id NOT IN (SELECT trend_id FROM posts WHERE trend_id IS NOT NULL)
-      AND id NOT IN (SELECT trend_id FROM reels WHERE trend_id IS NOT NULL)
-  `).run(geo);
+      AND id NOT IN (SELECT trend_id FROM posts WHERE trend_id IS NOT NULL AND profile_id = ?)
+      AND id NOT IN (SELECT trend_id FROM reels WHERE trend_id IS NOT NULL AND profile_id = ?)
+  `).run(profileId, geo, profileId, profileId);
 
   const insertStmt = db.prepare(`
-    INSERT INTO trends (id, title, geo, approx_traffic, pub_date, articles_json, category, status)
-    VALUES (@id, @title, @geo, @approx_traffic, @pub_date, @articles_json, @category, @status)
+    INSERT INTO trends (id, profile_id, title, geo, approx_traffic, pub_date, articles_json, category, status)
+    VALUES (@id, @profile_id, @title, @geo, @approx_traffic, @pub_date, @articles_json, @category, @status)
     ON CONFLICT(id) DO UPDATE SET
       approx_traffic = excluded.approx_traffic,
       articles_json = CASE 
@@ -271,8 +274,14 @@ export function saveTrendsToDatabase(trends: TrendItem[], geo: string): number {
   const tx = db.transaction((items: TrendItem[]) => {
     let count = 0;
     for (const t of items) {
+      const scopedId =
+        profileId !== DEFAULT_PROFILE_ID && !t.id.startsWith(`${profileId}_`)
+          ? `${profileId}_${t.id}`
+          : t.id;
+      t.id = scopedId;
       insertStmt.run({
-        id: t.id,
+        id: scopedId,
+        profile_id: profileId,
         title: t.title,
         geo: t.geo,
         approx_traffic: t.approx_traffic,
@@ -290,7 +299,7 @@ export function saveTrendsToDatabase(trends: TrendItem[], geo: string): number {
 
   // Synchronize returned in-memory trends with actual database status
   try {
-    const dbRows = db.prepare('SELECT id, status FROM trends WHERE geo = ?').all(geo) as { id: string; status: string }[];
+    const dbRows = db.prepare('SELECT id, status FROM trends WHERE profile_id = ? AND geo = ?').all(profileId, geo) as { id: string; status: string }[];
     const statusMap = new Map(dbRows.map((r) => [r.id, r.status]));
     for (const t of trends) {
       if (statusMap.has(t.id)) {
@@ -628,8 +637,9 @@ export async function crawlGoogleTrends(geo = 'VN', method?: string): Promise<Tr
 }
 
 export function getStoredTrends(options?: { geo?: string; geos?: string[]; category?: string; status?: string; limit?: number }): TrendItem[] {
-  let query = 'SELECT * FROM trends WHERE 1=1';
-  const params: any[] = [];
+  const profileId = getCurrentProfileId();
+  let query = 'SELECT * FROM trends WHERE profile_id = ?';
+  const params: any[] = [profileId];
 
   if (options?.geos && options.geos.length > 0) {
     const normalizedGeos = options.geos.map((g) => g.toUpperCase());

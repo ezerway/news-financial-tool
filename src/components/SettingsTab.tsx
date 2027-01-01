@@ -150,6 +150,9 @@ export default function SettingsTab({
     webhook_enabled: settings.webhook_enabled || 'false',
     webhook_secret: settings.webhook_secret || '',
     webhook_default_action: settings.webhook_default_action || 'draft',
+    brand_name: settings.brand_name || 'Financial News',
+    brand_short: settings.brand_short || 'FN',
+    brand_domain: settings.brand_domain || 'financial-news.ezerway.com',
   });
 
   useEffect(() => {
@@ -208,6 +211,9 @@ export default function SettingsTab({
       webhook_enabled: settings.webhook_enabled ?? prev.webhook_enabled,
       webhook_secret: settings.webhook_secret ?? prev.webhook_secret,
       webhook_default_action: settings.webhook_default_action ?? prev.webhook_default_action,
+      brand_name: settings.brand_name ?? prev.brand_name,
+      brand_short: settings.brand_short ?? prev.brand_short,
+      brand_domain: settings.brand_domain ?? prev.brand_domain,
     }));
   }, [settings]);
 
@@ -2100,6 +2106,59 @@ export default function SettingsTab({
                     />
                     <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
                   </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Workspace Branding (used on video templates & post images) */}
+            <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 border border-[var(--app-border)] space-y-2.5">
+              <div>
+                <div className="text-xs sm:text-sm font-bold text-inherit">
+                  {lang === 'vi' ? 'Thương hiệu hiển thị (Video & Ảnh bài viết)' : 'Workspace Brand Identity (Videos & Post Cards)'}
+                </div>
+                <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {lang === 'vi'
+                    ? 'Tên thương hiệu hiển thị trên 21 mẫu video 9:16 và ảnh thẻ tin tức của workspace hiện tại.'
+                    : 'Brand name rendered on all 21 9:16 video templates and news card images for this workspace.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {lang === 'vi' ? 'Tên thương hiệu' : 'Brand Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={form.brand_name || ''}
+                    onChange={(e) => setForm({ ...form, brand_name: e.target.value })}
+                    placeholder="Financial News"
+                    className="w-full h-9 px-3 app-input rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {lang === 'vi' ? 'Viết tắt (Logo)' : 'Short Code'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={form.brand_short || ''}
+                    onChange={(e) => setForm({ ...form, brand_short: e.target.value.toUpperCase() })}
+                    placeholder="FN"
+                    className="w-full h-9 px-3 app-input rounded-lg text-xs font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {lang === 'vi' ? 'Tên miền (Domain)' : 'Brand Domain'}
+                  </label>
+                  <input
+                    type="text"
+                    value={form.brand_domain || ''}
+                    onChange={(e) => setForm({ ...form, brand_domain: e.target.value })}
+                    placeholder="financial-news.ezerway.com"
+                    className="w-full h-9 px-3 app-input rounded-lg text-xs font-mono"
+                  />
                 </div>
               </div>
             </div>

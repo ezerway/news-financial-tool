@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import db, { getFbPostImageAspect, getFbPostImageTheme, logActivity } from '@/lib/db';
+import db, { getBrandName, getBrandShort, getFbPostImageAspect, getFbPostImageTheme, logActivity } from '@/lib/db';
 import { formatDateDDMMYYYY } from '@/lib/date';
 import {
   POST_IMAGE_THEMES,
@@ -1048,8 +1048,8 @@ function buildCommodityInfographicHtml(params: {
 
     <div class="top-bar">
       <div class="brand">
-        <div class="brand-mark">FN</div>
-        <div class="brand-name">FINANCIAL NEWS</div>
+        <div class="brand-mark">${escapeHtml(getBrandShort())}</div>
+        <div class="brand-name">${escapeHtml(getBrandName().toUpperCase())}</div>
       </div>
       <div class="date-pill">${escapeHtml(displayDate)}</div>
     </div>
@@ -2157,8 +2157,8 @@ function buildNewsCardHtml(params: {
 
     <div class="top-bar">
       <div class="brand">
-        <div class="brand-mark">FN</div>
-        <div class="brand-name">FINANCIAL NEWS</div>
+        <div class="brand-mark">${escapeHtml(getBrandShort())}</div>
+        <div class="brand-name">${escapeHtml(getBrandName().toUpperCase())}</div>
       </div>
       <div class="meta-pills">
         <div class="pill pill-geo">${escapeHtml(geo)}</div>

@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { TrendItem, PostItem, NewsArticle } from '@/types';
 import db, { getSetting, logActivity, resolveTargetLanguage, isFbPostAutoImageEnabled } from '@/lib/db';
+import { getCurrentProfileId } from '@/lib/profile-context';
 import {
   generateNewsPostImage,
   parsePostImagePaths,
@@ -643,11 +644,13 @@ ${articleSummaries}
       status: 'draft',
     };
 
+    const profileId = getCurrentProfileId();
     db.prepare(`
-      INSERT INTO posts (id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status)
-      VALUES (@id, @trend_id, @trend_title, @geo, @language, @post_content, @comment_content, @source_urls, @status)
+      INSERT INTO posts (id, profile_id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status)
+      VALUES (@id, @profile_id, @trend_id, @trend_title, @geo, @language, @post_content, @comment_content, @source_urls, @status)
     `).run({
       id: resultPost.id,
+      profile_id: profileId,
       trend_id: resultPost.trend_id || null,
       trend_title: resultPost.trend_title,
       geo: resultPost.geo || 'VN',

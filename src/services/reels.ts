@@ -13,12 +13,14 @@ import { isTikTokAutoPostEnabled, isYouTubeAutoPostEnabled, isZaloAutoPostEnable
 import { sendServerPushNotification } from './notifications';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { cleanOldReelsStorage } from './storage-cleanup';
+import { getCurrentProfileId } from '@/lib/profile-context';
 import { ReelItem } from '@/types';
 
 export function getReels(status?: string, geo?: string): ReelItem[] {
+  const profileId = getCurrentProfileId();
   let query = 'SELECT * FROM reels';
-  const conditions: string[] = [];
-  const params: any[] = [];
+  const conditions: string[] = ['profile_id = ?'];
+  const params: any[] = [profileId];
 
   if (status && status !== 'all') {
     if (status === 'published') {
@@ -82,10 +84,11 @@ export function createReel(data: {
   const language = data.language || 'vi';
   const trendId = data.trend_id || null;
 
+  const profileId = getCurrentProfileId();
   db.prepare(`
-    INSERT INTO reels (id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, status, scheduled_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-  `).run(id, trendId, geo, language, data.video_path, videoFilename, caption, commentContent, commentStatus, status, scheduledAt);
+    INSERT INTO reels (id, profile_id, trend_id, geo, language, video_path, video_filename, caption, comment_content, comment_status, status, scheduled_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+  `).run(id, profileId, trendId, geo, language, data.video_path, videoFilename, caption, commentContent, commentStatus, status, scheduledAt);
 
   logActivity(
     'INFO',
@@ -1309,7 +1312,8 @@ export async function postCommentToAllPlatforms(
 }
 
 export function deleteAllReels(): { count: number; deletedVideos: number } {
-  const rows = db.prepare('SELECT id FROM reels').all() as { id: string }[];
+  const profileId = getCurrentProfileId();
+  const rows = db.prepare('SELECT id FROM reels WHERE profile_id = ?').all(profileId) as { id: string }[];
   let count = 0;
   for (const row of rows) {
     try {

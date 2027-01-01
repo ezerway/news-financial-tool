@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
+import { DEFAULT_PROFILE_ID, getCurrentProfileId } from '@/lib/profile-context';
 import db, {
   getSetting,
   setSetting,
@@ -290,18 +291,24 @@ function upsertDailyCommodityTrend(
     },
   ];
 
+  const profileId = getCurrentProfileId();
+  const scopedTrendId =
+    profileId !== DEFAULT_PROFILE_ID && !trendId.startsWith(`${profileId}_`)
+      ? `${profileId}_${trendId}`
+      : trendId;
+
   db.prepare(
     `
-    INSERT INTO trends (id, title, geo, approx_traffic, pub_date, articles_json, category, status)
-    VALUES (?, ?, 'VN', 'Daily Briefing', ?, ?, 'finance', 'discovered')
+    INSERT INTO trends (id, profile_id, title, geo, approx_traffic, pub_date, articles_json, category, status)
+    VALUES (?, ?, ?, 'VN', 'Daily Briefing', ?, ?, 'finance', 'discovered')
     ON CONFLICT(id) DO UPDATE SET
       title = excluded.title,
       pub_date = excluded.pub_date,
       articles_json = excluded.articles_json
   `
-  ).run(trendId, title, new Date().toISOString(), JSON.stringify(articles));
+  ).run(scopedTrendId, profileId, title, new Date().toISOString(), JSON.stringify(articles));
 
-  return { trendId, title };
+  return { trendId: scopedTrendId, title };
 }
 
 function getErrorMessage(err: unknown): string {
@@ -524,12 +531,13 @@ Trả về duy nhất JSON hợp lệ (không kèm markdown \`\`\`json):
     };
   } else {
     const postId = `post_${crypto.randomUUID().substring(0, 8)}`;
+    const profileId = getCurrentProfileId();
     db.prepare(
       `
-      INSERT INTO posts (id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status)
-      VALUES (?, ?, ?, 'VN', 'vi', ?, ?, ?, 'draft')
+      INSERT INTO posts (id, profile_id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status)
+      VALUES (?, ?, ?, ?, 'VN', 'vi', ?, ?, ?, 'draft')
     `
-    ).run(postId, trendId, title, postContent, commentContent, JSON.stringify(sourceUrls));
+    ).run(postId, profileId, trendId, title, postContent, commentContent, JSON.stringify(sourceUrls));
 
     const inserted = db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) as RawPostRow;
     resultPost = {

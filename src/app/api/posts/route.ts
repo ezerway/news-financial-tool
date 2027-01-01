@@ -1,67 +1,72 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import crypto from 'node:crypto';
 import path from 'path';
 import fs from 'fs';
 import db, { logActivity, resolveTargetLanguage } from '@/lib/db';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 import { PostItem } from '@/types';
 import { sanitizePostAndComment } from '@/services/post-formatter';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { generateAndAttachImageForPost } from '@/services/post-image-generator';
 
 export async function GET(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
-    const { searchParams } = new URL(req.url);
-    const status = searchParams.get('status');
-    const geo = searchParams.get('geo');
+    return runWithProfile(profileId, () => {
+      const { searchParams } = new URL(req.url);
+      const status = searchParams.get('status');
+      const geo = searchParams.get('geo');
 
-    let query = 'SELECT * FROM posts';
-    const conditions: string[] = [];
-    const params: any[] = [];
+      let query = 'SELECT * FROM posts';
+      const conditions: string[] = ['profile_id = ?'];
+      const params: any[] = [profileId];
 
-    if (status && status !== 'all') {
-      conditions.push('status = ?');
-      params.push(status);
-    }
-
-    if (geo && geo !== 'all') {
-      conditions.push('geo = ?');
-      params.push(geo);
-    }
-
-    if (conditions.length > 0) {
-      query += ' WHERE ' + conditions.join(' AND ');
-    }
-
-    query += ' ORDER BY created_at DESC';
-
-    const rows = db.prepare(query).all(...params) as any[];
-    const posts: PostItem[] = rows.map((r) => {
-      const sanitized = sanitizePostAndComment(r.post_content, r.comment_content);
-      let imagePaths: string[] = [];
-      if (r.image_paths) {
-        try {
-          const parsed = JSON.parse(r.image_paths);
-          if (Array.isArray(parsed)) imagePaths = parsed.filter((x) => typeof x === 'string');
-        } catch {}
+      if (status && status !== 'all') {
+        conditions.push('status = ?');
+        params.push(status);
       }
-      return {
-        ...r,
-        post_content: sanitized.postContent,
-        comment_content: sanitized.commentContent || r.comment_content,
-        source_urls: r.source_urls ? JSON.parse(r.source_urls) : [],
-        image_paths: imagePaths,
-      };
-    });
 
-    return NextResponse.json({ success: true, posts });
+      if (geo && geo !== 'all') {
+        conditions.push('geo = ?');
+        params.push(geo);
+      }
+
+      query += ' WHERE ' + conditions.join(' AND ');
+      query += ' ORDER BY created_at DESC';
+
+      const rows = db.prepare(query).all(...params) as any[];
+      const posts: PostItem[] = rows.map((r) => {
+        const sanitized = sanitizePostAndComment(r.post_content, r.comment_content);
+        let imagePaths: string[] = [];
+        if (r.image_paths) {
+          try {
+            const parsed = JSON.parse(r.image_paths);
+            if (Array.isArray(parsed)) imagePaths = parsed.filter((x) => typeof x === 'string');
+          } catch {}
+        }
+        return {
+          ...r,
+          post_content: sanitized.postContent,
+          comment_content: sanitized.commentContent || r.comment_content,
+          source_urls: r.source_urls ? JSON.parse(r.source_urls) : [],
+          image_paths: imagePaths,
+        };
+      });
+
+      return NextResponse.json({ success: true, posts });
+    });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
     const body = await req.json();
+    return await runWithProfile(profileId, async () => {
     const rawContent = typeof body.post_content === 'string' ? body.post_content.trim() : '';
     if (!rawContent) {
       return NextResponse.json(
@@ -96,9 +101,9 @@ export async function POST(req: NextRequest) {
     const status = scheduledAt ? 'scheduled' : 'draft';
 
     db.prepare(`
-      INSERT INTO posts (id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status, scheduled_at, created_at)
-      VALUES (?, NULL, ?, ?, ?, ?, ?, '[]', ?, ?, CURRENT_TIMESTAMP)
-    `).run(id, trendTitle, geo, language, rawContent, commentContent, status, scheduledAt);
+      INSERT INTO posts (id, profile_id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status, scheduled_at, created_at)
+      VALUES (?, ?, NULL, ?, ?, ?, ?, ?, '[]', ?, ?, CURRENT_TIMESTAMP)
+    `).run(id, profileId, trendTitle, geo, language, rawContent, commentContent, status, scheduledAt);
 
     if (body.autoGenerateImage === true) {
       try {
@@ -130,20 +135,23 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json({ success: true, post });
+    });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || 'failed';
 
-    let selectQuery = 'SELECT id, trend_id, screenshot_path, video_path, image_paths FROM posts';
-    const params: any[] = [];
+    let selectQuery = 'SELECT id, trend_id, screenshot_path, video_path, image_paths FROM posts WHERE profile_id = ?';
+    const params: any[] = [profileId];
     if (status !== 'all') {
-      selectQuery += ' WHERE status = ?';
+      selectQuery += ' AND status = ?';
       params.push(status);
     }
 
@@ -222,9 +230,9 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Xóa các bài viết khỏi cơ sở dữ liệu
-    let deleteQuery = 'DELETE FROM posts';
+    let deleteQuery = 'DELETE FROM posts WHERE profile_id = ?';
     if (status !== 'all') {
-      deleteQuery += ' WHERE status = ?';
+      deleteQuery += ' AND status = ?';
     }
     db.prepare(deleteQuery).run(...params);
 

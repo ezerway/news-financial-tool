@@ -3,6 +3,7 @@ import db, {
   logActivity,
   isAutoVideoPublishAfterPostEnabled,
 } from '@/lib/db';
+import { DEFAULT_PROFILE_ID, getCurrentProfileId, runWithProfile } from '@/lib/profile-context';
 import {
   PlaywrightJob,
   PlaywrightJobType,
@@ -449,10 +450,13 @@ async function runWorkerLoop(): Promise<void> {
         break;
       }
 
+      const jobProfileId = job.profile_id || DEFAULT_PROFILE_ID;
       logActivity(
         'INFO',
         'PLAYWRIGHT_QUEUE',
-        `[Queue] Bắt đầu chạy tuần tự [${job.type}] cho "${job.target_label || job.target_id}" (${job.id})...`
+        `[Queue] Bắt đầu chạy tuần tự [${job.type}] cho "${job.target_label || job.target_id}" (${job.id})...`,
+        undefined,
+        jobProfileId
       );
 
       const heartbeatTimer = setInterval(() => {
@@ -470,7 +474,7 @@ async function runWorkerLoop(): Promise<void> {
       }
 
       try {
-        const outcome = await executeClaimedJob(job);
+        const outcome = await runWithProfile(jobProfileId, () => executeClaimedJob(job));
         const resultJson = outcome.result !== undefined ? JSON.stringify(outcome.result) : null;
 
         db.prepare(
@@ -550,11 +554,12 @@ export function enqueuePlaywrightJob(input: EnqueueJobInput): EnqueueJobResult {
     const id = `job_${crypto.randomBytes(6).toString('hex')}`;
     const payloadJson = input.payload ? JSON.stringify(input.payload) : null;
     const label = input.targetLabel ? String(input.targetLabel).slice(0, 120) : null;
+    const profileId = getCurrentProfileId();
 
     db.prepare(
-      `INSERT INTO playwright_jobs (id, type, target_id, target_label, payload_json, status)
-       VALUES (?, ?, ?, ?, ?, 'queued')`
-    ).run(id, input.type, input.targetId, label, payloadJson);
+      `INSERT INTO playwright_jobs (id, profile_id, type, target_id, target_label, payload_json, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'queued')`
+    ).run(id, profileId, input.type, input.targetId, label, payloadJson);
 
     const inserted = db
       .prepare(`SELECT * FROM playwright_jobs WHERE id = ?`)

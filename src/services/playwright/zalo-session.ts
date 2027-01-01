@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { logActivity } from '@/lib/db';
 import {
-  getStorageDir,
+  getProfileStorageDir,
   getChromiumLaunchArgs,
   cleanStaleChromeLocks,
   getUserDataDir,
@@ -14,12 +14,12 @@ import {
 /**
  * Trả về thư mục Profile dùng chung duy nhất của hệ thống.
  */
-export function getZaloUserDataDir(): string {
-  return getUserDataDir();
+export function getZaloUserDataDir(profileId?: string): string {
+  return getUserDataDir(profileId);
 }
 
-export function getZaloSessionPath(): string {
-  return path.join(/*turbopackIgnore: true*/ getStorageDir(), 'zalo-session.json');
+export function getZaloSessionPath(profileId?: string): string {
+  return path.join(/*turbopackIgnore: true*/ getProfileStorageDir(profileId), 'zalo-session.json');
 }
 
 export interface ZaloStatusResult {

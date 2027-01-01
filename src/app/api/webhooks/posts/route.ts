@@ -9,6 +9,7 @@ import db, {
   resolveTargetLanguage,
 } from '@/lib/db';
 import { convertCommentLinks } from '@/lib/link-redirect';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 import { generateSocialPost, buildCanonicalSourceComment } from '@/services/ai-generator';
 import { findExactNewsSources } from '@/services/crawler';
 import { generateAndAttachImageForPost, getPostImagesDir } from '@/services/post-image-generator';
@@ -19,7 +20,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers':
-    'Content-Type, Authorization, X-Webhook-Secret, X-API-Key, X-Webhook-Signature, X-Idempotency-Key',
+    'Content-Type, Authorization, X-Webhook-Secret, X-API-Key, X-Webhook-Signature, X-Idempotency-Key, X-Profile-Id',
 };
 
 const MAX_REMOTE_IMAGES = 4;
@@ -137,7 +138,9 @@ export async function OPTIONS() {
  */
 export async function POST(req: NextRequest) {
   await connection();
+  const profileId = resolveRequestProfileId(req);
 
+  return runWithProfile(profileId, async () => {
   try {
     const webhookEnabled = getSetting('webhook_enabled', 'false') === 'true';
     if (!webhookEnabled) {
@@ -183,8 +186,8 @@ export async function POST(req: NextRequest) {
 
     if (externalId) {
       const existing = db
-        .prepare('SELECT * FROM posts WHERE external_id = ? LIMIT 1')
-        .get(externalId);
+        .prepare('SELECT * FROM posts WHERE external_id = ? AND profile_id = ? LIMIT 1')
+        .get(externalId, profileId);
       if (existing) {
         const existingPost = formatPostRow(existing);
         return NextResponse.json(
@@ -333,13 +336,14 @@ export async function POST(req: NextRequest) {
 
       db.prepare(`
         INSERT INTO posts (
-          id, trend_id, trend_title, geo, language,
+          id, profile_id, trend_id, trend_title, geo, language,
           post_content, comment_content, source_urls,
           status, scheduled_at, external_id, created_at
         )
-        VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
       `).run(
         id,
+        profileId,
         trendTitle,
         geo,
         language,
@@ -424,4 +428,5 @@ export async function POST(req: NextRequest) {
       { status: 500, headers: CORS_HEADERS }
     );
   }
+  });
 }

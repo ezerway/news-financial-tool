@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown, Plus, Check, Trash2, X, Layers, Power } from 'lucide-react';
+import { ChevronDown, Plus, Check, Trash2, X, Layers, Power, Pencil } from 'lucide-react';
 import type { ProfileItem } from '@/types';
 import { useI18n } from '@/context/I18nThemeContext';
 
@@ -23,6 +23,13 @@ export default function ProfileSwitcher() {
   const [newShort, setNewShort] = useState('');
   const [newColor, setNewColor] = useState(ACCENT_PRESETS[0]);
   const [cloneCurrent, setCloneCurrent] = useState(true);
+
+  // Edit form state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editBrand, setEditBrand] = useState('');
+  const [editShort, setEditShort] = useState('');
+  const [editColor, setEditColor] = useState(ACCENT_PRESETS[0]);
 
   const fetchProfiles = async () => {
     try {
@@ -90,6 +97,45 @@ export default function ProfileSwitcher() {
       if (data.profile?.id) {
         handleSwitch(data.profile.id);
       }
+    } catch (err: any) {
+      setError(err.message || 'Network error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const startEdit = (p: ProfileItem) => {
+    setEditingId(p.id);
+    setEditName(p.name);
+    setEditBrand(p.brand_name || p.name);
+    setEditShort(p.brand_short || '');
+    setEditColor(p.accent_color || ACCENT_PRESETS[0]);
+    setError(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingId || !editName.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/profiles/${encodeURIComponent(editingId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editName.trim(),
+          brand_name: (editBrand || editName).trim(),
+          brand_short: (editShort || editName.slice(0, 2)).trim().toUpperCase().slice(0, 4),
+          accent_color: editColor,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Error');
+        return;
+      }
+      setEditingId(null);
+      await fetchProfiles();
     } catch (err: any) {
       setError(err.message || 'Network error');
     } finally {
@@ -210,48 +256,118 @@ export default function ProfileSwitcher() {
             </div>
 
             {/* Existing workspaces list */}
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            <div className="space-y-1.5 max-h-56 overflow-y-auto">
               {profiles.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-[var(--app-border)]"
+                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-[var(--app-border)] space-y-2"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-3 h-3 rounded-full shrink-0"
-                      style={{ backgroundColor: p.accent_color || '#6366f1' }}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">{p.name}</div>
-                      <div className="text-[10px] text-slate-400 truncate">
-                        {p.brand_name} ({p.id})
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: p.accent_color || '#6366f1' }}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">{p.name}</div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {p.brand_name} ({p.id})
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleEnabled(p)}
-                      title={lang === 'vi' ? 'Bật/tắt Cron cho workspace này' : 'Toggle Cron for this workspace'}
-                      className={`p-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                        p.is_enabled === 1
-                          ? 'text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20'
-                          : 'text-slate-400 bg-slate-200/60 dark:bg-slate-800 hover:bg-slate-200'
-                      }`}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                    </button>
-                    {p.id !== 'default' && (
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleDelete(p)}
-                        title={lang === 'vi' ? 'Xóa workspace' : 'Delete workspace'}
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        onClick={() => (editingId === p.id ? setEditingId(null) : startEdit(p))}
+                        title={lang === 'vi' ? 'Sửa workspace' : 'Edit workspace'}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-500/10 transition-colors cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEnabled(p)}
+                        title={lang === 'vi' ? 'Bật/tắt Cron cho workspace này' : 'Toggle Cron for this workspace'}
+                        className={`p-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+                          p.is_enabled === 1
+                            ? 'text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20'
+                            : 'text-slate-400 bg-slate-200/60 dark:bg-slate-800 hover:bg-slate-200'
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                      </button>
+                      {p.id !== 'default' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(p)}
+                          title={lang === 'vi' ? 'Xóa workspace' : 'Delete workspace'}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {editingId === p.id && (
+                    <form onSubmit={handleSaveEdit} className="pt-2 border-t border-[var(--app-border)] space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                        <input
+                          type="text"
+                          required
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          placeholder={lang === 'vi' ? 'Tên workspace' : 'Workspace name'}
+                          className="app-input h-8 px-2.5 rounded-lg text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={editBrand}
+                          onChange={(e) => setEditBrand(e.target.value)}
+                          placeholder={lang === 'vi' ? 'Tên thương hiệu' : 'Brand name'}
+                          className="app-input h-8 px-2.5 rounded-lg text-xs"
+                        />
+                        <input
+                          type="text"
+                          maxLength={4}
+                          value={editShort}
+                          onChange={(e) => setEditShort(e.target.value.toUpperCase())}
+                          placeholder={lang === 'vi' ? 'Viết tắt (FN)' : 'Short (FN)'}
+                          className="app-input h-8 px-2.5 rounded-lg text-xs font-mono uppercase"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {ACCENT_PRESETS.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setEditColor(c)}
+                              className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                                editColor === c ? 'ring-2 ring-offset-1 ring-slate-400 scale-110' : ''
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="btn btn-xs btn-ghost"
+                          >
+                            {lang === 'vi' ? 'Hủy' : 'Cancel'}
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={loading || !editName.trim()}
+                            className="btn btn-xs btn-primary"
+                          >
+                            {lang === 'vi' ? 'Lưu' : 'Save'}
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>

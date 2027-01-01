@@ -1,16 +1,21 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import {
   checkFacebookLoginStatus,
   launchInteractiveLogin,
   saveRawFacebookCookies,
   parseAndSaveFacebookCookies,
 } from '@/services/playwright/session';
+import { resolveRequestProfileId, runWithProfile } from '@/lib/profile-context';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
-    const status = await checkFacebookLoginStatus();
-    const isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
-    return NextResponse.json({ success: true, status, isHeadless });
+    return await runWithProfile(profileId, async () => {
+      const status = await checkFacebookLoginStatus();
+      const isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
+      return NextResponse.json({ success: true, status, isHeadless });
+    });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
@@ -18,8 +23,11 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  await connection();
+  const profileId = resolveRequestProfileId(req);
   try {
     const body = await req.json().catch(() => ({}));
+    return await runWithProfile(profileId, async () => {
     const isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
 
     // 1. Raw cookies string / JSON array (from Cookie-Editor or clipboard)
@@ -69,6 +77,7 @@ export async function POST(req: NextRequest) {
       message: initialUrl
         ? 'Cửa sổ trình duyệt đang được mở đến Fanpage của bạn. Hãy chuyển sang tư cách Fanpage và đóng cửa sổ khi hoàn tất, hệ thống sẽ tự động lưu phiên!'
         : 'Cửa sổ trình duyệt đang được mở. Hãy đăng nhập Facebook và chuyển sang Fanpage cần đăng bài, hệ thống sẽ tự động lưu phiên!',
+    });
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
