@@ -1398,6 +1398,7 @@ export default function DashboardPage() {
           {activeTab === 'posts' && (
             <PostsTab
               posts={posts}
+              onRefresh={fetchData}
               onPublish={handlePublish}
               onComment={handleCommentOnly}
               onUpdate={handleUpdatePost}

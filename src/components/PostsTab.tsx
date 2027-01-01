@@ -23,6 +23,8 @@ import {
   SlidersHorizontal,
   Upload,
   Loader2,
+  Plus,
+  CalendarClock,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
 import Pagination from './Pagination';
@@ -44,6 +46,7 @@ interface PostsTabProps {
   onDelete: (postId: string) => Promise<void>;
   onDeleteAllFailed?: () => Promise<void>;
   onRegenerate?: (postId: string) => Promise<void>;
+  onRefresh?: (silent?: boolean) => Promise<void>;
   publishingId: string | null;
   commentingId?: string | null;
   regeneratingId?: string | null;
@@ -56,6 +59,7 @@ const GEO_FLAGS: Record<string, string> = {
   GB: '🇬🇧 GB',
   SG: '🇸🇬 SG',
   JP: '🇯🇵 JP',
+  IN: '🇮🇳 IN',
 };
 
 export default function PostsTab({
@@ -66,6 +70,7 @@ export default function PostsTab({
   onDelete,
   onDeleteAllFailed,
   onRegenerate,
+  onRefresh,
   publishingId,
   commentingId,
   regeneratingId,
@@ -73,7 +78,7 @@ export default function PostsTab({
 }: PostsTabProps) {
   const { t, lang } = useI18n();
 
-  const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'failed'>('all');
+  const [filter, setFilter] = useState<'all' | 'draft' | 'scheduled' | 'published' | 'failed'>('all');
   const [selectedGeo, setSelectedGeo] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'has_fb'>('all');
@@ -93,6 +98,85 @@ export default function PostsTab({
   const [localImagesMap, setLocalImagesMap] = useState<Record<string, string[]>>({});
   const [uploadingImagePostId, setUploadingImagePostId] = useState<string | null>(null);
   const [generatingImagePostId, setGeneratingImagePostId] = useState<string | null>(null);
+
+  // Manual Create Post Modal state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newGeo, setNewGeo] = useState('VN');
+  const [newLang, setNewLang] = useState('vi');
+  const [newContent, setNewContent] = useState('');
+  const [newComment, setNewComment] = useState('');
+  const [newScheduledAt, setNewScheduledAt] = useState('');
+  const [newAutoImage, setNewAutoImage] = useState(true);
+  const [isCreatingPost, setIsCreatingPost] = useState(false);
+  const [createError, setCreateError] = useState('');
+
+  // Quick Schedule / Reschedule Modal state
+  const [schedulingPost, setSchedulingPost] = useState<PostItem | null>(null);
+  const [scheduleInput, setScheduleInput] = useState('');
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+
+  const handleCreateManualPost = async (publishNow = false) => {
+    if (!newContent.trim()) {
+      setCreateError(lang === 'vi' ? 'Vui lòng nhập nội dung bài viết.' : 'Please enter post content.');
+      return;
+    }
+    setCreateError('');
+    setIsCreatingPost(true);
+    try {
+      const res = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trend_title: newTitle.trim(),
+          geo: newGeo,
+          language: newLang,
+          post_content: newContent.trim(),
+          comment_content: newComment.trim(),
+          scheduled_at: !publishNow && newScheduledAt ? new Date(newScheduledAt).toISOString() : null,
+          autoGenerateImage: newAutoImage,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setCreateError(data.error || (lang === 'vi' ? 'Không thể tạo bài viết' : 'Failed to create post'));
+        return;
+      }
+      setShowCreateModal(false);
+      setNewTitle('');
+      setNewContent('');
+      setNewComment('');
+      setNewScheduledAt('');
+      if (onRefresh) await onRefresh(true);
+      if (publishNow && data.post?.id) {
+        await onPublish(data.post.id, true);
+      }
+    } catch (err: any) {
+      setCreateError(err?.message || 'Error');
+    } finally {
+      setIsCreatingPost(false);
+    }
+  };
+
+  const handleSaveSchedule = async (clearSchedule = false) => {
+    if (!schedulingPost) return;
+    setIsSavingSchedule(true);
+    try {
+      const nextVal = clearSchedule || !scheduleInput ? null : new Date(scheduleInput).toISOString();
+      const res = await fetch(`/api/posts/${schedulingPost.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scheduled_at: nextVal }),
+      });
+      if (res.ok) {
+        setSchedulingPost(null);
+        setScheduleInput('');
+        if (onRefresh) await onRefresh(true);
+      }
+    } finally {
+      setIsSavingSchedule(false);
+    }
+  };
   const [selectedCardThemeMap, setSelectedCardThemeMap] = useState<Record<string, string>>({});
   const [previewPostImage, setPreviewPostImage] = useState<string | null>(null);
   const [imageActionError, setImageActionError] = useState<Record<string, string>>({});
@@ -294,11 +378,12 @@ export default function PostsTab({
       {/* Status Filter Tabs & Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl app-card text-xs">
-          {(['all', 'draft', 'published', 'failed'] as const).map((st) => {
+          {(['all', 'draft', 'scheduled', 'published', 'failed'] as const).map((st) => {
             const count = st === 'all' ? posts.length : posts.filter((p) => p.status === st).length;
-            const labels = {
+            const labels: Record<string, string> = {
               all: t('filter_all'),
               draft: t('filter_draft'),
+              scheduled: lang === 'vi' ? 'Đã lên lịch' : 'Scheduled',
               published: t('filter_published'),
               failed: t('filter_failed'),
             };
@@ -329,6 +414,20 @@ export default function PostsTab({
             );
           })}
         </div>
+
+        {/* Create Manual Post Button + Delete All Failed */}
+        <div className="shrink-0 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCreateError('');
+              setShowCreateModal(true);
+            }}
+            className="btn btn-sm btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{lang === 'vi' ? 'Tạo bài viết' : 'Create Post'}</span>
+          </button>
 
         {/* Delete All Failed button when viewing 'failed' filter */}
         {filter === 'failed' && filteredPosts.length > 0 && onDeleteAllFailed && (
@@ -374,6 +473,7 @@ export default function PostsTab({
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* Search & Filter Toolbar */}
@@ -885,6 +985,47 @@ export default function PostsTab({
                             <span className="hidden sm:inline">{lang === 'vi' ? 'Sửa link' : 'Edit link'}</span>
                           </button>
 
+                          {/* Schedule / Reschedule Button */}
+                          {post.status !== 'published' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSchedulingPost(post);
+                                if (post.scheduled_at) {
+                                  const d = new Date(post.scheduled_at);
+                                  if (!Number.isNaN(d.getTime())) {
+                                    const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+                                      .toISOString()
+                                      .slice(0, 16);
+                                    setScheduleInput(localIso);
+                                  } else {
+                                    setScheduleInput('');
+                                  }
+                                } else {
+                                  const def = new Date(Date.now() + 30 * 60000);
+                                  const localIso = new Date(def.getTime() - def.getTimezoneOffset() * 60000)
+                                    .toISOString()
+                                    .slice(0, 16);
+                                  setScheduleInput(localIso);
+                                }
+                              }}
+                              disabled={isPublishing || isCommenting}
+                              className={`btn btn-sm btn-secondary px-2 sm:px-2.5 inline-flex items-center gap-1 cursor-pointer h-8 shrink-0 ${
+                                post.status === 'scheduled'
+                                  ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/30'
+                                  : ''
+                              }`}
+                              title={lang === 'vi' ? 'Lên lịch hoặc đổi giờ đăng tự động' : 'Schedule or reschedule auto-publish'}
+                            >
+                              <CalendarClock className="w-3.5 h-3.5 text-amber-500" />
+                              <span className="hidden sm:inline">
+                                {post.status === 'scheduled' && post.scheduled_at
+                                  ? formatDateTime(post.scheduled_at)
+                                  : (lang === 'vi' ? 'Lên lịch' : 'Schedule')}
+                              </span>
+                            </button>
+                          )}
+
                           {onComment && (
                             <button
                               type="button"
@@ -1261,6 +1402,248 @@ export default function PostsTab({
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE MANUAL POST MODAL */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-2xl app-card border border-[var(--app-border)] p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--app-border)]">
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-indigo-500" />
+                <h3 className="text-sm font-bold text-inherit">
+                  {lang === 'vi' ? 'Tạo Bài viết Thủ công' : 'Create Manual Post'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-1">
+                <label className="block text-xs font-semibold text-inherit mb-1">
+                  {lang === 'vi' ? 'Khu vực (Geo)' : 'Region (Geo)'}
+                </label>
+                <select
+                  value={newGeo}
+                  onChange={(e) => {
+                    const g = e.target.value;
+                    setNewGeo(g);
+                    setNewLang(g === 'VN' ? 'vi' : g === 'JP' ? 'ja' : 'en');
+                  }}
+                  className="w-full h-9 px-2.5 app-input rounded-lg text-xs"
+                >
+                  <option value="VN">🇻🇳 VN</option>
+                  <option value="US">🇺🇸 US</option>
+                  <option value="GB">🇬🇧 GB</option>
+                  <option value="SG">🇸🇬 SG</option>
+                  <option value="JP">🇯🇵 JP</option>
+                  <option value="IN">🇮🇳 IN</option>
+                </select>
+              </div>
+              <div className="sm:col-span-1">
+                <label className="block text-xs font-semibold text-inherit mb-1">
+                  {lang === 'vi' ? 'Ngôn ngữ' : 'Language'}
+                </label>
+                <select
+                  value={newLang}
+                  onChange={(e) => setNewLang(e.target.value)}
+                  className="w-full h-9 px-2.5 app-input rounded-lg text-xs"
+                >
+                  <option value="vi">Tiếng Việt (vi)</option>
+                  <option value="en">English (en)</option>
+                  <option value="ja">日本語 (ja)</option>
+                </select>
+              </div>
+              <div className="sm:col-span-1">
+                <label className="block text-xs font-semibold text-inherit mb-1">
+                  {lang === 'vi' ? 'Hẹn giờ đăng (Tùy chọn)' : 'Schedule Time (Optional)'}
+                </label>
+                <input
+                  type="datetime-local"
+                  value={newScheduledAt}
+                  onChange={(e) => setNewScheduledAt(e.target.value)}
+                  className="w-full h-9 px-2.5 app-input rounded-lg text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-inherit mb-1">
+                {lang === 'vi' ? 'Tiêu đề / Chủ đề (dùng cho thẻ & tạo ảnh AI)' : 'Title / Topic (for display & AI image)'}
+              </label>
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder={lang === 'vi' ? 'VD: Giá vàng SJC bật tăng mạnh đầu phiên...' : 'e.g. Gold prices surge at market open...'}
+                className="w-full h-9 px-3 app-input rounded-lg text-xs"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold text-inherit">
+                  {lang === 'vi' ? 'Nội dung bài viết *' : 'Post Content *'}
+                </label>
+                <span className="text-[11px] font-mono text-slate-400">{newContent.length} chars</span>
+              </div>
+              <textarea
+                rows={6}
+                value={newContent}
+                onChange={(e) => setNewContent(e.target.value)}
+                placeholder={lang === 'vi' ? 'Nhập nội dung bài đăng Facebook...' : 'Write your Facebook post content...'}
+                className="w-full p-3 app-input rounded-lg text-xs leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-inherit mb-1">
+                {lang === 'vi' ? 'Bình luận nguồn / Link (tự động bọc link /go/)' : 'Source Comment / Links (auto-wrapped via /go/)'}
+              </label>
+              <textarea
+                rows={2}
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder={lang === 'vi' ? 'https://... (phân cách nhiều bình luận bằng dấu |)' : 'https://... (separate multiple comments with |)'}
+                className="w-full p-2.5 app-input rounded-lg text-xs font-mono"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={newAutoImage}
+                onChange={(e) => setNewAutoImage(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>{lang === 'vi' ? 'Tự động tạo ảnh minh họa AI theo tiêu đề' : 'Auto-generate AI illustration image from title'}</span>
+            </label>
+
+            {createError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-600 dark:text-rose-400">
+                {createError}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                disabled={isCreatingPost}
+                className="btn btn-sm btn-ghost text-xs"
+              >
+                {t('btn_cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCreateManualPost(false)}
+                disabled={isCreatingPost}
+                className="btn btn-sm btn-secondary text-xs font-semibold cursor-pointer"
+              >
+                {isCreatingPost ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : newScheduledAt ? (
+                  <CalendarClock className="w-3.5 h-3.5 text-amber-500" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {newScheduledAt
+                    ? (lang === 'vi' ? 'Lưu & Lên lịch' : 'Save & Schedule')
+                    : (lang === 'vi' ? 'Lưu bản nháp' : 'Save Draft')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCreateManualPost(true)}
+                disabled={isCreatingPost}
+                className="btn btn-sm btn-primary text-xs font-semibold cursor-pointer"
+              >
+                {isCreatingPost ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                <span>{lang === 'vi' ? 'Lưu & Đăng ngay' : 'Save & Publish Now'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QUICK SCHEDULE / RESCHEDULE MODAL */}
+      {schedulingPost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl app-card border border-[var(--app-border)] p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--app-border)]">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="w-4 h-4 text-amber-500" />
+                <h3 className="text-sm font-bold text-inherit">
+                  {lang === 'vi' ? 'Lên lịch đăng Bài viết' : 'Schedule Post'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSchedulingPost(null)}
+                className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+              {schedulingPost.trend_title}
+            </p>
+
+            <div>
+              <label className="block text-xs font-semibold text-inherit mb-1">
+                {lang === 'vi' ? 'Chọn ngày & giờ tự động đăng' : 'Select date & time to auto-publish'}
+              </label>
+              <input
+                type="datetime-local"
+                value={scheduleInput}
+                onChange={(e) => setScheduleInput(e.target.value)}
+                className="w-full h-9 px-3 app-input rounded-lg text-xs"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--app-border)]">
+              {schedulingPost.status === 'scheduled' ? (
+                <button
+                  type="button"
+                  onClick={() => handleSaveSchedule(true)}
+                  disabled={isSavingSchedule}
+                  className="btn btn-sm btn-ghost text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                >
+                  {lang === 'vi' ? 'Hủy lịch' : 'Clear schedule'}
+                </button>
+              ) : (
+                <div />
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSchedulingPost(null)}
+                  disabled={isSavingSchedule}
+                  className="btn btn-sm btn-ghost text-xs"
+                >
+                  {t('btn_cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveSchedule(false)}
+                  disabled={isSavingSchedule || !scheduleInput}
+                  className="btn btn-sm btn-primary text-xs cursor-pointer"
+                >
+                  {isSavingSchedule ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>{lang === 'vi' ? 'Lưu lịch' : 'Save Schedule'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

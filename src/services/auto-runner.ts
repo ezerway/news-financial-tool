@@ -2,7 +2,7 @@ import { crawlGoogleTrends, getStoredTrends, findExactNewsSources } from './craw
 import { generateSocialPost } from './ai-generator';
 import { enqueueAndWaitPlaywrightJob } from './playwright-queue';
 import db, { getSetting, logActivity, repairInconsistentTrendStatuses, isAutoVideoPublishAfterPostEnabled, cleanOldActivityLogs, getActiveGeos } from '@/lib/db';
-import { TrendItem, NewsArticle } from '@/types';
+import { TrendItem, NewsArticle, PostItem } from '@/types';
 import { findDuplicatePost, getExistingPosts } from './dedup';
 import { handleAutoVideoGenerationAndPublishing } from './video/auto-video-publisher';
 import { cleanOldReelsStorage, cleanTempStorage } from './storage-cleanup';
@@ -442,4 +442,57 @@ export async function retryTrendSourcesAndPublish(options: RetryTrendOptions): P
   }
 
   throw new Error('Vui lòng cung cấp trendId hoặc allMissing: true');
+}
+
+/**
+ * Quét và đưa các bài viết (Posts) đã đến hẹn (`status = 'scheduled'`) vào hàng đợi Playwright FIFO.
+ */
+export async function processScheduledPosts(): Promise<{
+  processed: number;
+  successful: number;
+  failed: number;
+}> {
+  const duePosts = db
+    .prepare(
+      `SELECT * FROM posts
+       WHERE status = 'scheduled'
+         AND scheduled_at IS NOT NULL
+         AND datetime(scheduled_at) <= datetime('now')
+       ORDER BY scheduled_at ASC
+       LIMIT 5`
+    )
+    .all() as any[];
+
+  if (duePosts.length === 0) {
+    return { processed: 0, successful: 0, failed: 0 };
+  }
+
+  let successful = 0;
+  let failed = 0;
+
+  for (const row of duePosts) {
+    const post: PostItem = {
+      ...row,
+      source_urls: row.source_urls ? JSON.parse(row.source_urls) : [],
+    };
+    try {
+      logActivity('INFO', 'SCHEDULE_POST', `Đến hẹn đăng bài viết [${post.id}]: ${post.trend_title}`);
+      const res = await enqueueAndWaitPlaywrightJob({
+        type: 'publish_post_fb',
+        targetId: post.id,
+        targetLabel: post.trend_title,
+        payload: { post },
+      });
+      if (res?.success) {
+        successful++;
+      } else {
+        failed++;
+      }
+    } catch (err: any) {
+      failed++;
+      logActivity('ERROR', 'SCHEDULE_POST', `Lỗi đăng bài viết hẹn giờ [${post.id}]: ${err?.message || err}`);
+    }
+  }
+
+  return { processed: duePosts.length, successful, failed };
 }

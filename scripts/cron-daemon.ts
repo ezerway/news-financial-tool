@@ -1,4 +1,4 @@
-import { runAutomationCycle } from '../src/services/auto-runner';
+import { runAutomationCycle, processScheduledPosts } from '../src/services/auto-runner';
 import { runDailyCommodityBriefing, getDailyCommodityConfig } from '../src/services/daily-commodity';
 import { processScheduledReels } from '../src/services/reels';
 import { kickPlaywrightWorker, waitForPlaywrightIdle } from '../src/services/playwright-queue';
@@ -123,7 +123,7 @@ async function startDaemon() {
   }, 10 * 1000);
   kickPlaywrightWorker();
 
-  // Vòng lặp kiểm tra và đăng Reel đã đặt lịch mỗi 30 giây
+  // Vòng lặp kiểm tra và đăng Reel & Post đã đặt lịch mỗi 30 giây
   setInterval(async () => {
     try {
       const scheduledResult = await processScheduledReels();
@@ -133,10 +133,20 @@ async function startDaemon() {
     } catch (err: any) {
       console.error(`❌ [${formatTime(new Date())}] Lỗi xử lý Reel hẹn giờ:`, err.message);
     }
+
+    try {
+      const scheduledPostsRes = await processScheduledPosts();
+      if (scheduledPostsRes.processed > 0) {
+        console.log(`📝 [${formatTime(new Date())}] Đã xử lý ${scheduledPostsRes.processed} Bài viết theo lịch (Thành công: ${scheduledPostsRes.successful}, Thất bại: ${scheduledPostsRes.failed})`);
+      }
+    } catch (err: any) {
+      console.error(`❌ [${formatTime(new Date())}] Lỗi xử lý Bài viết hẹn giờ:`, err.message);
+    }
   }, 30 * 1000);
 
-  // Kiểm tra lịch Reel ngay khi khởi động
+  // Kiểm tra lịch Reel & Post ngay khi khởi động
   processScheduledReels().catch(() => {});
+  processScheduledPosts().catch(() => {});
 
   // Dọn dẹp logs và media post Reel cũ (> 2 ngày) ngay khi khởi động
   runLogsCleanup(cleanDays, 'Khởi động');

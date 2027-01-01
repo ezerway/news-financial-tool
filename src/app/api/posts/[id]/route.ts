@@ -33,6 +33,28 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       updates.push('status = ?');
       values.push(body.status);
     }
+    if (body.scheduled_at !== undefined) {
+      let normalizedSchedule: string | null = null;
+      if (typeof body.scheduled_at === 'string' && body.scheduled_at.trim()) {
+        const parsed = new Date(body.scheduled_at.trim());
+        if (!Number.isNaN(parsed.getTime())) {
+          normalizedSchedule = parsed.toISOString();
+        }
+      }
+      updates.push('scheduled_at = ?');
+      values.push(normalizedSchedule);
+      if (body.status === undefined) {
+        updates.push('status = ?');
+        values.push(normalizedSchedule ? 'scheduled' : 'draft');
+      }
+      logActivity(
+        'INFO',
+        'SCHEDULE_POST',
+        normalizedSchedule
+          ? `Đã lên lịch đăng bài viết [${id}] vào ${normalizedSchedule}`
+          : `Đã hủy lịch đăng bài viết [${id}]`
+      );
+    }
     if (body.image_paths !== undefined) {
       const normalized = Array.isArray(body.image_paths)
         ? body.image_paths.filter((x: unknown) => typeof x === 'string')

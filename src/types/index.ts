@@ -33,7 +33,7 @@ export interface PostItem {
   post_content: string;
   comment_content: string;
   source_urls: string[];
-  status: 'draft' | 'queued' | 'publishing' | 'published' | 'failed';
+  status: 'draft' | 'scheduled' | 'queued' | 'publishing' | 'published' | 'failed';
   fb_post_url?: string | null;
   fb_post_id?: string | null;
   comment_id?: string | null;

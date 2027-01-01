@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import path from 'path';
 import fs from 'fs';
-import db from '@/lib/db';
+import db, { logActivity, resolveTargetLanguage } from '@/lib/db';
 import { PostItem } from '@/types';
 import { sanitizePostAndComment } from '@/services/post-formatter';
+import { convertCommentLinks } from '@/lib/link-redirect';
+import { generateAndAttachImageForPost } from '@/services/post-image-generator';
 
 export async function GET(req: NextRequest) {
   try {
@@ -51,6 +54,82 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, posts });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const rawContent = typeof body.post_content === 'string' ? body.post_content.trim() : '';
+    if (!rawContent) {
+      return NextResponse.json(
+        { success: false, error: 'Nội dung bài viết không được để trống' },
+        { status: 400 }
+      );
+    }
+
+    const geo = (typeof body.geo === 'string' && body.geo.trim() ? body.geo.trim() : 'VN').toUpperCase();
+    const language =
+      typeof body.language === 'string' && body.language.trim()
+        ? body.language.trim().toLowerCase()
+        : resolveTargetLanguage(geo);
+
+    const rawTitle = typeof body.trend_title === 'string' ? body.trend_title.trim() : '';
+    const firstLine = rawContent.split('\n')[0]?.replace(/#\S+/g, '').trim() || 'Bài viết thủ công';
+    const trendTitle = rawTitle || (firstLine.length > 80 ? firstLine.slice(0, 77).trimEnd() + '...' : firstLine);
+
+    const id = `post_${crypto.randomUUID().slice(0, 8)}`;
+    const rawComment = typeof body.comment_content === 'string' ? body.comment_content.trim() : '';
+    const commentContent = rawComment
+      ? convertCommentLinks(rawComment, false, { pid: id, country: geo })
+      : '';
+
+    let scheduledAt: string | null = null;
+    if (typeof body.scheduled_at === 'string' && body.scheduled_at.trim()) {
+      const parsedDate = new Date(body.scheduled_at.trim());
+      if (!Number.isNaN(parsedDate.getTime())) {
+        scheduledAt = parsedDate.toISOString();
+      }
+    }
+    const status = scheduledAt ? 'scheduled' : 'draft';
+
+    db.prepare(`
+      INSERT INTO posts (id, trend_id, trend_title, geo, language, post_content, comment_content, source_urls, status, scheduled_at, created_at)
+      VALUES (?, NULL, ?, ?, ?, ?, ?, '[]', ?, ?, CURRENT_TIMESTAMP)
+    `).run(id, trendTitle, geo, language, rawContent, commentContent, status, scheduledAt);
+
+    if (body.autoGenerateImage === true) {
+      try {
+        await generateAndAttachImageForPost(id);
+      } catch (imgErr: any) {
+        logActivity('WARN', 'POST_IMAGE', `Tạo ảnh tự động cho bài viết thủ công [${id}] thất bại: ${imgErr?.message || imgErr}`);
+      }
+    }
+
+    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(id) as any;
+    let imagePaths: string[] = [];
+    if (row?.image_paths) {
+      try {
+        const parsed = JSON.parse(row.image_paths);
+        if (Array.isArray(parsed)) imagePaths = parsed.filter((x: unknown) => typeof x === 'string');
+      } catch {}
+    }
+
+    const post: PostItem = {
+      ...row,
+      source_urls: [],
+      image_paths: imagePaths,
+    };
+
+    logActivity(
+      'INFO',
+      'CREATE_POST_MANUAL',
+      `Đã tạo bài viết thủ công [${id}] (${geo}/${language}, ${status}${scheduledAt ? `, hẹn: ${scheduledAt}` : ''}): ${trendTitle}`
+    );
+
+    return NextResponse.json({ success: true, post });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
