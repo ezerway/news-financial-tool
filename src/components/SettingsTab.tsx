@@ -224,6 +224,16 @@ export default function SettingsTab({
   const [webhookCopied, setWebhookCopied] = useState<string | null>(null);
   const [isTestingWebhook, setIsTestingWebhook] = useState(false);
   const [webhookTestMsg, setWebhookTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [activeProfileId, setActiveProfileId] = useState<string>('default');
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(/(?:^|;\s*)active_profile_id=([^;]+)/);
+      if (match && match[1]) {
+        setActiveProfileId(decodeURIComponent(match[1]));
+      }
+    }
+  }, []);
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isRunningDailyCommodity, setIsRunningDailyCommodity] = useState(false);
@@ -2631,9 +2641,9 @@ export default function SettingsTab({
         {/* SECTION: INBOUND WEBHOOK (AUTO CREATE POSTS FROM EXTERNAL TOOLS) */}
         {(activeSection === 'all' || activeSection === 'webhook') && (() => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'https://your-domain.com';
-          const webhookUrl = `${origin}/api/webhooks/posts`;
+          const webhookUrl = `${origin}/api/webhooks/posts?profileId=${encodeURIComponent(activeProfileId)}`;
           const sampleSecret = form.webhook_secret || 'YOUR_WEBHOOK_SECRET';
-          const curlSnippet = `curl -X POST "${webhookUrl}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${sampleSecret}" \\\n  -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'`;
+          const curlSnippet = `curl -X POST "${webhookUrl}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${sampleSecret}" \\\n  -H "X-Profile-Id: ${activeProfileId}" \\\n  -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'`;
 
           const copyWebhookText = (key: string, text: string) => {
             if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -2667,11 +2677,12 @@ export default function SettingsTab({
             }
             setIsTestingWebhook(true);
             try {
-              const res = await fetch('/api/webhooks/posts', {
+              const res = await fetch(`/api/webhooks/posts?profileId=${encodeURIComponent(activeProfileId)}`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
                   Authorization: `Bearer ${form.webhook_secret}`,
+                  'X-Profile-Id': activeProfileId,
                 },
                 body: JSON.stringify({
                   mode: 'direct',
@@ -2737,7 +2748,7 @@ export default function SettingsTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-semibold text-inherit mb-1">
-                    {lang === 'vi' ? 'Endpoint URL (POST)' : 'Endpoint URL (POST)'}
+                    {lang === 'vi' ? 'Endpoint URL (POST — kèm profileId)' : 'Endpoint URL (POST — with profileId)'}
                   </label>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -2757,7 +2768,29 @@ export default function SettingsTab({
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-inherit mb-1">
+                    {lang === 'vi' ? 'Workspace ID (query ?profileId= hoặc header X-Profile-Id)' : 'Workspace ID (?profileId= query or X-Profile-Id header)'}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      readOnly
+                      value={activeProfileId}
+                      className="w-full min-w-0 h-9 px-2.5 app-input rounded-lg text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => copyWebhookText('profileId', activeProfileId)}
+                      className="btn btn-sm btn-secondary h-9 px-2.5 shrink-0 cursor-pointer"
+                      title={lang === 'vi' ? 'Sao chép Workspace ID' : 'Copy Workspace ID'}
+                    >
+                      {webhookCopied === 'profileId' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-inherit mb-1">
                     {lang === 'vi' ? 'Hành động mặc định (khi không gửi action)' : 'Default Action (when omitted)'}
                   </label>

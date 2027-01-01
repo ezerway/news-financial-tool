@@ -842,3 +842,25 @@ Endpoint yêu cầu xác thực Admin, tổng hợp hiệu quả lưu lượng �
 
 
 
+---
+
+## 13. Inbound Webhook (Tạo bài viết từ bên ngoài)
+
+### `POST /api/webhooks/posts`
+Nhận payload JSON từ hệ thống ngoài (n8n, Make, Zapier, Telegram Bot...) để tự động tạo bài viết vào đúng Workspace mà không cần cookie đăng nhập Dashboard.
+
+- **Workspace Routing**: Truyền Workspace ID qua query `?profileId=<workspace_id>` hoặc header `X-Profile-Id: <workspace_id>` (mặc định `default`).
+- **Xác thực (chọn 1 trong 3 cách)**:
+  - `Authorization: Bearer <webhook_secret>`
+  - `X-Webhook-Secret: <webhook_secret>` (hoặc `X-API-Key`)
+  - `X-Webhook-Signature: sha256=<hmac_sha256_hex(rawBody, webhook_secret)>`
+- **Chống trùng (Idempotency)**: Truyền `external_id` trong body hoặc header `X-Idempotency-Key`.
+- **Ví dụ cURL**:
+  ```bash
+  curl -X POST "https://your-domain.com/api/webhooks/posts?profileId=default" \
+    -H "Content-Type: application/json" \
+    -H "Authorization: Bearer whsec_..." \
+    -H "X-Profile-Id: default" \
+    -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'
+  ```
+- **Các chế độ**: `mode: "direct" | "ai"`, `action: "draft" | "schedule" | "publish"` (`publish` đẩy vào hàng đợi FIFO và trả về `202 Accepted` ngay lập tức).
