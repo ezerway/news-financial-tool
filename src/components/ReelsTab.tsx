@@ -2462,10 +2462,10 @@ export default function ReelsTab({
 
       {/* CREATE REEL MODAL */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="app-card border border-[var(--app-border)] rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-[var(--app-text)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-black/70 backdrop-blur-xs">
+          <div className="app-card border border-[var(--app-border)] rounded-2xl max-w-xl w-full shadow-2xl flex flex-col max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh] overflow-hidden text-[var(--app-text)]">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
+            <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-[var(--app-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                   <Film className="w-4 h-4" />
@@ -2482,6 +2482,8 @@ export default function ReelsTab({
               </button>
             </div>
 
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4 [-webkit-overflow-scrolling:touch]">
             {/* Video Input Mode Switcher */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-[var(--app-text)]">
@@ -2745,9 +2747,10 @@ export default function ReelsTab({
                 </div>
               )}
             </div>
+            </div>
 
             {/* Modal Actions */}
-            <div className="pt-2 border-t border-[var(--app-border)] flex flex-wrap items-center justify-end gap-2">
+            <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[var(--app-border)] flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
@@ -2813,9 +2816,9 @@ export default function ReelsTab({
 
       {/* EDIT / RESCHEDULE MODAL */}
       {editingReel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="app-card border border-[var(--app-border)] rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 text-[var(--app-text)]">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-black/70 backdrop-blur-xs">
+          <div className="app-card border border-[var(--app-border)] rounded-2xl max-w-lg w-full shadow-2xl flex flex-col max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh] overflow-hidden text-[var(--app-text)]">
+            <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-[var(--app-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-indigo-400" />
                 <h3 className="font-bold text-sm sm:text-base text-[var(--app-text)]">
@@ -2830,6 +2833,8 @@ export default function ReelsTab({
               </button>
             </div>
 
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4 [-webkit-overflow-scrolling:touch]">
             {/* Video filename display */}
             <div className="p-2.5 rounded-lg app-subcard border border-[var(--app-border)] flex items-center gap-2 text-xs">
               <Film className="w-4 h-4 text-indigo-400 shrink-0" />
@@ -3109,9 +3114,10 @@ export default function ReelsTab({
                 </div>
               )}
             </div>
+            </div>
 
             {/* Modal Actions */}
-            <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-end gap-2">
+            <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[var(--app-border)] flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingReel(null)}
@@ -3145,10 +3151,10 @@ export default function ReelsTab({
 
       {/* CORRECT LINK MODAL (Quick edit FB & TikTok links) */}
       {correctingLinkReel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs pt-safe pb-safe">
-          <div className="relative max-w-lg w-full app-card rounded-2xl p-5 shadow-2xl border border-[var(--app-border)] space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-black/75 backdrop-blur-xs">
+          <div className="relative max-w-lg w-full app-card rounded-2xl shadow-2xl border border-[var(--app-border)] flex flex-col max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
+            <div className="shrink-0 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b border-[var(--app-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-cyan-400" />
                 <h3 className="font-bold text-sm sm:text-base text-[var(--app-text)]">
@@ -3163,6 +3169,8 @@ export default function ReelsTab({
               </button>
             </div>
 
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 space-y-4 [-webkit-overflow-scrolling:touch]">
             {/* Video filename display */}
             <div className="p-2.5 rounded-lg app-subcard border border-[var(--app-border)] flex items-center gap-2 text-xs">
               <Film className="w-4 h-4 text-indigo-400 shrink-0" />
@@ -3369,9 +3377,10 @@ export default function ReelsTab({
                 </label>
               )}
             </div>
+            </div>
 
             {/* Actions */}
-            <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-end gap-2">
+            <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-[var(--app-border)] flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCorrectingLinkReel(null)}

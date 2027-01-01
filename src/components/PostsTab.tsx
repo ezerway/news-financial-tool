@@ -1293,8 +1293,8 @@ export default function PostsTab({
 
       {/* CORRECT LINK MODAL (Quick edit Facebook Post link) */}
       {correctingLinkPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs pt-safe pb-safe">
-          <div className="relative max-w-lg w-full app-card rounded-2xl p-5 shadow-2xl border border-[var(--app-border)] space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-black/75 backdrop-blur-xs">
+          <div className="relative max-w-lg w-full app-card rounded-2xl p-5 shadow-2xl border border-[var(--app-border)] space-y-4 max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh] overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
               <div className="flex items-center gap-2">
@@ -1409,8 +1409,8 @@ export default function PostsTab({
 
       {/* CREATE MANUAL POST MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl rounded-2xl app-card border border-[var(--app-border)] p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-2xl app-card border border-[var(--app-border)] p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh] overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
             <div className="flex items-center justify-between pb-2 border-b border-[var(--app-border)]">
               <div className="flex items-center gap-2">
                 <Plus className="w-4 h-4 text-indigo-500" />
