@@ -296,6 +296,12 @@ export function initSchema(database: Database.Database) {
     database.exec(`ALTER TABLE reels ADD COLUMN slide_script_json TEXT`);
   } catch { }
   try {
+    database.exec(`ALTER TABLE posts ADD COLUMN external_id TEXT`);
+  } catch { }
+  try {
+    database.exec(`CREATE INDEX IF NOT EXISTS idx_posts_external_id ON posts(external_id)`);
+  } catch { }
+  try {
     database.exec(`UPDATE reels SET status = 'published' WHERE status != 'published' AND (tiktok_status = 'published' OR youtube_status = 'published' OR zalo_status = 'published')`);
   } catch { }
 
@@ -350,6 +356,9 @@ export function initSchema(database: Database.Database) {
       fb_post_auto_image: 'true',
       fb_post_image_aspect: '4:5',
       fb_post_image_theme: 'random',
+      webhook_enabled: 'false',
+      webhook_secret: '',
+      webhook_default_action: 'draft',
     };
 
     const insertSettingStmt = database.prepare(`

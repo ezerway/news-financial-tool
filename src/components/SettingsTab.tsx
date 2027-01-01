@@ -32,6 +32,8 @@ import {
   Palette,
   Activity,
   Settings as SettingsIcon,
+  Copy,
+  Webhook,
 } from 'lucide-react';
 import FacebookIcon from './FacebookIcon';
 import TikTokIcon from './TikTokIcon';
@@ -144,6 +146,9 @@ export default function SettingsTab({
     fb_post_auto_image: settings.fb_post_auto_image || 'true',
     fb_post_image_aspect: settings.fb_post_image_aspect || '4:5',
     fb_post_image_theme: settings.fb_post_image_theme || 'random',
+    webhook_enabled: settings.webhook_enabled || 'false',
+    webhook_secret: settings.webhook_secret || '',
+    webhook_default_action: settings.webhook_default_action || 'draft',
   });
 
   useEffect(() => {
@@ -198,10 +203,17 @@ export default function SettingsTab({
       fb_post_auto_image: settings.fb_post_auto_image ?? prev.fb_post_auto_image,
       fb_post_image_aspect: settings.fb_post_image_aspect ?? prev.fb_post_image_aspect,
       fb_post_image_theme: settings.fb_post_image_theme ?? prev.fb_post_image_theme,
+      webhook_enabled: settings.webhook_enabled ?? prev.webhook_enabled,
+      webhook_secret: settings.webhook_secret ?? prev.webhook_secret,
+      webhook_default_action: settings.webhook_default_action ?? prev.webhook_default_action,
     }));
   }, [settings]);
 
   const [showKey, setShowKey] = useState(false);
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false);
+  const [webhookCopied, setWebhookCopied] = useState<string | null>(null);
+  const [isTestingWebhook, setIsTestingWebhook] = useState(false);
+  const [webhookTestMsg, setWebhookTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isRunningDailyCommodity, setIsRunningDailyCommodity] = useState(false);
@@ -2516,6 +2528,236 @@ export default function SettingsTab({
             </div>
           </div>
         )}
+
+        {/* SECTION: INBOUND WEBHOOK (AUTO CREATE POSTS FROM EXTERNAL TOOLS) */}
+        {(activeSection === 'all' || activeSection === 'ai') && (() => {
+          const origin = typeof window !== 'undefined' ? window.location.origin : 'https://your-domain.com';
+          const webhookUrl = `${origin}/api/webhooks/posts`;
+          const sampleSecret = form.webhook_secret || 'YOUR_WEBHOOK_SECRET';
+          const curlSnippet = `curl -X POST "${webhookUrl}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${sampleSecret}" \\\n  -d '{"mode":"direct","title":"Tin nóng thị trường","content":"Nội dung bài viết...","source_urls":["https://vnexpress.net"],"geo":"VN","action":"draft"}'`;
+
+          const copyWebhookText = (key: string, text: string) => {
+            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+              navigator.clipboard.writeText(text).catch(() => {});
+              setWebhookCopied(key);
+              setTimeout(() => setWebhookCopied(null), 1800);
+            }
+          };
+
+          const generateSecret = () => {
+            const bytes = new Uint8Array(24);
+            if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+              crypto.getRandomValues(bytes);
+            } else {
+              for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+            setForm((prev) => ({ ...prev, webhook_secret: `whsec_${hex}` }));
+          };
+
+          const handleTestWebhook = async () => {
+            setWebhookTestMsg(null);
+            if (form.webhook_enabled !== 'true' || !form.webhook_secret) {
+              setWebhookTestMsg({
+                type: 'error',
+                text: lang === 'vi'
+                  ? 'Hãy bật Webhook, tạo Secret và bấm "Lưu tất cả cấu hình" trước khi test.'
+                  : 'Please enable Webhook, generate a Secret, and click "Save Settings" before testing.',
+              });
+              return;
+            }
+            setIsTestingWebhook(true);
+            try {
+              const res = await fetch('/api/webhooks/posts', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${form.webhook_secret}`,
+                },
+                body: JSON.stringify({
+                  mode: 'direct',
+                  title: lang === 'vi' ? '[Test Webhook] Bài viết thử nghiệm' : '[Test Webhook] Sample Post',
+                  content: lang === 'vi'
+                    ? 'Đây là bài viết nháp được tạo tự động từ nút Test Inbound Webhook trong Cài đặt.'
+                    : 'This is a draft post created automatically from the Inbound Webhook test button in Settings.',
+                  geo: form.target_geo || 'VN',
+                  action: 'draft',
+                  auto_generate_image: false,
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) {
+                setWebhookTestMsg({
+                  type: 'error',
+                  text: data.error || (lang === 'vi' ? 'Gửi thử thất bại (hãy đảm bảo đã Lưu cấu hình).' : 'Webhook test failed (make sure you saved settings first).'),
+                });
+              } else {
+                setWebhookTestMsg({
+                  type: 'success',
+                  text: lang === 'vi'
+                    ? `Thành công! Đã tạo bài nháp [${data.post?.id}] — kiểm tra trong tab Bài viết.`
+                    : `Success! Created draft post [${data.post?.id}] — check the Posts tab.`,
+                });
+              }
+            } catch (err: any) {
+              setWebhookTestMsg({ type: 'error', text: err?.message || 'Network error' });
+            } finally {
+              setIsTestingWebhook(false);
+            }
+          };
+
+          return (
+            <div className="app-card p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-app-border">
+                <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-cyan-50 dark:bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-500/30 flex items-center justify-center shadow-xs shrink-0">
+                    <Webhook className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+                      {lang === 'vi' ? 'Inbound Webhook (Tạo bài viết từ bên ngoài)' : 'Inbound Webhook (External Post Creation)'}
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                      {lang === 'vi'
+                        ? 'Nhận POST JSON từ n8n, Make, Zapier, Telegram Bot để tự tạo bài (direct hoặc AI), lên lịch hoặc đăng ngay.'
+                        : 'Receive POST JSON from n8n, Make, Zapier, or bots to create posts (direct or AI), schedule, or publish.'}
+                    </p>
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0 select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.webhook_enabled === 'true'}
+                    onChange={(e) => setForm({ ...form, webhook_enabled: e.target.checked ? 'true' : 'false' })}
+                    className="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 w-4 h-4"
+                  />
+                  <span>{form.webhook_enabled === 'true' ? (lang === 'vi' ? 'Đang bật' : 'Enabled') : (lang === 'vi' ? 'Đang tắt' : 'Disabled')}</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-inherit mb-1">
+                    {lang === 'vi' ? 'Endpoint URL (POST)' : 'Endpoint URL (POST)'}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      readOnly
+                      value={webhookUrl}
+                      className="w-full min-w-0 h-9 px-2.5 app-input rounded-lg text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => copyWebhookText('url', webhookUrl)}
+                      className="btn btn-sm btn-secondary h-9 px-2.5 shrink-0 cursor-pointer"
+                      title={lang === 'vi' ? 'Sao chép URL' : 'Copy URL'}
+                    >
+                      {webhookCopied === 'url' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-inherit mb-1">
+                    {lang === 'vi' ? 'Hành động mặc định (khi không gửi action)' : 'Default Action (when omitted)'}
+                  </label>
+                  <select
+                    value={form.webhook_default_action || 'draft'}
+                    onChange={(e) => setForm({ ...form, webhook_default_action: e.target.value })}
+                    className="w-full h-9 px-3 app-input rounded-lg text-xs cursor-pointer"
+                  >
+                    <option value="draft">{lang === 'vi' ? '📝 Lưu bản nháp (draft)' : '📝 Save as Draft (draft)'}</option>
+                    <option value="publish">{lang === 'vi' ? '🚀 Đưa vào hàng đợi đăng ngay (publish)' : '🚀 Queue Publish Immediately (publish)'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-inherit mb-1">
+                  {lang === 'vi' ? 'Webhook Secret (Bearer / X-Webhook-Secret / HMAC-SHA256)' : 'Webhook Secret (Bearer / X-Webhook-Secret / HMAC-SHA256)'}
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <input
+                      type={showWebhookSecret ? 'text' : 'password'}
+                      value={form.webhook_secret || ''}
+                      onChange={(e) => setForm({ ...form, webhook_secret: e.target.value })}
+                      placeholder="whsec_..."
+                      className="w-full h-9 pl-3 pr-9 app-input rounded-lg text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowWebhookSecret((s) => !s)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                      title={showWebhookSecret ? (lang === 'vi' ? 'Ẩn secret' : 'Hide secret') : (lang === 'vi' ? 'Hiện secret' : 'Show secret')}
+                    >
+                      {showWebhookSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={generateSecret}
+                    className="btn btn-sm btn-secondary h-9 px-3 text-xs shrink-0 cursor-pointer"
+                  >
+                    <Key className="w-3.5 h-3.5 text-cyan-500" />
+                    <span>{lang === 'vi' ? 'Tạo Secret' : 'Generate'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyWebhookText('secret', form.webhook_secret || '')}
+                    disabled={!form.webhook_secret}
+                    className="btn btn-sm btn-secondary h-9 px-2.5 shrink-0 cursor-pointer"
+                    title={lang === 'vi' ? 'Sao chép Secret' : 'Copy Secret'}
+                  >
+                    {webhookCopied === 'secret' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {lang === 'vi' ? 'Ví dụ cURL (hỗ trợ mode: "direct" | "ai", action: "draft" | "schedule" | "publish", external_id)' : 'cURL Example (supports mode: "direct" | "ai", action: "draft" | "schedule" | "publish", external_id)'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => copyWebhookText('curl', curlSnippet)}
+                      className="btn btn-sm btn-ghost text-[11px] h-7 px-2 cursor-pointer"
+                    >
+                      {webhookCopied === 'curl' ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                      <span>{lang === 'vi' ? 'Copy cURL' : 'Copy cURL'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTestWebhook}
+                      disabled={isTestingWebhook}
+                      className="btn btn-sm btn-secondary text-[11px] h-7 px-2.5 cursor-pointer"
+                    >
+                      {isTestingWebhook ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3 text-cyan-500" />}
+                      <span>{lang === 'vi' ? 'Gửi thử' : 'Test Webhook'}</span>
+                    </button>
+                  </div>
+                </div>
+                <pre className="p-2.5 rounded-lg bg-slate-950 text-slate-200 text-[11px] font-mono overflow-x-auto leading-relaxed border border-slate-800">
+                  {curlSnippet}
+                </pre>
+                {webhookTestMsg && (
+                  <div
+                    className={`p-2.5 rounded-lg text-xs border ${
+                      webhookTestMsg.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                    }`}
+                  >
+                    {webhookTestMsg.text}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Save Button for Form */}
         {(activeSection === 'all' || activeSection === 'facebook' || activeSection === 'notifications' || activeSection === 'ai') && (
