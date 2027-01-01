@@ -321,6 +321,7 @@ export function initSchema(database: Database.Database) {
       notify_on_failure: 'true',
       fb_target_url: 'https://www.facebook.com/',
       crawler_interval_minutes: '60',
+      crawler_category: '3',
       filter_keywords: 'tài chính, chứng khoán, ngân hàng, bất động sản, kinh tế, crypto, usd, vàng, lạm phát',
       posts_per_cycle: '1',
       redirect_proxy_enabled: 'true',

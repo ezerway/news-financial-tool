@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import net from 'net';
 import { chromium } from 'playwright';
 import * as cheerio from 'cheerio';
-import db, { logActivity, resolveHeadless } from '@/lib/db';
+import db, { logActivity, resolveHeadless, getSetting } from '@/lib/db';
 import { TrendItem, NewsArticle } from '@/types';
 import { getChromiumLaunchArgs } from '@/services/playwright/session';
 import { findDuplicatePost, getExistingPosts } from './dedup';
@@ -309,10 +309,15 @@ export function saveTrendsToDatabase(trends: TrendItem[], geo: string): number {
  * Crawl Google Trends for Business & Finance (category=3) directly using Playwright.
  * Clicks on each trending row to extract the exact publisher source links under "In the news".
  */
-export async function crawlGoogleTrendsCategory3(geo = 'VN'): Promise<TrendItem[]> {
+export async function crawlGoogleTrendsCategory3(geo = 'VN', categoryOverride?: string): Promise<TrendItem[]> {
   const targetGeo = geo === 'all' ? 'VN' : geo;
-  const targetUrl = `https://trends.google.com/trending?category=3&hours=4&geo=${encodeURIComponent(targetGeo)}`;
-  logActivity('INFO', 'CRAWL', `[Google Trends Finance] Đang mở cho ${targetGeo}: ${targetUrl}`);
+  const rawCategory = (categoryOverride ?? getSetting('crawler_category', '3')).trim();
+  const categoryParam =
+    !rawCategory || rawCategory === 'all' || rawCategory === '0'
+      ? ''
+      : `category=${encodeURIComponent(rawCategory)}&`;
+  const targetUrl = `https://trends.google.com/trending?${categoryParam}hours=4&geo=${encodeURIComponent(targetGeo)}`;
+  logActivity('INFO', 'CRAWL', `[Google Trends cat=${rawCategory || 'all'}] Đang mở cho ${targetGeo}: ${targetUrl}`);
 
   const proxy = await getCrawlerProxy();
   if (proxy) {

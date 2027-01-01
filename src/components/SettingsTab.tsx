@@ -98,6 +98,7 @@ export default function SettingsTab({
     fb_page_name: settings.fb_page_name || '',
     fb_target_url: settings.fb_target_url || 'https://www.facebook.com/',
     target_geo: settings.target_geo || 'VN',
+    crawler_category: settings.crawler_category || '3',
     multi_geo_native_lang: settings.multi_geo_native_lang || 'true',
     active_geos: settings.active_geos || '["VN","US","SG","GB","JP"]',
     post_tone: settings.post_tone || 'finance_news',
@@ -2394,6 +2395,27 @@ export default function SettingsTab({
                   <option value="GB">🇬🇧 {lang === 'vi' ? 'Vương quốc Anh (GB)' : 'United Kingdom (GB)'}</option>
                   <option value="JP">🇯🇵 {lang === 'vi' ? 'Nhật Bản (JP)' : 'Japan (JP)'}</option>
                   <option value="IN">🇮🇳 {lang === 'vi' ? 'Ấn Độ (IN)' : 'India (IN)'}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-inherit mb-1">
+                  {lang === 'vi' ? 'Danh mục Google Trends (category)' : 'Google Trends Category'}
+                </label>
+                <select
+                  value={form.crawler_category || '3'}
+                  onChange={(e) => setForm({ ...form, crawler_category: e.target.value })}
+                  className="w-full h-9 px-3 app-input rounded-lg text-xs focus:outline-hidden focus:border-indigo-500 cursor-pointer"
+                >
+                  <option value="3">💼 {lang === 'vi' ? 'Kinh doanh & Tài chính (category=3)' : 'Business & Finance (category=3)'}</option>
+                  <option value="all">🌐 {lang === 'vi' ? 'Tất cả danh mục (All)' : 'All Categories'}</option>
+                  <option value="18">💻 {lang === 'vi' ? 'Công nghệ (category=18)' : 'Technology (category=18)'}</option>
+                  <option value="1">🚗 {lang === 'vi' ? 'Xe cộ & Giao thông (category=1)' : 'Autos & Vehicles (category=1)'}</option>
+                  <option value="16">🏛️ {lang === 'vi' ? 'Chính trị & Pháp luật (category=16)' : 'Law & Government (category=16)'}</option>
+                  <option value="14">🔬 {lang === 'vi' ? 'Khoa học (category=14)' : 'Science (category=14)'}</option>
+                  <option value="7">🩺 {lang === 'vi' ? 'Sức khỏe (category=7)' : 'Health (category=7)'}</option>
+                  <option value="4">🎬 {lang === 'vi' ? 'Giải trí (category=4)' : 'Entertainment (category=4)'}</option>
+                  <option value="17">⚽ {lang === 'vi' ? 'Thể thao (category=17)' : 'Sports (category=17)'}</option>
                 </select>
               </div>
             </div>
