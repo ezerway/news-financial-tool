@@ -99,6 +99,7 @@ export default function SettingsTab({
     fb_page_url: settings.fb_page_url || (settings.fb_target_url && !settings.fb_target_url.endsWith('facebook.com/') ? settings.fb_target_url : ''),
     fb_page_name: settings.fb_page_name || '',
     fb_target_url: settings.fb_target_url || 'https://www.facebook.com/',
+    fb_asset_id: settings.fb_asset_id || '',
     target_geo: settings.target_geo || 'VN',
     crawler_category: settings.crawler_category || '3',
     multi_geo_native_lang: settings.multi_geo_native_lang || 'true',
@@ -163,6 +164,7 @@ export default function SettingsTab({
       fb_page_url: settings.fb_page_url ?? prev.fb_page_url,
       fb_page_name: settings.fb_page_name ?? prev.fb_page_name,
       fb_target_url: settings.fb_target_url ?? prev.fb_target_url,
+      fb_asset_id: settings.fb_asset_id ?? prev.fb_asset_id,
       target_geo: settings.target_geo ?? prev.target_geo,
       multi_geo_native_lang: settings.multi_geo_native_lang ?? prev.multi_geo_native_lang,
       active_geos: settings.active_geos ?? prev.active_geos,
@@ -741,7 +743,10 @@ export default function SettingsTab({
     setIsOpeningBrowser(true);
     setBrowserMsg(null);
     try {
-      const target = 'https://business.facebook.com/latest/composer';
+      const assetId = (form.fb_asset_id || '').trim();
+      const target = assetId
+        ? `https://business.facebook.com/latest/composer?asset_id=${encodeURIComponent(assetId)}`
+        : 'https://business.facebook.com/latest/composer';
       const res = await fetch('/api/fb-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -756,7 +761,12 @@ export default function SettingsTab({
         onConnectFb(target);
       }
     } catch {
-      onConnectFb('https://business.facebook.com/latest/composer');
+      const assetId = (form.fb_asset_id || '').trim();
+      onConnectFb(
+        assetId
+          ? `https://business.facebook.com/latest/composer?asset_id=${encodeURIComponent(assetId)}`
+          : 'https://business.facebook.com/latest/composer'
+      );
     } finally {
       setIsOpeningBrowser(false);
     }
@@ -896,6 +906,28 @@ export default function SettingsTab({
             </div>
 
             <div className="space-y-4">
+              {/* Facebook Asset ID (Meta Business Suite ?asset_id=) */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                  <span>{lang === 'vi' ? 'Facebook Asset ID (asset_id)' : 'Facebook Asset ID (asset_id)'}</span>
+                  <span className="text-[11px] text-slate-400 font-normal">
+                    {lang === 'vi' ? 'Tuỳ chọn — dùng cho Meta Business Suite' : 'Optional — for Meta Business Suite'}
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  value={form.fb_asset_id || ''}
+                  onChange={(e) => setForm({ ...form, fb_asset_id: e.target.value })}
+                  placeholder="102345678901234"
+                  className="w-full h-9 px-3 app-input rounded-lg text-xs font-mono placeholder-slate-400 focus:outline-hidden focus:border-indigo-500"
+                />
+                <p className="text-[11px] text-slate-400">
+                  💡 {lang === 'vi'
+                    ? 'Nếu nhập giá trị này, hệ thống sẽ tự động gắn ?asset_id=... vào mọi URL business.facebook.com khi mở trình duyệt, đăng bài và đăng Reel để chọn đúng Fanpage.'
+                    : 'When set, ?asset_id=... is automatically appended to all business.facebook.com URLs when opening browser, publishing posts, and posting Reels.'}
+                </p>
+              </div>
+
               {/* Auto Post Facebook Reel toggle */}
               <div className="flex items-center justify-between p-3 rounded-xl app-tag">
                 <div className="space-y-0.5">

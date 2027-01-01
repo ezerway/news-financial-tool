@@ -19,6 +19,7 @@ export const PROFILE_SCOPED_SETTING_KEYS = new Set<string>([
   'fb_page_name',
   'fb_page_url',
   'fb_target_url',
+  'fb_asset_id',
   'youtube_channel_url',
   'fb_reel_auto_post',
   'tiktok_auto_post',
@@ -430,6 +431,7 @@ export function initSchema(database: Database.Database) {
       brand_name: 'Financial News',
       brand_short: 'FN',
       brand_domain: 'financial-news.ezerway.com',
+      fb_asset_id: '',
     };
 
     const insertSettingStmt = database.prepare(`
@@ -994,6 +996,21 @@ export function getBrandDomain(): string {
   } catch {
     return 'financial-news.ezerway.com';
   }
+}
+
+export function withFbAssetId(url: string, assetIdOverride?: string): string {
+  const assetId = (assetIdOverride !== undefined ? assetIdOverride : getSetting('fb_asset_id', '')).trim();
+  if (!assetId) return url;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.toLowerCase() === 'business.facebook.com') {
+      parsed.searchParams.set('asset_id', assetId);
+      return parsed.toString();
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return url;
 }
 
 export function resolveHeadless(preferredHeadless = true): boolean {

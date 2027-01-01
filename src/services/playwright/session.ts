@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import path from 'path';
 import fs from 'fs';
-import { logActivity, getSetting, isDeveloperMode, resolveHeadless } from '@/lib/db';
+import { logActivity, getSetting, isDeveloperMode, resolveHeadless, withFbAssetId } from '@/lib/db';
 import { DEFAULT_PROFILE_ID, getCurrentProfileId, sanitizeProfileId } from '@/lib/profile-context';
 
 export { isDeveloperMode, resolveHeadless };
@@ -262,7 +262,7 @@ export async function launchInteractiveLogin(initialUrl?: string): Promise<strin
   const targetUrlSetting = getSetting('fb_target_url', '').trim();
   const isGenericRoot = (u: string) => !u || /^https?:\/\/(www\.)?facebook\.com\/?$/i.test(u);
   const effectivePageUrl = !isGenericRoot(pageUrlSetting) ? pageUrlSetting : (!isGenericRoot(targetUrlSetting) ? targetUrlSetting : '');
-  const target = initialUrl || effectivePageUrl || 'https://business.facebook.com/latest/composer';
+  const target = withFbAssetId(initialUrl || effectivePageUrl || 'https://business.facebook.com/latest/composer');
   logActivity('INFO', 'AUTH', `Đang mở Facebook tại: ${target}. Bạn có thể đăng nhập hoặc chuyển đổi sang Fanpage cần đăng bài.`);
   await page.goto(target, { waitUntil: 'domcontentloaded' }).catch(() => {});
 

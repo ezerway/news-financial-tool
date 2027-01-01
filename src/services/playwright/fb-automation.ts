@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import path from 'path';
 import fs from 'fs';
-import db, { logActivity, getSetting, resolveHeadless } from '@/lib/db';
+import db, { logActivity, getSetting, resolveHeadless, withFbAssetId } from '@/lib/db';
 import { replaceDateWildcards } from '@/lib/date';
 import { convertCommentLinks } from '@/lib/link-redirect';
 import { triggerFinancialNewsRebuild } from '@/services/website-sync';
@@ -216,7 +216,7 @@ async function handleAccountChooserOrLogin(
 export function resolveTargetUrl(): { targetType: string; targetUrl: string; pageName: string } {
   const targetType = getSetting('fb_target_type', 'page');
   const pageName = getSetting('fb_page_name', '').trim() || 'Financial News';
-  const targetUrl = 'https://business.facebook.com/latest/composer';
+  const targetUrl = withFbAssetId('https://business.facebook.com/latest/composer');
   return { targetType, targetUrl, pageName };
 }
 
@@ -372,7 +372,7 @@ export async function executePublishAndComment(
     // Only abort actual video streaming files (avoids proxying hundreds of normal requests through DevTools Protocol)
     await page.route(/\.(mp4|webm|avi|mov)($|\?)/i, (route: any) => route.abort().catch(() => { }));
 
-    const composerUrl = 'https://business.facebook.com/latest/composer';
+    const composerUrl = withFbAssetId('https://business.facebook.com/latest/composer');
     logActivity('INFO', 'PUBLISH', `[Bước 1] Đang điều hướng đến Meta Business Suite Composer: ${composerUrl}`);
     await page.goto(composerUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(3000);
@@ -496,8 +496,8 @@ export async function executePublishAndComment(
     // gõ ID vào thanh search có placeholder="Search by ID or caption", chờ 2s,
     // sau đó lấy value của attribute aria-label của element [aria-label*="Select item with id"],
     // post id chính là value đó split(" ").at(-1)
-    logActivity('INFO', 'PUBLISH', '[Bước 7] Điều hướng đến https://business.facebook.com/latest/posts/published_posts/ để lấy Facebook Post ID...');
-    const publishedPostsUrl = 'https://business.facebook.com/latest/posts/published_posts/';
+    const publishedPostsUrl = withFbAssetId('https://business.facebook.com/latest/posts/published_posts/');
+    logActivity('INFO', 'PUBLISH', `[Bước 7] Điều hướng đến ${publishedPostsUrl} để lấy Facebook Post ID...`);
     await page.goto(publishedPostsUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(3000);
 

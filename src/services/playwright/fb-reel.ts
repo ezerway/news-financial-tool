@@ -12,7 +12,7 @@ import {
   savePlaywrightDebugVideo,
 } from './session';
 import { dismissBlockingPagePopups } from './fb-automation';
-import { logActivity, resolveHeadless, isDeveloperMode } from '@/lib/db';
+import { logActivity, resolveHeadless, isDeveloperMode, withFbAssetId } from '@/lib/db';
 import { replaceDateWildcards } from '@/lib/date';
 
 export interface PostReelOptions {
@@ -179,8 +179,9 @@ export async function uploadFacebookReel(
     const dbId = options.reelId || `reel_${Date.now()}`;
 
     // Step 2: Open Reels Composer URL (https://business.facebook.com/latest/reels_composer)
-    notify(`Đang mở: ${FB_REELS_COMPOSER_URL}`);
-    await page.goto(FB_REELS_COMPOSER_URL, {
+    const reelsComposerUrl = withFbAssetId(FB_REELS_COMPOSER_URL);
+    notify(`Đang mở: ${reelsComposerUrl}`);
+    await page.goto(reelsComposerUrl, {
       waitUntil: 'domcontentloaded',
       timeout: 60000,
     });
@@ -532,8 +533,9 @@ export async function uploadFacebookReel(
     await page.waitForTimeout(15000);
 
     // Step 14: sau đó vào https://business.facebook.com/latest/posts/published_posts/ gõ ID vào thanh search có placeholder="Search by ID or caption", chờ 2s, sau đó lấy value của attribute aria-label của element [aria-label*="Select item with id"], reel id chính là value đó split(" ").at(-1)
-    notify(`Điều hướng sang ${FB_PUBLISHED_POSTS_URL} để lấy Reel ID...`);
-    await page.goto(FB_PUBLISHED_POSTS_URL, {
+    const publishedPostsUrl = withFbAssetId(FB_PUBLISHED_POSTS_URL);
+    notify(`Điều hướng sang ${publishedPostsUrl} để lấy Reel ID...`);
+    await page.goto(publishedPostsUrl, {
       waitUntil: 'domcontentloaded',
       timeout: 45000,
     });
@@ -546,7 +548,7 @@ export async function uploadFacebookReel(
       try {
         if (attempt > 0) {
           notify(`Tải lại trang Published Posts trước lần tìm thứ ${attempt + 1}/5...`);
-          await page.goto(FB_PUBLISHED_POSTS_URL, {
+          await page.goto(publishedPostsUrl, {
             waitUntil: 'domcontentloaded',
             timeout: 45000,
           }).catch(() => { });
