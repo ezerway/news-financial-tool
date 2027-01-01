@@ -92,7 +92,7 @@ export default function SettingsTab({
 }: SettingsTabProps) {
   const { t, lang } = useI18n();
   const [subTab, setSubTab] = useState<'general' | 'templates' | 'logs'>(initialSubTab);
-  const [activeSection, setActiveSection] = useState<'all' | 'facebook' | 'tiktok' | 'youtube' | 'zalo' | 'notifications' | 'ai' | 'storage' | 'security' | 'backup' | 'pwa'>('all');
+  const [activeSection, setActiveSection] = useState<'all' | 'social' | 'notifications' | 'ai' | 'webhook' | 'storage' | 'security' | 'backup' | 'pwa'>('all');
   const [form, setForm] = useState<Record<string, string>>({
     gemini_api_key: settings.gemini_api_key || '',
     fb_target_type: settings.fb_target_type || 'page',
@@ -756,12 +756,10 @@ export default function SettingsTab({
 
   const sections = [
     { id: 'all', label: lang === 'vi' ? 'Tất cả' : 'All', icon: Layers },
-    { id: 'facebook', label: 'Facebook', icon: FacebookIcon },
-    { id: 'tiktok', label: 'TikTok', icon: TikTokIcon },
-    { id: 'youtube', label: 'YouTube', icon: YouTubeIcon },
-    { id: 'zalo', label: 'Zalo Video', icon: ZaloIcon },
+    { id: 'social', label: lang === 'vi' ? 'Kênh đăng' : 'Channels', icon: Send },
     { id: 'notifications', label: lang === 'vi' ? 'Thông báo' : 'Notifications', icon: Bell },
     { id: 'ai', label: 'Gemini AI', icon: Sparkles },
+    { id: 'webhook', label: 'Webhook', icon: Webhook },
     { id: 'storage', label: lang === 'vi' ? 'Bộ nhớ' : 'Storage', icon: Trash2 },
     { id: 'security', label: lang === 'vi' ? 'Bảo mật' : 'Security', icon: Lock },
     { id: 'backup', label: lang === 'vi' ? 'Sao lưu' : 'Backup', icon: HardDrive },
@@ -836,7 +834,7 @@ export default function SettingsTab({
           />
         </div>
       ) : (
-        <>
+        <div className="space-y-3.5 sm:space-y-6 pb-20 md:pb-24">
       {/* Category Pills Header on Mobile & Desktop */}
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] sm:top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 p-1.5 rounded-2xl app-card backdrop-blur-xl shadow-xs flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -859,33 +857,11 @@ export default function SettingsTab({
             );
           })}
         </div>
-
-        {/* Quick Save Trigger */}
-        {(activeSection === 'all' || activeSection === 'facebook' || activeSection === 'notifications' || activeSection === 'ai') && (
-          <button
-            type="button"
-            onClick={() => handleSubmit()}
-            disabled={isSaving}
-            className="btn btn-sm btn-emerald shrink-0 ml-1"
-          >
-            {isSaved ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-white" />
-                <span className="hidden sm:inline">{lang === 'vi' ? 'Đã lưu' : 'Saved'}</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>{isSaving ? '...' : (lang === 'vi' ? 'Lưu' : 'Save')}</span>
-              </>
-            )}
-          </button>
-        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
         {/* SECTION: FACEBOOK FANPAGE */}
-        {(activeSection === 'all' || activeSection === 'facebook') && (
+        {(activeSection === 'all' || activeSection === 'social') && (
           <div className="p-4 sm:p-6 rounded-2xl app-card shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 sm:pb-4 border-b border-[var(--app-border)]">
               <div className="flex items-center gap-2.5 sm:gap-3.5">
@@ -966,7 +942,7 @@ export default function SettingsTab({
         )}
 
         {/* SECTION 2B: TIKTOK INTEGRATION */}
-        {(activeSection === 'all' || activeSection === 'tiktok') && (
+        {(activeSection === 'all' || activeSection === 'social') && (
           <div className="p-4 sm:p-6 rounded-2xl app-card shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 sm:pb-4 border-b border-[var(--app-border)]">
               <div className="flex items-center gap-2.5 sm:gap-3.5">
@@ -1056,7 +1032,7 @@ export default function SettingsTab({
         )}
 
         {/* SECTION: YOUTUBE SHORTS INTEGRATION */}
-        {(activeSection === 'all' || activeSection === 'youtube') && (
+        {(activeSection === 'all' || activeSection === 'social') && (
           <div className="p-4 sm:p-6 rounded-2xl app-card shadow-xs space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 sm:pb-4 border-b border-[var(--app-border)]">
               <div className="flex items-center gap-2.5 sm:gap-3.5">
@@ -1166,7 +1142,7 @@ export default function SettingsTab({
         )}
 
         {/* SECTION: ZALO VIDEO INTEGRATION */}
-        {(activeSection === 'all' || activeSection === 'zalo') && (
+        {(activeSection === 'all' || activeSection === 'social') && (
           <div className="p-4 sm:p-6 rounded-2xl app-card shadow-xs space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 sm:pb-4 border-b border-[var(--app-border)]">
               <div className="flex items-center gap-2.5 sm:gap-3.5">
@@ -2530,7 +2506,7 @@ export default function SettingsTab({
         )}
 
         {/* SECTION: INBOUND WEBHOOK (AUTO CREATE POSTS FROM EXTERNAL TOOLS) */}
-        {(activeSection === 'all' || activeSection === 'ai') && (() => {
+        {(activeSection === 'all' || activeSection === 'webhook') && (() => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'https://your-domain.com';
           const webhookUrl = `${origin}/api/webhooks/posts`;
           const sampleSecret = form.webhook_secret || 'YOUR_WEBHOOK_SECRET';
@@ -2759,25 +2735,28 @@ export default function SettingsTab({
           );
         })()}
 
-        {/* Save Button for Form */}
-        {(activeSection === 'all' || activeSection === 'facebook' || activeSection === 'notifications' || activeSection === 'ai') && (
-          <div className="flex items-center justify-end gap-2.5 pt-1">
-            {isSaved && (
-              <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-bold animate-pulse">
-                <Check className="w-4 h-4" /> {lang === 'vi' ? 'Đã lưu cấu hình!' : 'Settings saved!'}
-              </span>
-            )}
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="btn btn-lg btn-primary w-full sm:w-auto"
-            >
-              <Save className="w-4 h-4" />
-              <span>{isSaving ? (lang === 'vi' ? 'Đang lưu...' : 'Saving...') : (lang === 'vi' ? 'Lưu tất cả cấu hình' : 'Save Settings')}</span>
-            </button>
-          </div>
-        )}
       </form>
+
+      {/* Floating Save Button (bottom-right) */}
+      {(activeSection === 'all' || activeSection === 'social' || activeSection === 'notifications' || activeSection === 'ai' || activeSection === 'webhook') && (
+        <div className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:right-6 md:bottom-6 z-40 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleSubmit()}
+            disabled={isSaving}
+            className="btn btn-md md:btn-lg btn-primary shadow-xl shadow-indigo-500/25 rounded-full px-4 md:px-5 flex items-center gap-2"
+          >
+            {isSaved ? <Check className="w-4 h-4 text-emerald-300" /> : <Save className="w-4 h-4" />}
+            <span>
+              {isSaved
+                ? (lang === 'vi' ? 'Đã lưu cấu hình!' : 'Settings saved!')
+                : isSaving
+                  ? (lang === 'vi' ? 'Đang lưu...' : 'Saving...')
+                  : (lang === 'vi' ? 'Lưu tất cả cấu hình' : 'Save Settings')}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* SECTION: STORAGE CLEANUP (SCREENSHOTS & VIDEOS) */}
       {(activeSection === 'all' || activeSection === 'storage') && (
@@ -3256,7 +3235,7 @@ export default function SettingsTab({
       {(activeSection === 'all' || activeSection === 'backup') && (
         <BackupRestoreSection onRefreshData={onRefreshData} />
       )}
-        </>
+        </div>
       )}
     </div>
   );
