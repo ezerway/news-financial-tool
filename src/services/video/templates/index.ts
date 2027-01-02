@@ -1,4 +1,4 @@
-import { VideoSlideScript } from '../../video-script-generator';
+import { VideoSlideScript, sanitizeVideoTimestamp } from '../../video-script-generator';
 import { getBrandName } from '@/lib/db';
 import { VideoTemplateDefinition, VideoTemplateId, VideoTemplateMeta, TemplateRenderOptions } from './types';
 import { modernDarkTemplate } from './template-modern-dark';
@@ -381,7 +381,15 @@ export function renderVideoTemplate(
     duration,
   };
   const { template, resolvedId } = resolveTemplate(templateId);
-  let html = template.render(script, resolvedOptions);
+  const t = getTemplateStrings(resolvedOptions.language);
+  const safeScript: VideoSlideScript = {
+    ...script,
+    slide1: {
+      ...script.slide1,
+      timestamp: sanitizeVideoTimestamp(script.slide1?.timestamp, t.headlineTimeFallback),
+    },
+  };
+  let html = template.render(safeScript, resolvedOptions);
   const brandName = getBrandName();
   if (brandName && brandName.toLowerCase() !== 'financial news') {
     const escapedUpper = brandName

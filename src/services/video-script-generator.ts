@@ -48,6 +48,20 @@ export function cleanForbiddenWords(text: string): string {
     .trim();
 }
 
+const UNKNOWN_TIMESTAMP_REGEX =
+  /^(?:n\/a|na|tbd|none|null|undefined|nan|-+|—+)$|(?:không\s*xác\s*định|chưa\s*xác\s*định|chưa\s*rõ|không\s*rõ|thời\s*gian\s*không|ngày\s*không|chưa\s*có\s*(?:thời\s*gian|ngày)|không\s*có\s*(?:thời\s*gian|ngày|thông\s*tin)|unknown|unspecified|not\s*specified|undetermined|not\s*available|no\s*date|invalid\s*date|不明|未定|不詳|日時不明|時間不明)/i;
+
+/**
+ * Lọc các chuỗi timestamp rỗng hoặc placeholder không xác định do AI sinh ra
+ * (vd: "Thời gian không xác định", "Không xác định", "Unknown", "N/A", "不明")
+ */
+export function sanitizeVideoTimestamp(raw: string | undefined, fallback: string): string {
+  const cleaned = cleanForbiddenWords(raw || '').trim();
+  if (!cleaned) return fallback;
+  if (UNKNOWN_TIMESTAMP_REGEX.test(cleaned)) return fallback;
+  return cleaned;
+}
+
 /**
  * Bọc các cụm số liệu + đơn vị bằng class `metric-nowrap` để chống ngắt dòng
  * Ví dụ: "10.000 tỷ", "+15.8%", "500 triệu USD", "85.000 đồng"
@@ -133,7 +147,7 @@ ${articlesContext || trend.title}
 2. 各項目（fragment）は完全な1つの文とし、文末は句点（。）で終わること。
 3. 禁止単語：「Google」「Slide」「スライド」は絶対に使用しないでください。
 4. 項目の先頭に「1.」「2.」「・」「-」「要点1:」などの記号・番号を付けないこと。
-5. 必ず以下のJSON形式のみを返してください:
+5. 必ず以下のJSON形式のみを返してください（timestampは常に「最新情報」または「本日」とし、「不明」「未定」は絶対に使わないこと）:
 {
   "intro": {
     "categoryLabel": "マーケット速報",
@@ -178,7 +192,7 @@ ${articlesContext || trend.title}
 2. Each fragment MUST be a complete, punchy English sentence (15 to 25 words) ending with a period.
 3. FORBIDDEN WORDS: Do NOT use "Google", "Slide", or "Presentation".
 4. NO numbering or prefixes (do NOT use "1.", "•", "-", "Key 1:"). Write the summary statement directly.
-5. Return ONLY a valid JSON:
+5. Return ONLY a valid JSON (keep timestamp short like "Latest Update" or "Today"; NEVER output "Unknown", "N/A", or "Not specified"):
 {
   "intro": {
     "categoryLabel": "MARKET BREAKING",
@@ -228,7 +242,7 @@ ${articlesContext || trend.title}
 5. TUYỆT ĐỐI KHÔNG thêm từ thừa hay tiền tố đánh số như "Ý chính 1:", "Ý chính 2:", "Ý 1:", "Ý 2:", "1.", "2.", "•", "-" vào đầu câu fragment. Hãy viết trực tiếp câu văn tóm tắt nội dung thông tin.
 6. Cấu trúc kịch bản JSON chuẩn:
    - intro: Tiêu đề cố định "Financial News", categoryLabel chuyên nghiệp ("BẢN TIN THỊ TRƯỜNG"), tagline súc tích.
-   - slide1: Headline sắc bén giật tít tóm tắt sự kiện chính (dưới 16 từ), timestamp ("Mới nhất" hoặc ngày giờ thực tế).
+   - slide1: Headline sắc bén giật tít tóm tắt sự kiện chính (dưới 16 từ), timestamp luôn ngắn gọn như "Mới nhất" hoặc "Hôm nay" (tuyệt đối KHÔNG ghi "Thời gian không xác định", "Không xác định" hay "N/A").
    - contentSlides: Chứa danh sách 3 đến 7 ý chính (fragments) đã tóm tắt ở trên, mỗi fragment là một câu độc lập, không có tiền tố thừa.
    - outro: ctaText "Đăng ký kênh để nhận tin mỗi ngày", subText "Cập nhật chuyển động kinh tế mỗi ngày".
 
@@ -601,7 +615,7 @@ export function sanitizeAndFormatScript(script: VideoSlideScript, targetLang = '
     slide1: {
       category: cleanForbiddenWords(script.slide1?.category || loc.slide1Category),
       headline: cleanForbiddenWords(script.slide1?.headline || loc.slide1Headline),
-      timestamp: cleanForbiddenWords(script.slide1?.timestamp || loc.slide1Timestamp),
+      timestamp: sanitizeVideoTimestamp(script.slide1?.timestamp, loc.slide1Timestamp),
     },
     contentSlides: [
       {
